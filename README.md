@@ -23,6 +23,7 @@ interface to a more structured view.
 
 ## 📚 Documentation
 
+- **[Architecture](ARCHITECTURE.md):** See how the components fit together.
 - **[Backend](backend/README.md):** Explore the APIs.
 - **[Frontend](frontend/README.md):** Build and test the UI.
 - **[Deployment](deploy/README.md):** Run Docker locally or deploy.

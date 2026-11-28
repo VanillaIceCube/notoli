@@ -27,6 +27,44 @@ Missing credentials and unavailable review evidence fail visibly. Existing secre
 values are not recoverable from GitHub; use the original credentials through the
 owner's approved process. Never weaken checks to make setup pass.
 
+## Ticket structure
+
+| Part | What to record |
+| --- | --- |
+| Body | Keep the agreed goal, scope, remaining work, acceptance criteria, and verification steps current. A broad audit can stay one sentence until specific changes are agreed. |
+| Decisions and pivots | At each decision or change of approach, record what changed, why, and any blocker or follow-up. Keep a short history of superseded decisions and identify proposals awaiting a decision. |
+| Planning | Maintain the assignee, status, type, priority, domain, and size in the native issue fields. Preserve existing routing and labels. |
+| Relationships | Link actual parents, dependencies, and related tickets. Use peer links for the same change in different repositories. |
+| Development | Link the published working branch. Reference the implementing PR by URL on the ticket while production is pending. |
+| Completion | Record the deployed revision, successful `env-prod` deployment, and acceptance evidence. If the DigitalOcean Docker Agent helped verify production, include the relevant observation. |
+
+**Example acceptance criterion** — A contributor can find the board-sharing rules and the local test command from the root README.
+
+## Codex cloud environment
+
+Use this description in the Codex environment settings:
+
+```text
+Notoli
+A Notion-inspired list app with a Django REST backend and React frontend. Includes JWT auth, subdomain production routing at notoli.judeandrewalaba.com, Docker/Nginx deployment support, and local setup via uv sync plus npm.
+```
+
+Use this setup script in Codex cloud environments:
+
+```bash
+set -euo pipefail
+
+cd /board/notoli
+
+python -m pip install uv==0.13.8
+uv sync --locked --project backend
+
+cd frontend
+npm ci
+```
+
+Use the same script as the Codex maintenance script so cached containers refresh backend and frontend dependencies after checkout.
+
 ## ⚙️ Repository setup
 
 Use the repository's Issues tab and the owner's [native issue schema](https://github.com/VanillaIceCube/fullstack-template/blob/main/.github/_README.md#1-configure-repository-issue-tracking). Backfill and verify existing managed tickets before switching alert workflows. After merging, run all three alert workflows on main and verify native field retention before removing the old Project credentials or closing the board. Record results in [FullStackTemplate #386](https://github.com/VanillaIceCube/FullStackTemplate/issues/386).

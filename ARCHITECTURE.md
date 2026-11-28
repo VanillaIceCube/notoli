@@ -1,0 +1,88 @@
+# Notoli architecture
+
+Notoli owns boards, lists, tasks, collaboration, activity notifications and the tools that expose them. Board membership governs access to the board's lists and tasks. Both the REST API and MCP tools use Django domain services that recheck the actor's current access before writing. FullStackTemplate owns the shared React/Django foundation and MCP framework. Infrastructure owns host ingress and common release tooling.
+
+## Repository root and GitHub
+
+| Location | What belongs here |
+| --- | --- |
+| Repository root | `README.md` introduces Notoli, `AGENTS.md` defines contributor agreements, `ARCHITECTURE.md` maps file placement and `CHANGELOG.md` records changes for readers. Keep the license in `LICENSE.md` and Git rules in `.gitignore` and `.gitattributes`. Local databases, `.env` files, dependency installs, build output and caches stay outside source control. |
+| `.github/` | Keep dependency update configuration in `dependabot.yml`. Document GitHub settings, permissions, ticket conventions and the Codex cloud environment in `_README.md`. |
+| `.github/workflows/` | Use GitHub Actions YAML for triggers, permissions and reusable workflow calls. `ci-orchestrator.yml` wires PR checks, `ci-auto-merge.yml` calls the Dependabot policy, and `alert-*.yml` routes security feeds. Document changed checks in the workflow README. `ci-deploy.yml` is rendered from Infrastructure's release template. |
+
+Use JavaScript for executable GitHub automation helpers. A shared CI gate or scanner belongs in Infrastructure. Reviewer and alert-triage logic belongs in AgentHub. Both repositories place reusable helpers in `.github/scripts/` and keep each action's JavaScript beside its `action.yml`.
+
+Notoli currently tracks workflow YAML, Dependabot configuration and guides under `.github/`. For a helper unique to this repository, add `.github/scripts/<name>.js` and wire its `.test.js` into CI. Keep workflow and action metadata in YAML, fixtures and configuration in their data formats, and instructions in Markdown. Workflow steps may invoke tools from their owning directories, as the generated deployment workflow does with Python in `deploy/production/`. [GitHub setup](.github/_README.md) · [Workflow guide](.github/workflows/README.md)
+
+## Frontend
+
+When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliApiClient.js`, which sends an authenticated `PATCH` to `/api/tasks/<id>/`. `TaskViewSet` validates the request through its serializer and calls `tasks.services.update_task`. The MCP operation for editing a task calls that same domain service with its OAuth actor. Put a change to who may edit the task there, so both entry points enforce it. [Board API client](frontend/src/services/boards/notoliApiClient.js) · [REST view](backend/apps/tasks/views.py) · [Domain service](backend/apps/tasks/services.py) · [MCP operations](backend/apps/mcp/tools/operations.py)
+
+| Location under `frontend/` | Where to put a change |
+| --- | --- |
+| `frontend/` root | `index.html` is the Vite entry document. Keep npm dependencies and scripts in `package.json` with `package-lock.json`, build and Vitest settings in `vite.config.mjs`, ESLint rules in `eslint.config.mjs`, and formatting in `.prettierrc.json` and `.prettierignore`. Browser build inputs are public. |
+| `docker/` | Frontend production and hot-swap Dockerfiles, each with a matching `.dockerignore`, use `frontend/` as the build context. `nginx.conf` serves the built UI. Update its allowed browser paths when adding a route that users can open directly. |
+| `public/` | Public web assets, such as the manifest and the browser icon referenced by `index.html`. Put connector listing art in `backend/apps/mcp/chatgpt/assets/`. |
+| `src/` | `index.jsx` mounts React, `App.jsx` composes routes, providers and the shell, `theme.js` defines Material UI settings, and `index.css` holds global CSS. Keep a page's layout with its component. |
+| `src/components/app-core/` | Cross-app UI such as the auth form, route guard, header and notifications menu. |
+| `src/components/app/` | Notoli's shell-level board redirect, navigation drawer and sharing dialog. |
+| `src/components/boards/` | Reusable pieces inside board and list pages, including the page shell, inline editor, row menu, sortable rows and pull indicator. |
+| `src/pages/authentication/` | Route-level login, registration and recovery screens. Register new route paths in `App.jsx`. |
+| `src/pages/connections/` | Connected Apps, OAuth consent and signed-in action approvals. |
+| `src/pages/boards/` | Route-level list and task views. `BoardListsPage.jsx` lists a board's lists and `ListTasksPage.jsx` edits tasks within a list. |
+| `src/hooks/authentication/` | Reactive session access and guards for account or route changes. |
+| `src/hooks/boards/` | The current session's board list and pull-to-refresh gestures. |
+| `src/hooks/notifications/` | Notification loading and state. Put its HTTP calls under `src/services/notifications/`. |
+| `src/services/authentication/` | Auth requests, post-login return paths for connected apps, and browser session storage. |
+| `src/services/boards/` | Board, list, task and sharing API requests, plus the per-user last-board preference. |
+| `src/services/connections/` | Consent, approval and connection-management requests. |
+| `src/services/http/` | Authenticated transport, token refresh, response parsing and API errors. |
+| `src/services/navigation/` | Imperative navigation from outside React through the router or native browser. |
+| `src/services/notifications/` | Calls to the notification endpoints. |
+| `src/utils/` | Put pure board/list route matching beside `navigation.js`. Imperative navigation belongs in `src/services/navigation/`. |
+| `src/test-helpers/` | Put shared render utilities, board fixtures and test-only layout calculations here. Keep feature assertions beside the implementation they exercise. |
+
+In `frontend/src/`, organize `components/`, `pages/`, `hooks/` and `services/` one folder deep by purpose. Keep related modules and their tests together. Use lowercase folder names with hyphens between words. Use PascalCase `.jsx` for components and pages, `useName.js` for hooks, and `.js` for plain client or state logic. [Frontend guide](frontend/README.md)
+
+**Frontend test placement.** Add a sibling `Name.test.js` or `Name.test.jsx` for each new `frontend/src/` JavaScript or JSX source module by default, including executable test helpers. Match the basename. For example, the pull-to-refresh hook uses `.js` and its test uses `.jsx` to render a gesture harness. Vitest runs an explicitly listed set of DOM-independent suites in Node and the rest in jsdom. [usePullToRefresh.js](frontend/src/hooks/boards/usePullToRefresh.js) · [usePullToRefresh.test.jsx](frontend/src/hooks/boards/usePullToRefresh.test.jsx) · [Vitest configuration](frontend/vite.config.mjs)
+
+| Source without a sibling test | How to handle it |
+| --- | --- |
+| `src/theme.js` | Exception for the configured theme. The real startup test asserts rendered CSS variables, control styling and document fonts. Extend it for changes to those settings. [Startup test](frontend/src/index.test.jsx) |
+| `src/test-helpers/fixtures.js` | Exception for literal sample boards, lists and tasks. The board page and navigation suites consume these values as test inputs. [Fixtures](frontend/src/test-helpers/fixtures.js) · [Board drawer test](frontend/src/components/app/BoardNavigationDrawer.test.jsx) |
+| `src/test-helpers/layout.js` | Direct test gap. Both board page suites compare positions this helper calculates before and after entering reorder mode. Cover its recursion and gap handling in a sibling `layout.test.js` when changing that logic. [Helper](frontend/src/test-helpers/layout.js) · [Board lists test](frontend/src/pages/boards/BoardListsPage.test.jsx) · [List tasks test](frontend/src/pages/boards/ListTasksPage.test.jsx) |
+
+## Backend
+
+| Location under `backend/` | Where to put a change |
+| --- | --- |
+| `backend/` root | `manage.py` runs Django commands. Declare Python dependencies in `pyproject.toml`, update `uv.lock` alongside them and keep Ruff policy in `ruff.toml`. |
+| `config/` and `config/tests/` | Put project settings, installed apps, proxy trust, email configuration and the MCP profile in `settings.py`. Mount app route tables in `urls.py`. `asgi.py` wires Django and the optional MCP transport, and `wsgi.py` exposes WSGI. Add settings, email and proxy regressions under `config/tests/`. |
+| `docker/` | Backend production and hot-swap Dockerfiles and their adjacent Dockerfile-specific ignore files. Both use `backend/` as the build context. |
+| `apps/` | Django domain packages. In each model-owning app, put the schema in `models.py`, migrations under that app's `migrations/` and behavior regressions under its `tests/`. REST apps keep routes in `urls.py`, request and response shapes in `serializers.py`, and HTTP handling in `views.py`. |
+| `apps/authentication/` | Custom user model, admin registration, registration and onboarding, JWT login and recovery. Keep schema history in `migrations/` and account, onboarding and recovery flows under `tests/`. |
+| `apps/tasks/` | Board, List, Task and ordered ListTask relationships. Put membership, sharing, ordering, mutations and activity rules used by both REST and MCP in `services.py`. `signals.py` enforces the board boundary on list/task membership changes. Put schema changes in `migrations/` and regressions for access, ordering or the relevant resource in `tests/`. |
+| `apps/notifications/` | Recipient-scoped notifications. `services.py` handles creation, recipient selection and read/clear operations. Put schema changes in `migrations/` and API, event delivery or bulk-operation tests in `tests/`. |
+| `apps/mcp/` | The MCP guide and packages for the shared framework, Notoli's connector behavior and ChatGPT listing. Use the locations below. |
+
+### MCP
+
+| Location under `backend/apps/mcp/` | Where to put a change |
+| --- | --- |
+| `framework/` and `framework/tests/` | Synchronized from FullStackTemplate. OAuth and consent, proxy checks, Streamable HTTP, ASGI routing and lifecycle belong here. Change shared behavior in the template first and adopt its profile, OAuth and transport tests here. |
+| `tools/` | Notoli owns `server.py` for tool registration, `permissions.py` for scopes and current grants, `services.py` for dispatch, replay and approvals, `queries.py` for reads and locked snapshots, and `operations.py` for mutations through domain services. Put output shapes in `schemas.py`, formatting and result limits in `results.py`. |
+| `tools/migrations/` and `tools/tests/` | `tools/models.py` stores confirmations, per-actor locks and durable execution receipts. Put their schema history in `migrations/`, and test the connector's scopes, approvals, product operations, result limits and transport under `tests/`. |
+| `chatgpt/` and `chatgpt/assets/` | `mcp.json` describes the public connection and OAuth client. `plugin.json` describes the listing and references its logo in `assets/`. The local `.gitignore` excludes ZIP archives and account-specific `.app.json` files. |
+
+Notoli owns the OAuth issuer, credentials, grants, signed-in action approval and request receipts. Routine edits can run under the authorized actor. Deletions, collaborator removal, and `set_list_tasks` changes that omit an existing task from a list require separate signed-in approval in Notoli. Put the board access rule in the task service and the connector's preparation and replay checks in `backend/apps/mcp/tools/`. [Backend guide](backend/README.md) · [MCP guide](backend/apps/mcp/README.md)
+
+## Deployment
+
+| Location | Where to put a change |
+| --- | --- |
+| `deploy/` | `compose.hotswap.yml` mounts editable source, `compose.yml` runs built images behind local HTTPS, and `nginx.conf` routes local requests between services. Commit local defaults to `.env.example` and keep machine-specific values in ignored `.env`. |
+| `deploy/production/` | `app.json` owns Notoli's domain, trusted proxy, networks, readiness probes, environment contract and pinned Infrastructure revision. `compose.yml` describes the app services. The shared gateway and certificates belong to Infrastructure. |
+| `deploy/tests/unit/` | Isolated release guards, such as readiness retry behavior and failure messages. The tracked tests are synchronized from Infrastructure's `deploy/tests/unit/`. |
+| `deploy/tests/integration/` | Release bundle contracts, host preflight, startup and disposable Docker/SQLite checks. The tracked tests are synchronized from Infrastructure's `deploy/tests/integration/`. |
+
+For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Update the approved `shared_source` pin and synchronize `release.py`, `build_bundle.py`, the shared tests and the rendered `.github/workflows/ci-deploy.yml`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Local deployment](deploy/README.md) · [Production release](deploy/production/README.md)

@@ -1,6 +1,8 @@
 // @vitest-environment node
 
 import {
+  fetchSettings,
+  saveAutoHideTiming,
   fetchBoards,
   fetchBoard,
   createBoard,
@@ -27,6 +29,22 @@ describe('notoliApiClient', () => {
     vi.clearAllMocks();
     apiFetch.mockResolvedValue(Response.json({ id: 1 }));
   });
+  test('loads and saves the account settings object', async () => {
+    const settings = { auto_hide_timing: '5m' };
+    apiFetch.mockResolvedValueOnce(Response.json(settings));
+    await expect(fetchSettings()).resolves.toEqual(settings);
+    apiFetch.mockResolvedValueOnce(Response.json(settings));
+    await expect(saveAutoHideTiming('5m')).resolves.toEqual(settings);
+  });
+
+  test.each([
+    ['loading', fetchSettings],
+    ['saving', () => saveAutoHideTiming('5m')],
+  ])('%s settings rejects a successful response containing JSON null', async (_action, request) => {
+    apiFetch.mockResolvedValueOnce(Response.json(null));
+    await expect(request()).rejects.toThrow('Invalid settings response.');
+  });
+
   test('fetchBoards returns parsed board data', async () => {
     const boards = [{ id: 3, name: 'Alpha' }];
     apiFetch.mockResolvedValueOnce(Response.json(boards));

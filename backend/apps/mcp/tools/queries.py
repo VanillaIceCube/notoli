@@ -3,6 +3,7 @@
 from django.core.exceptions import PermissionDenied
 
 from apps.notifications import services as notifications
+from apps.settings import services as account_settings
 from apps.tasks import services as tasks
 from apps.tasks.models import Board, List, ListTask, Task
 from apps.tasks.serializers import UserSummarySerializer
@@ -10,6 +11,7 @@ from apps.tasks.serializers import UserSummarySerializer
 from .results import json_value, notification_result, page, summary, task_result
 
 READ_OPERATIONS = {
+    "get_settings",
     "list_boards",
     "list_lists",
     "get_tasks",
@@ -52,6 +54,8 @@ def notification_for(user, notification_id):
 
 
 def execute(user, operation, **args):
+    if operation == "get_settings":
+        return account_settings.get_settings(user)
     if operation == "list_boards":
         rows = tasks.boards_for(user).order_by("id")
         if args["query"]:

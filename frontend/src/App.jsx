@@ -10,6 +10,7 @@ import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
 import AppHeader from './components/app-core/AppHeader';
 import AppSnackbar from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
+import SettingsDialog from './components/app/SettingsDialog';
 import NavigationBridge from './components/app-core/NavigationBridge';
 import { boardRoute, listRoute, matchBoardPath } from './utils/navigation';
 import BoardHomeRedirect from './components/app/BoardHomeRedirect';
@@ -25,7 +26,7 @@ const OAuthConsent = lazy(() =>
   import('./pages/connections/Connections').then((module) => ({ default: module.OAuthConsent })),
 );
 
-function BoardRoutes({ setAppBarHeader }) {
+function BoardRoutes({ setAppBarHeader, settingsRevision }) {
   const location = useLocation();
   const currentSignature = `${location.pathname}${location.search}${location.hash}`;
   // The first page stays visible while the next board or list loads behind it.
@@ -82,6 +83,7 @@ function BoardRoutes({ setAppBarHeader }) {
             element={
               <AuthenticatedRoute>
                 <ListTasksPage
+                  settingsRevision={settingsRevision}
                   active={index === 0}
                   onPageReady={() => handlePageReady(slot.signature)}
                   setAppBarHeader={setAppBarHeader}
@@ -103,6 +105,8 @@ function ApplicationSession({ showSnackbar }) {
   const [appBarHeader, setAppBarHeader] = useState('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsRevision, setSettingsRevision] = useState(0);
 
   const showSessionSnackbar = (severity, message) => {
     if (isCurrentSession()) showSnackbar(severity, message);
@@ -116,7 +120,16 @@ function ApplicationSession({ showSnackbar }) {
         boardList={boardList}
         open={drawerOpen}
         setDrawerOpen={setDrawerOpen}
+        onOpenSettings={() => {
+          setDrawerOpen(false);
+          setSettingsOpen(true);
+        }}
         showSnackbar={showSessionSnackbar}
+      />
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onAfterClose={() => setSettingsRevision((revision) => revision + 1)}
       />
       <RouteContent>
         <Routes>
@@ -156,7 +169,12 @@ function ApplicationSession({ showSnackbar }) {
               )
             }
           />
-          <Route path="*" element={<BoardRoutes setAppBarHeader={setAppBarHeader} />} />
+          <Route
+            path="*"
+            element={
+              <BoardRoutes setAppBarHeader={setAppBarHeader} settingsRevision={settingsRevision} />
+            }
+          />
         </Routes>
       </RouteContent>
     </>

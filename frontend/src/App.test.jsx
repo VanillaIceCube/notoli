@@ -217,6 +217,10 @@ describe('App', () => {
 
 test('a failed pending board chunk becomes a visible recoverable route', async () => {
   vi.resetModules();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([])),
+  );
   sessionStorage.setItem('accessToken', 'token');
   let rejectChunk;
   const pending = new Promise((_resolve, reject) => {

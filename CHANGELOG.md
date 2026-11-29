@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-11-29
+
+### Added
+
+- Save your preferred auto-hide timing in Settings. It defaults to Off and follows your Notoli account across devices.
+- Read or change the same preference through MCP by granting your connection the settings permission.
+- Completed tasks fade out at the selected time as the list closes the gap. Turning auto-hide off brings them back to their original positions.
+- Document when to use Context7 and how to set up Playwright MCP for local browser checks. [Contributor guide](AGENTS.md) · [Playwright MCP setup](docs/SETUP.md#playwright-mcp)
+
+### Fixed
+
+- Show account Settings in the navigation drawer only while signed in.
+
 ## 2026-11-28
 
 ### Added
@@ -15,6 +28,7 @@ All notable changes to this project are documented in this file.
 
 - Summarize every applicable pull request check in `Required CI` and align the required check list with the other JudeVerse apps. [Branch protection](docs/SETUP.md#main-branch-required-checks)
 - Link the workflow guide to the shared CI and manual alert instructions, and fix the reference to the frontend dependency override.
+- Use the repository’s `AGENT_HUB_PUBLISH_REVIEWS` setting to control native PR review publication.
 - Keep starter-board registration and connector setup in the Notoli guides, with shared account fields and session behavior linked to FullStackTemplate.
 - Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
 

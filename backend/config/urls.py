@@ -7,5 +7,6 @@ urlpatterns = mcp_urlpatterns() + [
     path("admin/", admin.site.urls),
     path("api/", include("apps.tasks.urls")),
     path("api/", include("apps.notifications.urls")),
+    path("api/", include("apps.settings.urls")),
     path("auth/", include("apps.authentication.urls")),
 ]

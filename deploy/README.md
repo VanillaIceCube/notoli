@@ -169,7 +169,7 @@ Notoli serves `https://notoli.judeandrewalaba.com`. The backend trusts only the 
 
 ### Release sequence
 
-The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt.
+The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/c4e9683cf576f1fff9d783f5df0bf338d8850e90/gateway/README.md#operations)
 
 ```mermaid
 flowchart TD
@@ -204,7 +204,7 @@ Set the services, domain, networks, database and readiness probes in [app.json](
 
 Gateway preflight requires every app route network and rejects unknown attachments. List permitted companion networks in `gateway.allowed_networks`. An approved companion network may be absent.
 
-The app bundle imports Infrastructure’s `deploy/` directory. Gateway promotion runs separately through Infrastructure’s `env-prod` workflow after an operator prepares the host. [Bundle source list](production/build_bundle.py) · [Gateway operations](https://github.com/VanillaIceCube/infrastructure/blob/main/gateway/README.md#operations)
+The app bundle imports Infrastructure’s `deploy/` directory. [Bundle source list](production/build_bundle.py)
 
 | GitHub Actions input | Values |
 | --- | --- |

@@ -68,10 +68,7 @@ export default function ListTasksPage({
   const [listName, setListName] = useState('');
   const [tasks, setTasks] = useState([]);
   const [autoHideTiming, setAutoHideTiming] = useState('off');
-  const [showHidden, setShowHidden] = useState(false);
   const visibleTasks = useVisibleTasks(tasks, autoHideTiming);
-  const hiddenCount = tasks.length - visibleTasks.length;
-  const displayedTasks = showHidden ? tasks : visibleTasks;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isReordering, setIsReordering] = useState(false);
@@ -246,9 +243,6 @@ export default function ListTasksPage({
 
     try {
       const updated = await updateTask(taskToToggle.id, { status });
-      if (showHidden && hiddenCount === 1 && !visibleTasks.some((task) => task.id === updated.id)) {
-        setShowHidden(false);
-      }
       setTasks((prev) =>
         prev.map((task) => (task.id === updated.id ? { ...task, ...updated } : task)),
       );
@@ -288,13 +282,13 @@ export default function ListTasksPage({
     if (!token || !isCurrentSession()) return;
     if (!over || active.id === over.id) return;
 
-    const oldIndex = displayedTasks.findIndex((task) => task.id === active.id);
-    const newIndex = displayedTasks.findIndex((task) => task.id === over.id);
+    const oldIndex = visibleTasks.findIndex((task) => task.id === active.id);
+    const newIndex = visibleTasks.findIndex((task) => task.id === over.id);
     if (oldIndex < 0 || newIndex < 0) return;
 
     const previousTasks = tasks;
-    const reorderedRows = arrayMove(displayedTasks, oldIndex, newIndex);
-    const displayedIds = new Set(displayedTasks.map((task) => task.id));
+    const reorderedRows = arrayMove(visibleTasks, oldIndex, newIndex);
+    const displayedIds = new Set(visibleTasks.map((task) => task.id));
     let index = 0;
     const reorderedTasks = tasks.map((task) =>
       displayedIds.has(task.id) ? reorderedRows[index++] : task,
@@ -401,22 +395,14 @@ export default function ListTasksPage({
         isRefreshing={isRefreshing}
       >
         <SortableRows
-          rows={displayedTasks}
-          emptyMessage={hiddenCount ? 'No visible tasks.' : 'No tasks found.'}
+          rows={visibleTasks}
+          allRows={tasks}
+          emptyMessage={tasks.length ? 'No visible tasks.' : 'No tasks found.'}
           isReordering={isReordering}
           onDragEnd={reorderTasksAfterDrag}
           renderRow={renderTaskRow}
           testIdPrefix="task"
         />
-        {hiddenCount > 0 && !isReordering && (
-          <Button
-            aria-expanded={showHidden}
-            onClick={() => setShowHidden(!showHidden)}
-            sx={{ alignSelf: 'flex-start' }}
-          >
-            {showHidden ? 'Hide completed again' : `Show hidden (${hiddenCount})`}
-          </Button>
-        )}
         {isReordering ? (
           <Button variant="text" sx={pageActionButtonSx} onClick={() => setIsReordering(false)}>
             <Typography
@@ -466,7 +452,7 @@ export default function ListTasksPage({
         onRename={startEditingTask}
         onReorder={enterReorderMode}
         onRemove={() => removeTask(selectedTask.id)}
-        reorderDisabled={displayedTasks.length < 2}
+        reorderDisabled={visibleTasks.length < 2}
       />
     </>
   );

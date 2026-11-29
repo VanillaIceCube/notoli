@@ -17,7 +17,7 @@ import { fetchSettings, saveAutoHideTiming } from '../../services/boards/notoliA
 
 const timings = { off: 'Off', immediate: 'Immediately', '5m': '5 min', '24h': '24 hr' };
 
-export default function SettingsDialog({ open, onClose, onSaved }) {
+export default function SettingsDialog({ open, onClose, onAfterClose }) {
   const [timing, setTiming] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -61,7 +61,6 @@ export default function SettingsDialog({ open, onClose, onSaved }) {
     try {
       const settings = await request;
       setTiming(settings.auto_hide_timing);
-      onSaved?.();
     } catch {
       setTiming(previous);
       setError('Couldn’t save. Choose a time to retry.');
@@ -75,12 +74,23 @@ export default function SettingsDialog({ open, onClose, onSaved }) {
     <Dialog
       open={open}
       onClose={onClose}
+      onTransitionExited={async () => {
+        // Apply visibility changes once the list is back in view and its preference is saved.
+        if (pendingSaveRef.current) await pendingSaveRef.current.catch(() => {});
+        onAfterClose?.();
+      }}
       fullWidth
       maxWidth="xs"
       aria-labelledby="settings-title"
       slotProps={{
         paper: {
-          sx: { m: 2, width: 'calc(100% - 32px)', borderRadius: 2, color: 'var(--surface-text)' },
+          sx: {
+            m: 2,
+            width: 'calc(100% - 32px)',
+            border: '2.5px solid var(--page-background)',
+            borderRadius: 2,
+            color: 'var(--surface-text)',
+          },
         },
       }}
     >

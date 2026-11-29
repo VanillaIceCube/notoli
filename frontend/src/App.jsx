@@ -129,7 +129,7 @@ function ApplicationSession({ showSnackbar }) {
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        onSaved={() => setSettingsRevision((revision) => revision + 1)}
+        onAfterClose={() => setSettingsRevision((revision) => revision + 1)}
       />
       <RouteContent>
         <Routes>

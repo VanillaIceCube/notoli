@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Box, Typography } from '@mui/material';
+import { Box, Collapse, Fade, Typography, useMediaQuery } from '@mui/material';
 import Divider from '@mui/material/Divider';
 
 export const SORTABLE_ROW_VERTICAL_GAP = '8px';
@@ -42,6 +42,29 @@ const listStyle = {
 
 const dividerSx = { borderBottomWidth: 2, bgcolor: 'var(--surface-text)' };
 
+const visibilityDuration = 220;
+
+function VisibilityRow({ visible, children }) {
+  return (
+    <Collapse
+      in={visible}
+      mountOnEnter
+      unmountOnExit
+      timeout={visibilityDuration}
+      inert={!visible}
+      sx={{
+        transitionProperty: 'height, margin-bottom',
+        marginBottom: visible ? 0 : `-${SORTABLE_ROW_VERTICAL_GAP}`,
+        '@starting-style': { marginBottom: `-${SORTABLE_ROW_VERTICAL_GAP}` },
+      }}
+    >
+      <Fade in={visible} timeout={visibilityDuration}>
+        <Box style={listStyle}>{children}</Box>
+      </Fade>
+    </Collapse>
+  );
+}
+
 function SortableRow({ rowId, testIdPrefix, children }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: rowId,
@@ -65,12 +88,14 @@ function SortableRow({ rowId, testIdPrefix, children }) {
 
 export default function SortableRows({
   rows,
+  allRows,
   emptyMessage,
   isReordering,
   onDragEnd,
   renderRow,
   testIdPrefix,
 }) {
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const sensors = useSensors(
     useSensor(MouseSensor),
     useSensor(TouchSensor),
@@ -79,34 +104,49 @@ export default function SortableRows({
     }),
   );
 
-  if (!rows.length) {
+  const emptyState = (
+    <Typography
+      data-testid={`${testIdPrefix}-empty-state`}
+      variant="body1"
+      align="center"
+      sx={{
+        fontWeight: 'bold',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+
+        // Match one rendered row: 42px row + 8px list gap + 2px divider.
+        minHeight: SORTABLE_ROW_FOOTPRINT_HEIGHT,
+
+        boxSizing: 'border-box',
+        px: 2,
+        borderRadius: 1,
+        borderBottom: '2px solid var(--surface-text)',
+        bgcolor: 'var(--surface-background)',
+        color: 'var(--surface-text)',
+        fontSize: '1.1rem',
+      }}
+    >
+      {emptyMessage}
+    </Typography>
+  );
+
+  if (allRows?.length && !isReordering && !reduceMotion) {
+    const visibleIds = new Set(rows.map((row) => row.id));
     return (
-      <Typography
-        data-testid={`${testIdPrefix}-empty-state`}
-        variant="body1"
-        align="center"
-        sx={{
-          fontWeight: 'bold',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-
-          // Match one rendered row: 42px row + 8px list gap + 2px divider.
-          minHeight: SORTABLE_ROW_FOOTPRINT_HEIGHT,
-
-          boxSizing: 'border-box',
-          px: 2,
-          borderRadius: 1,
-          borderBottom: '2px solid var(--surface-text)',
-          bgcolor: 'var(--surface-background)',
-          color: 'var(--surface-text)',
-          fontSize: '1.1rem',
-        }}
-      >
-        {emptyMessage}
-      </Typography>
+      <Box data-testid={`${testIdPrefix}-list`} style={listStyle}>
+        {allRows.map((row) => (
+          <VisibilityRow key={row.id} visible={visibleIds.has(row.id)}>
+            {renderRow(row)}
+            <Divider sx={dividerSx} />
+          </VisibilityRow>
+        ))}
+        <VisibilityRow visible={!rows.length}>{emptyState}</VisibilityRow>
+      </Box>
     );
   }
+
+  if (!rows.length) return emptyState;
 
   if (isReordering) {
     return (

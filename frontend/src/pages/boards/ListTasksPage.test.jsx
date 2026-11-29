@@ -150,21 +150,20 @@ describe('ListTasksPage', () => {
     expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
   });
 
-  test('immediate hiding keeps completed tasks accessible so they can be reopened', async () => {
+  test('turning auto-hide off restores completed tasks in their original order', async () => {
     fetchSettings.mockResolvedValue({ auto_hide_timing: 'immediate' });
-    renderWithProviders(<ListTasksPage setAppBarHeader={vi.fn()} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Show hidden (1)' }));
-    const completed = screen.getByRole('checkbox', { name: /mark test_task_02 complete/i });
-    expect(completed).toBeChecked();
-    updateTask.mockResolvedValueOnce({
-      ...taskFixtures[1],
-      status: 'Not Started',
-      completed_at: null,
-    });
-    await userEvent.click(completed);
-    await waitFor(() => expect(completed).not.toBeChecked());
-    expect(screen.queryByRole('button', { name: /show hidden|hide completed again/i })).toBeNull();
-    expect(screen.getByText('test_task_02')).toBeVisible();
+    await renderTaskPage();
+    await waitFor(() => expect(screen.queryByText('test_task_02')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /show hidden/i })).not.toBeInTheDocument();
+    fetchSettings.mockResolvedValue({ auto_hide_timing: 'off' });
+    fireEvent.focus(window);
+    expect(
+      await screen.findByRole('checkbox', { name: /mark test_task_02 complete/i }),
+    ).toBeChecked();
+    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual([
+      'Mark test_task_01 complete',
+      'Mark test_task_02 complete',
+    ]);
   });
   test('when the add flow is opened, it shows the input', async () => {
     await renderTaskPage();

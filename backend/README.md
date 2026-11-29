@@ -65,6 +65,8 @@ Production serves these routes from the subdomain root at `https://notoli.judean
 
 Authenticated clients read their own preferences with `GET /api/settings/` and save a timing with `PATCH /api/settings/`. Both return `{"auto_hide_timing": "off"}` with the current value. Accepted values are `off` (default), `immediate`, `5m`, and `24h`.
 
+Task responses include the read-only `completed_at` timestamp. Completing a task starts its timer, reopening clears it, and renaming a completed task preserves it. For tasks completed before this field existed, the migration uses their last update time. Each viewer’s list applies their own timing to these timestamps.
+
 Notoli uses the template’s account endpoints for registration, login, token refresh and password recovery. All `/api/` requests require `Authorization: Bearer <accessToken>`. [Local routes](apps/authentication/urls.py) · [Shared request and response fields](https://github.com/VanillaIceCube/fullstack-template/blob/main/backend/README.md#-authentication-api)
 
 Registration also returns `board_id`. The account, starter board and session tokens are created in one transaction. Users created through Django admin receive the same starter board. It uses the username (for example, `andrew's Board`) or the capitalized email prefix (`Example_02's Board`). The board starts with Grocery List, Chores List and Todo List. [Starter tasks](apps/tasks/services.py)

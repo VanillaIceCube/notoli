@@ -17,7 +17,7 @@ import { fetchSettings, saveAutoHideTiming } from '../../services/boards/notoliA
 
 const timings = { off: 'Off', immediate: 'Immediately', '5m': '5 min', '24h': '24 hr' };
 
-export default function SettingsDialog({ open, onClose }) {
+export default function SettingsDialog({ open, onClose, onSaved }) {
   const [timing, setTiming] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -61,6 +61,7 @@ export default function SettingsDialog({ open, onClose }) {
     try {
       const settings = await request;
       setTiming(settings.auto_hide_timing);
+      onSaved?.();
     } catch {
       setTiming(previous);
       setError('Couldn’t save. Choose a time to retry.');

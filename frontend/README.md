@@ -122,6 +122,8 @@ The session store owns tokens and account identity in `sessionStorage`. Protecte
 Ordinary login goes to the home route, which chooses the preferred board.
 The session layout loads the board list for both the home redirect and drawer.
 Settings loads the signed-in account’s auto-hide timing each time the dialog opens. Selecting a timing saves it immediately. A failed save restores the previous selection and displays a retry message.
+
+Task lists apply this account preference to completed tasks, including while a list stays open. **Show hidden** reveals the completed tasks in their original positions. Uncheck one to reopen it, or choose **Off** in Settings to show all completed tasks again.
 Token rotation refreshes that list, and drawer mutations keep the shared result current.
 Connection login preserves the validated pending consent path and query. Connection pages use explicit JWT
 headers and omit cookies. JWTs never enter OAuth callback URLs. Consent and

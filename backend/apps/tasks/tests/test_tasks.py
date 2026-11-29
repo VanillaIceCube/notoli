@@ -144,6 +144,21 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
         self.assertEqual(update_response.data.get("status"), Task.STATUS_COMPLETE)
         self.task.refresh_from_db()
         self.assertEqual(self.task.status, Task.STATUS_COMPLETE)
+        completed_at = update_response.data["completed_at"]
+        self.assertIsNotNone(completed_at)
+        url = f"/api/tasks/{self.task.id}/"
+        edit = self.client.patch(
+            url, {"text": "Renamed", "completed_at": None}, format="json"
+        )
+        self.assertEqual(edit.data["completed_at"], completed_at)
+        reopened = self.client.patch(
+            url, {"status": Task.STATUS_IN_PROGRESS}, format="json"
+        )
+        self.assertIsNone(reopened.data["completed_at"])
+        finished = self.client.patch(
+            url, {"status": Task.STATUS_COMPLETE}, format="json"
+        )
+        self.assertGreater(finished.data["completed_at"], completed_at)
 
     def test_task_status_allows_in_progress(self):
         self.client.force_authenticate(user=self.owner)

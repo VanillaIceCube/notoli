@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file.
 
 - Save your preferred auto-hide timing in Settings. It defaults to Off and follows your Notoli account across devices.
 - Read or change the same preference through MCP by granting your connection the settings permission.
+- Completed tasks now leave your list at the selected time. Use **Show hidden** to see them again or reopen one by unchecking it.
 - Document when to use Context7 and how to set up Playwright MCP for local browser checks. [Contributor guide](AGENTS.md) · [Playwright MCP setup](docs/SETUP.md#playwright-mcp)
 
 ## 2026-11-28

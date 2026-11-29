@@ -18,6 +18,7 @@ import {
   createTask,
   deleteTask,
   fetchTasks,
+  fetchSettings,
   fetchList as fetchListApi,
   fetchBoard as fetchBoardApi,
   reorderTasks,
@@ -25,6 +26,7 @@ import {
 } from '../../services/boards/notoliApiClient';
 import { rememberLastBoard } from '../../services/boards/lastBoard';
 import { usePullToRefresh } from '../../hooks/boards/usePullToRefresh';
+import useVisibleTasks from '../../hooks/boards/useVisibleTasks';
 
 const TASK_STATUS_NOT_STARTED = 'Not Started';
 const TASK_STATUS_COMPLETE = 'Complete';
@@ -52,7 +54,12 @@ const pageActionButtonSx = {
   color: 'var(--surface-text)',
 };
 
-export default function ListTasksPage({ active = true, onPageReady = () => {}, setAppBarHeader }) {
+export default function ListTasksPage({
+  active = true,
+  onPageReady = () => {},
+  setAppBarHeader,
+  settingsRevision = 0,
+}) {
   const { boardId, listId } = useParams();
   const location = useLocation();
   const { accessToken: token } = useSession();
@@ -60,6 +67,11 @@ export default function ListTasksPage({ active = true, onPageReady = () => {}, s
   const [boardName, setBoardName] = useState('');
   const [listName, setListName] = useState('');
   const [tasks, setTasks] = useState([]);
+  const [autoHideTiming, setAutoHideTiming] = useState('off');
+  const [showHidden, setShowHidden] = useState(false);
+  const visibleTasks = useVisibleTasks(tasks, autoHideTiming);
+  const hiddenCount = tasks.length - visibleTasks.length;
+  const displayedTasks = showHidden ? tasks : visibleTasks;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isReordering, setIsReordering] = useState(false);
@@ -70,6 +82,26 @@ export default function ListTasksPage({ active = true, onPageReady = () => {}, s
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editedTaskText, setEditedTaskText] = useState('');
   const actionMenuOpen = Boolean(actionMenuAnchorEl);
+
+  useEffect(() => {
+    if (!token) return;
+    let latest = 0;
+    async function refreshTiming() {
+      const request = ++latest;
+      try {
+        const settings = await fetchSettings();
+        if (request === latest) setAutoHideTiming(settings.auto_hide_timing);
+      } catch {
+        // Keep tasks accessible with the last known preference when offline.
+      }
+    }
+    refreshTiming();
+    window.addEventListener('focus', refreshTiming);
+    return () => {
+      latest++;
+      window.removeEventListener('focus', refreshTiming);
+    };
+  }, [token, settingsRevision]);
 
   // Preserve the AppBar's existing board-only behavior; its title is unrelated to the browser tab.
   useLayoutEffect(() => {
@@ -214,6 +246,9 @@ export default function ListTasksPage({ active = true, onPageReady = () => {}, s
 
     try {
       const updated = await updateTask(taskToToggle.id, { status });
+      if (showHidden && hiddenCount === 1 && !visibleTasks.some((task) => task.id === updated.id)) {
+        setShowHidden(false);
+      }
       setTasks((prev) =>
         prev.map((task) => (task.id === updated.id ? { ...task, ...updated } : task)),
       );
@@ -253,12 +288,17 @@ export default function ListTasksPage({ active = true, onPageReady = () => {}, s
     if (!token || !isCurrentSession()) return;
     if (!over || active.id === over.id) return;
 
-    const oldIndex = tasks.findIndex((task) => task.id === active.id);
-    const newIndex = tasks.findIndex((task) => task.id === over.id);
+    const oldIndex = displayedTasks.findIndex((task) => task.id === active.id);
+    const newIndex = displayedTasks.findIndex((task) => task.id === over.id);
     if (oldIndex < 0 || newIndex < 0) return;
 
     const previousTasks = tasks;
-    const reorderedTasks = arrayMove(tasks, oldIndex, newIndex);
+    const reorderedRows = arrayMove(displayedTasks, oldIndex, newIndex);
+    const displayedIds = new Set(displayedTasks.map((task) => task.id));
+    let index = 0;
+    const reorderedTasks = tasks.map((task) =>
+      displayedIds.has(task.id) ? reorderedRows[index++] : task,
+    );
     setTasks(reorderedTasks);
     setError(null);
 
@@ -361,13 +401,22 @@ export default function ListTasksPage({ active = true, onPageReady = () => {}, s
         isRefreshing={isRefreshing}
       >
         <SortableRows
-          rows={tasks}
-          emptyMessage="No tasks found."
+          rows={displayedTasks}
+          emptyMessage={hiddenCount ? 'No visible tasks.' : 'No tasks found.'}
           isReordering={isReordering}
           onDragEnd={reorderTasksAfterDrag}
           renderRow={renderTaskRow}
           testIdPrefix="task"
         />
+        {hiddenCount > 0 && !isReordering && (
+          <Button
+            aria-expanded={showHidden}
+            onClick={() => setShowHidden(!showHidden)}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            {showHidden ? 'Hide completed again' : `Show hidden (${hiddenCount})`}
+          </Button>
+        )}
         {isReordering ? (
           <Button variant="text" sx={pageActionButtonSx} onClick={() => setIsReordering(false)}>
             <Typography
@@ -417,7 +466,7 @@ export default function ListTasksPage({ active = true, onPageReady = () => {}, s
         onRename={startEditingTask}
         onReorder={enterReorderMode}
         onRemove={() => removeTask(selectedTask.id)}
-        reorderDisabled={tasks.length < 2}
+        reorderDisabled={displayedTasks.length < 2}
       />
     </>
   );

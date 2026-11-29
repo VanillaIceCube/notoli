@@ -1,229 +1,40 @@
 # 🔌 Notoli MCP
 
-This guide owns MCP setup, application tools, permissions and ChatGPT connection
-metadata. The public registry factory is `apps.mcp.tools.server.create_server`.
-The installed `mcp` SDK remains a separate third-party package.
+Notoli exposes board, list, task, sharing and notification tools through an account-bound OAuth connection.
+
+<a id="-guides"></a>
 
 ## 🧭 Structure
 
 | Folder | Responsibility |
 | --- | --- |
-| `framework/` | Canonical OAuth, transport and ASGI lifecycle; shared runtime files match across consumers. |
-| `tools/` | This application's registry, domain operations, permissions and validation. |
-| `chatgpt/` | Connection manifests, branding and artwork; no local package/listing builders. |
+| [`framework/`](framework/) | OAuth, transport and ASGI lifecycle shared across the three apps. |
+| [`tools/`](tools/) | This app’s registry, tools and permissions. |
+| [`chatgpt/`](chatgpt/) | Connection manifests, branding and artwork. |
 
 - [Shared framework](#framework)
 - [Application tools](#application-tools)
 - [ChatGPT connection and branding](#chatgpt)
+- [Checks](#-checks)
 
 <a id="framework"></a>
 
-## 🔌 Shared framework
+## 🧱 Shared framework
 
-`backend/apps/mcp/framework` provides shared OAuth consent, discovery, token verification,
-Streamable HTTP transport and ASGI lifecycle. Application registries own their
-models, permissions and tools. fullstack-template is the canonical source.
-Shared framework changes are reviewed there first, then synchronized to each
-consumer. Keep the shared runtime implementation aligned while preserving each
-application's own tools, branding and permissions. Record reviewed source commits
-and adoption evidence in the coordinated change's tracking issue.
+FullStackTemplate owns the OAuth and transport implementation. This app runs its own copy with its own issuer, accounts, grants and tool registry. Review shared changes in the template first. [Local framework](framework/) · [Canonical framework guide](https://github.com/VanillaIceCube/fullstack-template/blob/main/backend/apps/mcp/README.md#framework)
 
-Infrastructure routes requests through nginx to each application's own MCP
-endpoint and OAuth provider. The framework is shared source, deployed inside each
-application; it does not introduce a shared authorization service or another
-account registry. `create_server(instructions=...)` uses that application's
-`MCP_BASE_URL` as its issuer and `MCP_RESOURCE_URL` as its protected resource.
-Accounts, client registrations, grants and tool permissions remain application
-owned. Ordinary website login/REST JWTs retain their existing local behavior.
-The previous external-issuer extension and centralized rollout are withdrawn;
-template scaffolding remains disabled until an app implements its own tools.
+### Local development
 
-All applications read the same `DJANGO_MCP_ENABLED` switch: only `1` enables
-MCP discovery, OAuth routes and transport. Disabled ASGI profiles retain exact
-proxy validation for ordinary REST traffic. `VITE_MCP_ENABLED=1` enables the
-matching browser routes/menu; disabling it redirects stale connection links to
-the app's normal landing flow. Bare backend settings and all local env examples
-default MCP off. Reviewed MacroMapper and Notoli production policies explicitly
-enable MCP; Template's production policy leaves it off.
-
-Client setup and branding live in [chatgpt/](#chatgpt).
-
-### 🧭 Framework files
-
-- `server.py`, `asgi.py`, `routing.py`: server factory, transport, and ASGI lifecycle.
-- `oauth.py`, `views.py`, `urls.py`: OAuth consent and connection management.
-- `errors.py`: reconnectable connection failures and sanitized MCP auth challenges.
-- `apps.py`: the canonical origin, HTTPS and registry configuration checks.
-- `config.py`, `proxy.py`: application settings and exact proxy trust.
-- `tests/`: profile, OAuth consent, and transport regressions grouped by behavior.
-
-
-Connection failures discovered during a tool invocation return a sanitized MCP
-error with `_meta["mcp/www_authenticate"]`, the local protected-resource metadata
-URL, `invalid_token` or `insufficient_scope`, and the operation's required scopes.
-Expired/revoked connections can reconnect; object ownership or membership denials
-do not request a new grant. HTTP authentication still rejects invalid credentials
-before tool dispatch. Exception bodies, tokens and record identifiers never enter
-these challenges. App-owned `permissions.py` defines scopes and live principal
-checks; `framework/oauth.py` retains the OAuth lifecycle.
-
-### ⚙️ Enabling a derived application
-
-MCP is off by default in FullStackTemplate. Derived applications own their
-enablement and tool registries; see the [backend guide](../../README.md#-mcp-integration)
-for this application's profile. Notoli runs Uvicorn in both profiles. The enabled
-profile adds the OAuth Django app and the MCP, discovery and OAuth routes. Both
-profiles use the same image.
-
-For an isolated development database:
+Use an isolated development database. From `backend/`, enable the profile before migrating and start the ASGI server.
 
 ```sh
 export DJANGO_MCP_ENABLED=1
 export DJANGO_MCP_BASE_URL=http://localhost:8000
-uv run --locked --project backend python backend/manage.py migrate
-uv run --locked --project backend python backend/manage.py createapplication public authorization-code \
-  --client-id notoli-chatgpt --name 'Notoli for ChatGPT' \
-  --redirect-uris 'https://client.example/callback'
-cd backend
+uv run --locked python manage.py migrate
 uv run --locked uvicorn config.asgi:application --port 8000 --no-proxy-headers
 ```
 
-Use the exact HTTPS callback supplied by the client, without credentials,
-fragments or wildcards. Multiple reviewed callbacks are space-separated inside
-`--redirect-uris`. Registration uses Django OAuth Toolkit's built-in
-[`createapplication`](https://django-oauth-toolkit.readthedocs.io/en/latest/management_commands.html);
-there is no repository-owned registration script. Enable the MCP profile and
-apply migrations first: disabled profiles do not install the OAuth app or expose
-its command. Use the explicit application-specific client ID and name above.
-
-The public authorization-code client uses S256 PKCE and authentication method
-`none`; do not pass `--skip-authorization`. The toolkit may print a generated
-`client_secret`, but public clients do not use it: leave the client secret blank
-in ChatGPT. Dynamic registration remains disabled. Duplicate client IDs and
-callbacks rejected by model validation produce messages without changing existing rows;
-the toolkit can still exit successfully, so verify its success message and the
-application in Django admin rather than relying on exit status alone. Review
-existing registration edits explicitly in Django admin. HTTPS schemes and
-`ALLOW_URI_WILDCARDS=False` retain callback restrictions. Toolkit's generic
-registration may store a URI containing credentials or a literal asterisk;
-the shared OAuth validator refuses to use these callbacks for authorization
-(including default callbacks) or code exchange. Onboarding must still use the
-exact HTTPS callback supplied, without credentials, fragments or asterisks.
-Configure
-`DJANGO_FRONTEND_BASE_URL` for the actual React origin; build/start React with
-`VITE_MCP_ENABLED=1` (Docker: `--build-arg VITE_MCP_ENABLED=1`). Enable backend and
-frontend together. The template production build leaves this flag off; enabled applications
-configure their own reviewed build and runtime profiles. No template instance is provisioned by merging this framework.
-
-The template defaults to `apps.mcp.tools.server.create_server`: its sole tool,
-`connection_status`, returns `{"connected": true}` after authentication and
-reads no application data. Derived applications select their own registry with
-`DJANGO_MCP_SERVER_FACTORY`; the sample is a transport test, not a domain tool
-implementation. Notoli and MacroMapper supply their own application tools.
-
-For real adoption, configure an application-owned factory returning
-`create_server(instructions=...)`, explicitly declare OAuth scopes and required
-scopes, and register tools with typed inputs/outputs, bounded results, accurate
-read/write/destructive/idempotent annotations and OAuth scope metadata. Resolve
-the current OAuth token's user and check scope, ownership and current membership
-for every operation. Never trust a user ID supplied by a caller. Transport
-authentication alone does not establish object permissions. Validate consequential
-writes and application-specific mutation controls in the application service; keep REST behavior aligned.
-
-### 🔐 Browser consent and credentials
-
-Browser GET `/auth/mcp/authorize/` redirects to React `/connections/authorize`
-with the original OAuth query. Login preserves only validated local connection
-destinations. Consent shows the client, signed-in identity and every requested
-permission; Allow/Cancel submits a signed, account-bound request valid for ten
-minutes. JWTs stay in sessionStorage/header, never URLs. `/connections` lists
-current-account access/refresh grants, including pending authorization codes,
-and revokes them transactionally. Cookie authentication and posted user IDs cannot
-grant access. Revocation is rechecked against the database on every MCP request.
-Token resolution with an omitted or blank scope still requires the first
-configured `MCP_REQUIRED_SCOPES` entry; it never skips scope authorization. An
-explicit scope must be present in the live grant. The transport also requires
-every configured baseline scope before accepting an MCP request.
-
-Applications may configure `MCP_ACTION_APPROVAL_HANDLER` with an app-owned callable
-`(user, reference, decision=None)` in an existing service module. It must return a
-complete JSON preview and lock/check actor, preparation, live grant and exact state
-inside the framework transaction before applying `allow`/`cancel`.
-`GET/POST /auth/mcp/action-approval/` accepts only the app user's JWT. Signed tickets
-bind user, opaque reference and exact preview digest for five minutes; POST
-rechecks under the same transaction. Unconfigured applications return 404.
-MacroMapper configures this hook; FullStackTemplate and Notoli do not, preserving
-their domain policies. The existing React action mode renders complete safe-text
-previews and explicit decisions; credentials/tickets never enter URLs.
-
-OAuth tokens are distinct from REST JWTs. The provider requires the exact `/mcp`
-resource, S256 PKCE and state; authorization codes expire in 120 seconds, access
-tokens in one hour, and refresh tokens in 30 days. Refresh rotates with reuse
-protection and cannot escalate scope. Stored access tokens are hashed. Keep
-tokens, codes, tickets, private configuration and credentials out of logs/results.
-An operator may schedule toolkit token cleanup separately; this change schedules
-no production maintenance. No OIDC login or automatic account linking is added.
-
-### 🌐 Hosting and readiness
-
-Production requires an HTTPS origin in `DJANGO_MCP_BASE_URL`, correct frontend,
-host/CORS/CSRF origins, a strong independent Django secret and
-`uv run --locked --project backend python backend/manage.py check --deploy`. MCP uses ASGI, one worker for SQLite,
-stateless JSON Streamable HTTP, a 64 KiB request limit and lifespan-managed SDK
-sessions. Preserve the exact `/mcp` path; `/mcp/` is a different URL. The transport
-validates Host/Origin and rejects REST JWTs as MCP credentials.
-
-Only the dedicated trusted gateway may forward scheme/client metadata. Set
-`DJANGO_TRUSTED_PROXY_IPS` to individually reviewed peer IPs on a private backend
-network, never a wildcard or subnet. Do not publish the backend. The ASGI wrapper
-strips untrusted forwarded headers and Django ignores forwarded host/proto headers.
-The generic framework supplies no production subnet or ingress attachment.
-Each application retains its reviewed exact proxy addresses and network policy;
-consult its deployment guide rather than inferring addresses from the framework.
-
-Infrastructure owns gateway routing; each file under `gateway/nginx/vhosts/` shows its
-MCP and discovery locations directly. Coordinate exact `/mcp`, discovery,
-`/auth/mcp/` forwarding, no caching or interactive edge challenges, HTTP/1.1,
-buffering off and the 120-second upstream idle timeout. JSON mode does not require
-WebSockets. Test REST/frontend routes and cross-app isolation as well as MCP.
-An ordinary app must not advertise OAuth metadata or an MCP challenge; a SPA
-fallback may return HTML at unknown paths and is not MCP discovery.
-
-Enabled release readiness must assert the issuer and exact resource JSON,
-unauthenticated `/mcp` status 401 and resource-metadata challenge, alongside
-ordinary HTML/API health. Use existing app-specific `app.json` readiness fields;
-no shared release engine change is required. Disabled apps retain ordinary
-readiness. Do not add a live vhost, network or production client before reviewed
-onboarding and operator authorization. Review Cloudflare route/cache/challenge
-policy when activating a new app; this extraction changes no domain or edge rule.
-
-Use the app’s production launch guide and maintenance lock. Coordinate any deliberate profile change, preserve OAuth tables and grants, and run the matching readiness checks.
-Moving framework documentation changes no application issuer, scopes, consent
-salt, client IDs, database tables, credentials, domain tools or readiness policy.
-
-<a id="-verification"></a>
-
-### 🧪 Framework checks
-
-Run the ordinary backend suite from `backend/`, then run a separate enabled
-profile against an isolated test database:
-
-```sh
-uv run --locked python manage.py test
-DJANGO_MCP_ENABLED=1 DJANGO_MCP_SERVER_FACTORY=apps.mcp.tools.server.create_server uv run --locked python manage.py test apps.mcp.framework
-```
-
-The framework tests cover discovery/initialization/sample calls, absent/invalid
-credentials, REST-JWT rejection, token expiry/resource/scope/revocation, S256 code
-exchange and refresh rotation, account-bound consent, foreign-account revocation,
-pending grants, exact client registration and sanitized reconnect challenges.
-Keep all framework runtime files and test-package files identical across the three
-applications (line-ending normalization is allowed). Frontend tests cover displayed
-permissions, login return paths, Allow/Cancel, expired consent and revocation.
-Run frontend tests/lint/build in both default and enabled builds. Notoli also runs
-its application tool/permission/transport/proxy regressions. Live ChatGPT writes
-and new production test accounts/grants remain separate acceptance work; framework
-rollout verification must not alter the owner's connection or business records.
+Set `DJANGO_FRONTEND_BASE_URL` to the browser origin and start Vite with `VITE_MCP_ENABLED=1`. In production this app enables both profiles. Register the public OAuth client with its exact HTTPS callback before testing a real connection. [Client setup](#chatgpt) · [Deployment and readiness](../../../deploy/README.md#production-mcp)
 
 <a id="application-tools"></a>
 
@@ -233,7 +44,9 @@ This Django app owns Notoli's authenticated MCP tools, OAuth permissions, and
 account-bound consent. The [shared framework](#framework)
 supplies transport and common OAuth plumbing.
 
-### 🧭 Tool files
+### Tool files
+
+The following paths are relative to [`tools/`](tools/).
 
 - `server.py`: fresh per-factory registries, 32 typed tools, security metadata and sanitized transport errors.
 - `permissions.py`: operation scopes and live OAuth principal checks.
@@ -249,7 +62,7 @@ supplies transport and common OAuth plumbing.
 Tools call domain services directly, without REST views or synthetic HTTP requests.
 No parallel OAuth lifecycle or compatibility dispatch modules are retained.
 
-### 🔐 Accounts and permissions
+### Accounts and permissions
 
 MCP uses existing Notoli accounts with separate OAuth tokens. Each operation
 checks its scope and current object ownership or collaboration. Read,
@@ -257,163 +70,8 @@ write, share, organize, notification, and deletion scopes remain distinct.
 Sensitive changes require separate signed-in app approval; caller-supplied user IDs cannot
 establish authorization.
 
-### 📏 Result limits
 
-Typed board, list, task, collaborator, notification, order and count shapes remain
-application-owned. Results use a 32-KiB encoded JSON budget; page contents use
-24 KiB to leave room for board/owner metadata. Text is capped at 4 KiB of UTF-8
-per field, with smaller caps when a single record still needs to fit. Unicode
-escaping is included in the JSON byte check. Structural limits are six nesting
-levels and 6,000 values; ordered ID results retain all of their up-to-1,000 IDs.
-The transport's JSON-RPC/text wrapper has additional overhead.
-
-Pages still accept at most 100 rows and may return fewer to fit the byte budget.
-Follow the actual `next_offset` until it is null; never advance by the requested
-limit. Clipped text sets `truncated: true` with guidance to review full content in
-Notoli before editing. A returned page advances only past the rows it contains.
-Stored descriptions and notification messages remain complete.
-
-A mutation with clipped output returns its ordinary domain shape, stable record
-identity, `applied: true`, `truncated: true` and explicit completed-action guidance.
-Do not repeat the change to recover detail. Formatting occurs inside the invocation
-transaction: an unexpected structural overflow fails before commit and rolls back
-the business change. A narrower-request error never masks a committed mutation.
-Unexpected errors receive a reference and omit private exception bodies.
-
-<a id="-guides"></a>
-
-### 📚 Reference
-
-- [Backend API and authentication reference](../../README.md).
-- [Shared framework configuration and verification](#framework).
-- [Plugin connection, tool catalog, branding, and evaluation prompts](#chatgpt).
-- [Deployment and client registration](../../../deploy/README.md#production-mcp).
-
-The backend runs under Uvicorn ASGI. Follow the deployment guide for exact
-proxy trust, migration, and readiness requirements. Updating Docker services
-does not update or publish a ChatGPT plugin listing.
-
-<a id="chatgpt"></a>
-
-## 💬 ChatGPT connection and branding
-
-This package points to the MCP server hosted in Notoli's Django backend. The
-endpoint and OAuth client must be deployed and registered before connecting.
-It does not create a custom GPT or publish to the public plugin directory.
-
-<a id="listing-metadata-and-updates"></a>
-
-### 📦 Listing metadata and updates
-
-Notoli currently uses a **personal cloud plugin created from a custom MCP
-connection**, not a publicly submitted package. On October 10, 2026, its ChatGPT
-listing showed Developer `App developer`, Category `Other`, Version `1.0.0`,
-and Website `Unavailable`. Downloading that plugin revealed a generated
-`.codex-plugin/plugin.json` with those values and an `.app.json` mapping to the
-existing registered app. The repository's portable `plugin.json` was not the
-installed listing's source, even though it already contained website/category.
-
-The canonical branding source is now
-[`plugin.json`](chatgpt/plugin.json), under `extensions.com.openai.interface`:
-
-| Field | Value / source |
-| --- | --- |
-| Display name | Notoli |
-| Developer | Jude Andrew Alaba; also root `author.name` |
-| Category | Productivity |
-| Website | https://notoli.judeandrewalaba.com |
-| Support | https://github.com/VanillaIceCube/notoli/issues |
-| Short description | Manage tasks and shared lists |
-| Full description | Supported tasks, chosen OAuth permissions, board-wide sharing, owner-only sharing management, confirmation for deletions, and account-administration limitations |
-| Icon / logo | [`assets/notoli-mark.svg`](chatgpt/assets/notoli-mark.svg), copied from the existing frontend mark |
-| Portable package version | Root `version`; `0.3.1` is this metadata release |
-
-Website and support links returned HTTP 200 on October 10, 2026. Privacy policy
-and terms-of-service URLs are intentionally omitted: no actual policy pages
-have been established. They are prerequisites for public MCP submission;
-do not use invented routes or the source-code license as service terms.
-Track those pages and public-submission prerequisites in
-[#901](https://github.com/VanillaIceCube/Notoli/issues/901).
-
-#### Update the existing personal listing
-
-Edit the canonical metadata and artwork in this folder. Listing updates are a
-separate, explicitly authorized operation from backend deployment or tool refresh.
-Preserve the existing plugin identity, registered app mapping and OAuth connection;
-repository branding alone does not replace an installed listing. Keep account-specific
-exports, `.app.json` and ZIP archives outside Git. Packaging builders and their tests
-are no longer maintained in this repository.
-
-#### Public publication and limitations
-
-For a future public listing, package the portable `plugin.json`, `mcp.json`,
-and assets, then use the [OpenAI Plugins dashboard](https://platform.openai.com/plugins)
-upload/review/publication flow. Public directory developer names come from
-the selected **verified developer identity**, so `developerName` does not
-establish verification. Public MCP review additionally requires real HTTPS
-support, privacy, and terms links, a suitable primary icon, reviewer access,
-and the required evaluation evidence. A Git merge or production Docker deploy
-does not publish a ChatGPT listing. New submitted metadata requires a new
-package version and publication; hosted tool updates have a separate review flow.
-
-Official references: [connection and refresh](https://developers.openai.com/plugins/deploy/connect-chatgpt),
-[portable and compatibility packaging](https://developers.openai.com/plugins/build/plugins),
-[listing fields and public submission](https://developers.openai.com/plugins/deploy/submission).
-
-<a id="connect-your-personal-chatgpt-account"></a>
-
-### 🔗 Connect your personal ChatGPT account
-
-1. Deploy the frontend and backend, apply migrations, and update Compose/Nginx using the
-   [deployment instructions](../../../deploy/README.md#production-mcp).
-2. Open [ChatGPT Plugins](https://chatgpt.com/plugins), select **Add custom MCP
-   server**, and enter `https://notoli.judeandrewalaba.com/mcp`.
-3. Select OAuth with a predefined/provided client. Set client ID to
-   `notoli-chatgpt`, authentication method to `none`, and scopes to
-   `notoli:read notoli:write notoli:share notoli:organize notoli:notifications notoli:delete`
-   for complete product coverage. Request only the permissions you need. No client secret is used.
-4. Copy the exact callback URI shown by ChatGPT. Register it on the backend
-   with the built-in command (from `backend/`):
-
-   ```sh
-   uv run --locked python manage.py createapplication public authorization-code \
-     --client-id notoli-chatgpt --name "Notoli for ChatGPT" \
-     --redirect-uris "<exact URI>"
-   ```
-
-   Follow the [framework setup](#framework) for validation messages and reviewed
-   edits. Leave the generated public-client secret unused and consent enabled.
-   If registering before opening the form, the stable callback for a server
-   advertising issuer identification is
-   `https://chatgpt.com/connector_platform_oauth_redirect`; verify it matches
-   the connection's management page. Do not allow callback wildcards.
-5. Finish creation. React displays consent directly if you're already signed in
-   to Notoli; otherwise the existing Notoli login returns you to the pending
-   request. Review the application identity and permissions, then select
-   **Allow** (or **Cancel** to deny). Install/select Notoli in a regular ChatGPT chat.
-6. Try the prompts below, checking the affected list in Notoli after each write.
-
-The authorization URL is `/auth/mcp/authorize/`, the token URL is
-`/auth/mcp/token/`, and both are discovered from metadata. The package's
-`mcp.json` also supplies these URLs and requests all six scopes listed above. ChatGPT account
-and workspace policies may limit custom MCP connections.
-
-Revoke your account's connection at
-`https://notoli.judeandrewalaba.com/connections` (**Connected Apps** in the profile
-menu). Apps with an unexpired pending authorization code also appear, allowing
-revocation before token exchange. Expired codes and other users' grants stay hidden.
-Revocation blocks access, refresh, and pending authorization codes. Removing a connection
-from ChatGPT alone is separate from revoking tokens in Notoli.
-
-The portable `plugin.json` and `mcp.json` follow the
-[OpenAI packaging guide](https://developers.openai.com/plugins/build/plugins).
-For ChatGPT, test the custom MCP connection first. A future packaged plugin can
-map its registered `plugin_asdk_app...` ID after ChatGPT creates the connection;
-no registration ID or directory publication is included in this source package.
-
-<a id="tools"></a>
-
-### 🧰 Tools
+### Tools
 
 | Tool | Behavior | Scope |
 | --- | --- | --- |
@@ -538,9 +196,161 @@ A UUID cannot be reused for different arguments. The additive `integrations/0001
 migration creates these three models; no historical domain migration or account mapping
 changes. Run normal migrations before serving this registry.
 
-<a id="evaluation-prompts"></a>
+### Result limits
 
-### 🧪 Evaluation prompts
+Typed board, list, task, collaborator, notification, order and count shapes remain
+application-owned. Results use a 32-KiB encoded JSON budget; page contents use
+24 KiB to leave room for board/owner metadata. Text is capped at 4 KiB of UTF-8
+per field, with smaller caps when a single record still needs to fit. Unicode
+escaping is included in the JSON byte check. Structural limits are six nesting
+levels and 6,000 values; ordered ID results retain all of their up-to-1,000 IDs.
+The transport's JSON-RPC/text wrapper has additional overhead.
+
+Pages still accept at most 100 rows and may return fewer to fit the byte budget.
+Follow the actual `next_offset` until it is null; never advance by the requested
+limit. Clipped text sets `truncated: true` with guidance to review full content in
+Notoli before editing. A returned page advances only past the rows it contains.
+Stored descriptions and notification messages remain complete.
+
+A mutation with clipped output returns its ordinary domain shape, stable record
+identity, `applied: true`, `truncated: true` and explicit completed-action guidance.
+Do not repeat the change to recover detail. Formatting occurs inside the invocation
+transaction: an unexpected structural overflow fails before commit and rolls back
+the business change. A narrower-request error never masks a committed mutation.
+Unexpected errors receive a reference and omit private exception bodies.
+
+<a id="chatgpt"></a>
+
+## 💬 ChatGPT connection and branding
+
+This package points to the MCP server hosted in Notoli's Django backend. The
+endpoint and OAuth client must be deployed and registered before connecting.
+It does not create a custom GPT or publish to the public plugin directory.
+
+
+### Listing metadata and updates
+
+Notoli currently uses a **personal cloud plugin created from a custom MCP
+connection**, not a publicly submitted package. On October 10, 2026, its ChatGPT
+listing showed Developer `App developer`, Category `Other`, Version `1.0.0`,
+and Website `Unavailable`. Downloading that plugin revealed a generated
+`.codex-plugin/plugin.json` with those values and an `.app.json` mapping to the
+existing registered app. The repository's portable `plugin.json` was not the
+installed listing's source, even though it already contained website/category.
+
+The canonical branding source is now
+[`plugin.json`](chatgpt/plugin.json), under `extensions.com.openai.interface`:
+
+| Field | Value / source |
+| --- | --- |
+| Display name | Notoli |
+| Developer | Jude Andrew Alaba; also root `author.name` |
+| Category | Productivity |
+| Website | https://notoli.judeandrewalaba.com |
+| Support | https://github.com/VanillaIceCube/notoli/issues |
+| Short description | Manage tasks and shared lists |
+| Full description | Supported tasks, chosen OAuth permissions, board-wide sharing, owner-only sharing management, confirmation for deletions, and account-administration limitations |
+| Icon / logo | [`assets/notoli-mark.svg`](chatgpt/assets/notoli-mark.svg), copied from the existing frontend mark |
+| Portable package version | Root `version`; `0.3.1` is this metadata release |
+
+Website and support links returned HTTP 200 on October 10, 2026. Privacy policy
+and terms-of-service URLs are intentionally omitted: no actual policy pages
+have been established. They are prerequisites for public MCP submission;
+do not use invented routes or the source-code license as service terms.
+Track those pages and public-submission prerequisites in
+[#901](https://github.com/VanillaIceCube/Notoli/issues/901).
+
+#### Update the existing personal listing
+
+Edit the canonical metadata and artwork in this folder. Listing updates are a
+separate, explicitly authorized operation from backend deployment or tool refresh.
+Preserve the existing plugin identity, registered app mapping and OAuth connection;
+repository branding alone does not replace an installed listing. Keep account-specific
+exports, `.app.json` and ZIP archives outside Git. Packaging builders and their tests
+are no longer maintained in this repository.
+
+#### Public publication and limitations
+
+For a future public listing, package the portable `plugin.json`, `mcp.json`,
+and assets, then use the [OpenAI Plugins dashboard](https://platform.openai.com/plugins)
+upload/review/publication flow. Public directory developer names come from
+the selected **verified developer identity**, so `developerName` does not
+establish verification. Public MCP review additionally requires real HTTPS
+support, privacy, and terms links, a suitable primary icon, reviewer access,
+and the required evaluation evidence. A Git merge or production Docker deploy
+does not publish a ChatGPT listing. New submitted metadata requires a new
+package version and publication; hosted tool updates have a separate review flow.
+
+Official references: [connection and refresh](https://developers.openai.com/plugins/deploy/connect-chatgpt),
+[portable and compatibility packaging](https://developers.openai.com/plugins/build/plugins),
+[listing fields and public submission](https://developers.openai.com/plugins/deploy/submission).
+
+
+### Connect your personal ChatGPT account
+
+1. Deploy the frontend and backend, apply migrations, and update Compose/Nginx using the
+   [deployment instructions](../../../deploy/README.md#production-mcp).
+2. Open [ChatGPT Plugins](https://chatgpt.com/plugins), select **Add custom MCP
+   server**, and enter `https://notoli.judeandrewalaba.com/mcp`.
+3. Select OAuth with a predefined/provided client. Set client ID to
+   `notoli-chatgpt`, authentication method to `none`, and scopes to
+   `notoli:read notoli:write notoli:share notoli:organize notoli:notifications notoli:delete`
+   for complete product coverage. Request only the permissions you need. No client secret is used.
+4. Copy the exact callback URI shown by ChatGPT. Register it on the backend
+   with the built-in command (from `backend/`):
+
+   ```sh
+   uv run --locked python manage.py createapplication public authorization-code \
+     --client-id notoli-chatgpt --name "Notoli for ChatGPT" \
+     --redirect-uris "<exact URI>"
+   ```
+
+   Check that the client and callback were saved in Django admin. A duplicate client ID can leave an existing registration unchanged even if the command exits successfully. Leave the generated public-client secret unused and consent enabled.
+   If registering before opening the form, the stable callback for a server
+   advertising issuer identification is
+   `https://chatgpt.com/connector_platform_oauth_redirect`; verify it matches
+   the connection's management page. Do not allow callback wildcards.
+5. Finish creation. React displays consent directly if you're already signed in
+   to Notoli; otherwise the existing Notoli login returns you to the pending
+   request. Review the application identity and permissions, then select
+   **Allow** (or **Cancel** to deny). Install/select Notoli in a regular ChatGPT chat.
+6. Try the [evaluation prompts](#evaluation-prompts), checking the affected list in Notoli after each write.
+
+The authorization URL is `/auth/mcp/authorize/`, the token URL is
+`/auth/mcp/token/`, and both are discovered from metadata. The package's
+`mcp.json` also supplies these URLs and requests all six scopes listed above. ChatGPT account
+and workspace policies may limit custom MCP connections.
+
+Revoke your account's connection at
+`https://notoli.judeandrewalaba.com/connections` (**Connected Apps** in the profile
+menu). Apps with an unexpired pending authorization code also appear, allowing
+revocation before token exchange. Expired codes and other users' grants stay hidden.
+Revocation blocks access, refresh, and pending authorization codes. Removing a connection
+from ChatGPT alone is separate from revoking tokens in Notoli.
+
+The portable `plugin.json` and `mcp.json` follow the
+[OpenAI packaging guide](https://developers.openai.com/plugins/build/plugins).
+For ChatGPT, test the custom MCP connection first. A future packaged plugin can
+map its registered `plugin_asdk_app...` ID after ChatGPT creates the connection;
+no registration ID or directory publication is included in this source package.
+
+<a id="-verification"></a>
+
+<a id="checks"></a>
+
+## 🧪 Checks
+
+From `backend/`, run the ordinary suite and then the enabled MCP profile against an isolated database.
+
+```sh
+DJANGO_MCP_ENABLED=0 uv run --locked python manage.py test
+DJANGO_MCP_ENABLED=1 DJANGO_MCP_BASE_URL=http://localhost:8000 uv run --locked python manage.py test apps.mcp.framework apps.mcp.tools
+```
+
+The framework tests exercise discovery, OAuth and transport. The tool tests cover board membership, sharing, action approval, response limits and pagination. [Framework tests](framework/tests/) · [Tool tests](tools/tests/)
+
+
+### Evaluation prompts
 
 | Prompt or scenario | Expected behavior |
 | --- | --- |
@@ -571,7 +381,3 @@ Record tool selection, arguments, result, and write confirmation when testing
 in ChatGPT. Refresh connection metadata and start a new chat after tool changes.
 See [official connection guidance](https://developers.openai.com/plugins/deploy/connect-chatgpt)
 and [OAuth guidance](https://developers.openai.com/plugins/build/auth).
-
-The folder contains source metadata and artwork only. There are no local package
-or listing builders. Its `.gitignore` excludes ZIP exports and account-specific
-`.app.json` files.

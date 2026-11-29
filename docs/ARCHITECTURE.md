@@ -1,8 +1,12 @@
-# Notoli architecture
+# 🏗️ Notoli architecture
+
+<a id="notoli-architecture"></a>
 
 Notoli owns boards, lists, tasks, collaboration, activity notifications and the tools that expose them. Board membership governs access to the board's lists and tasks. Both the REST API and MCP tools use Django domain services that recheck the actor's current access before writing. FullStackTemplate owns the shared React/Django foundation and MCP framework. Infrastructure owns host ingress and common release tooling.
 
-## Repository root and GitHub
+<a id="repository-root-and-github"></a>
+
+## 📁 Repository root and GitHub
 
 | Location | What belongs here |
 | --- | --- |
@@ -15,7 +19,9 @@ Use JavaScript for executable GitHub automation helpers. A shared CI gate or sca
 
 Notoli currently tracks workflow YAML and Dependabot configuration under `.github/`. For a helper unique to this repository, add `.github/scripts/<name>.js` and wire its `.test.js` into CI. Keep workflow and action metadata in YAML, fixtures and configuration in their data formats, and instructions in Markdown. Workflow steps may invoke tools from their owning directories, as the generated deployment workflow does with Python in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](WORKFLOWS.md)
 
-## Frontend
+<a id="frontend"></a>
+
+## 🖥️ Frontend
 
 When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliApiClient.js`, which sends an authenticated `PATCH` to `/api/tasks/<id>/`. `TaskViewSet` validates the request through its serializer and calls `tasks.services.update_task`. The MCP operation for editing a task calls that same domain service with its OAuth actor. Put a change to who may edit the task there, so both entry points enforce it. [Board API client](../frontend/src/services/boards/notoliApiClient.js) · [REST view](../backend/apps/tasks/views.py) · [Domain service](../backend/apps/tasks/services.py) · [MCP operations](../backend/apps/mcp/tools/operations.py)
 
@@ -53,7 +59,9 @@ In `frontend/src/`, organize `components/`, `pages/`, `hooks/` and `services/` o
 | `src/test-helpers/fixtures.js` | Exception for literal sample boards, lists and tasks. The board page and navigation suites consume these values as test inputs. [Fixtures](../frontend/src/test-helpers/fixtures.js) · [Board drawer test](../frontend/src/components/app/BoardNavigationDrawer.test.jsx) |
 | `src/test-helpers/layout.js` | Direct test gap. Both board page suites compare positions this helper calculates before and after entering reorder mode. Cover its recursion and gap handling in a sibling `layout.test.js` when changing that logic. [Helper](../frontend/src/test-helpers/layout.js) · [Board lists test](../frontend/src/pages/boards/BoardListsPage.test.jsx) · [List tasks test](../frontend/src/pages/boards/ListTasksPage.test.jsx) |
 
-## Backend
+<a id="backend"></a>
+
+## 🐍 Backend
 
 | Location under `backend/` | Where to put a change |
 | --- | --- |
@@ -77,7 +85,9 @@ In `frontend/src/`, organize `components/`, `pages/`, `hooks/` and `services/` o
 
 Notoli owns the OAuth issuer, credentials, grants, signed-in action approval and request receipts. Routine edits can run under the authorized actor. Deletions, collaborator removal, and `set_list_tasks` changes that omit an existing task from a list require separate signed-in approval in Notoli. Put the board access rule in the task service and the connector's preparation and replay checks in `backend/apps/mcp/tools/`. [Backend guide](../backend/README.md) · [MCP guide](../backend/apps/mcp/README.md)
 
-## Deployment
+<a id="deployment"></a>
+
+## 🚀 Deployment
 
 | Location | Where to put a change |
 | --- | --- |

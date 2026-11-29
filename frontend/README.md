@@ -1,35 +1,10 @@
-# 🎨 Notoli frontend
+# 🖥️ Notoli frontend
 
-The React application uses Vite and Material UI for pages, navigation,
-authentication, and the application shell.
+The React frontend uses Vite and Material UI for authentication, navigation and boards, lists and tasks.
 
 ## 🧭 Structure
 
-- `docker/`: production/development Dockerfiles and Nginx configuration.
-  Docker builds keep `frontend/` as their context; each Dockerfile has an adjacent
-  `<Dockerfile-name>.dockerignore` using paths relative to that context.
-- `src/theme.js`: application palette, document typography, shared Material UI defaults
-  and the existing CSS color variables, applied through `ThemeProvider` and `CssBaseline`.
-- `src/index.css`: platform font rendering and remaining app-specific global rules,
-  loaded by `src/index.jsx`. Keep responsive page geometry in the owning component.
-- `src/components/`: reusable interface components.
-  Standard components maintained across the three apps live in [src/components/app-core/](src/components/app-core/).
-  App-specific layout and navigation live in [src/components/app/](src/components/app/).
-- `src/pages/`: application pages and routes.
-- `src/services/`: API requests, response parsing in `http/apiResponse.js` and session storage in `authentication/sessionState.js`.
-- `src/hooks/`: reactive session access, notifications, the session’s board list and pull-to-refresh gestures.
-- `src/test-helpers/`: reusable rendering helpers.
-  App, startup and feature tests stay beside the files they exercise.
-
-Use PascalCase `.jsx` filenames for React components and pages, including components
-that return `null`. Hooks use `useName.js`. Services and plain data use `.js`. Test
-helpers that render JSX use `.jsx`. Frontend lint checks JSX markup and the component
-and hook filename patterns.
-
-Under `components/`, `pages/`, `hooks/` and `services/`, put every module and its
-adjacent test in exactly one purpose-named subfolder. Use lowercase names with hyphens between words.
-
-### Where to change things
+Start with the entry points below. The architecture guide covers folder ownership, module names, and which source files need a sibling test. [Frontend file placement](../docs/ARCHITECTURE.md#frontend)
 
 | To change                                       | Start here                                                                                                                         |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,8 +27,7 @@ npm ci
 npm start
 ```
 
-Open `http://notoli.localhost:3000`. For Docker hot reload, follow the
-[deployment guide](../deploy/README.md).
+Vite listens on local port 3000. The Docker profile also sets the application hostname and API origin. [Local Docker setup](../deploy/README.md#-local-development)
 
 ## ⚙️ Configuration
 
@@ -118,97 +92,27 @@ fragments, and a trailing slash, and ignore invalid paths or navigators. Public
 React routes and generated links use `/board/`; `/boards/` is a helper input
 compatibility form, not an additional React route.
 
-## 🔐 Sessions and connections
+<a id="-board-and-list-behavior"></a>
 
-`src/services/authentication/sessionState.js` is the sole owner of the compatible access/refresh
-and username/email storage keys. Its cached snapshots and subscriptions feed
-`useSession`; login/logout replace the account generation, while guarded refresh
-updates tokens without replacing that generation. Do not read or mutate auth
-storage in components or API adapters. Use the snapshot for request-time reads,
-the hook for rendering, and the store operations for writes. The unrelated
-`pendingSnackbar` key remains the login-message handoff.
-
-The application shell and protected content reset on account changes, including
-open menus, private drafts and Notoli's board drawer state. Async continuations
-use `useSessionGuard` before account-scoped navigation or global UI updates. Authentication forms also check the current URL so a late response cannot take over after navigation starts.
-Logout/expiry queue their login message before publishing the cleared session;
-root snackbar state preserves successful login/register feedback and excludes
-messages from an older generation.
-
-`useNotifications` owns loading, retries, unread state and synchronous item/bulk
-locks. `NotificationsMenu` connects the hook to the app's notification API and
-handles presentation and navigation. The hook discards stale results after
-account changes or unmount. Token rotation preserves pending work, and an
-earlier list request cannot undo a newer mutation.
-
-Authentication forms disable submission while pending. Tokens and profile data
-live in `sessionStorage`; new sessions trim profile fields and clear absent values.
-Protected requests use the stored JWT when the caller omits Authorization.
-Public authentication forms do not receive an injected access token.
-
-The request wrapper preserves object, tuple-array, and native `Headers` values
-through one JWT refresh/retry. Invalid refresh credentials or a second protected
-401 after refresh clear the session;
-temporary refresh failures retain it. Refresh results belong to the login that
-started them: logout or a new login invalidates pending work. Background failures
-preserve an active, validated connection path and query through login.
-Notification failures keep actions available
-for Retry, and malformed mark-read responses must not navigate away.
-Use semantic links for destinations and buttons for actions, with keyboard and
-native new-tab coverage.
-
-Ordinary login goes to the home route, which chooses the preferred board.
-The session layout loads the board list for both the home redirect and drawer.
-Token rotation refreshes that list, and drawer mutations keep the shared result current.
-Connection login preserves the validated pending consent path and query. Connection pages use explicit JWT
-headers and omit cookies. JWTs never enter OAuth callback URLs. Consent and
-revocation stay account-bound; scopes and current membership remain enforced by
-Django. See [Notoli's MCP integration](../backend/apps/mcp/README.md#application-tools) and
-[client setup](../backend/apps/mcp/README.md#chatgpt).
-
-The existing `/connections/authorize?approval_id=<opaque UUID>` screen supports
-app-owned action review. It loads the complete preview with the app JWT, renders
-untrusted text without HTML, and submits only the signed ticket plus explicit
-Approve/Cancel. It never auto-approves or puts credentials in links. Invalid/stale
-tickets clear controls and require fresh review. Framed action review is refused;
-frontend Nginx applies `frame-ancestors 'none'`, `X-Frame-Options: DENY`, no-store and
-no-referrer to the exact `/connections/authorize` page, preserving embedding policy
-elsewhere. MacroMapper and Notoli configure app-owned approval handlers.
-FullStackTemplate supplies the reusable flow for applications that register a
-handler.
-
-### Connections response contract
-
-Successful consent, decision, list and revoke responses must be JSON objects.
-Unreadable, empty, null, scalar or array successes reject with `Request failed.`;
-a protocol failure must not follow a callback or claim revocation succeeded.
-HTTP failures use the first nonblank string in `error_description`, `detail`, then
-`error`, otherwise `HTTP <status>`. Never expose raw HTML/plaintext, parser errors,
-nested objects or unrelated JSON fields as fallback messages. Backend public error
-fields must be safe to display. Preserve JWT-only headers, omitted cookies, form
-encoding, signed consent tickets and validated callbacks. Invalid refresh credentials
-clear the session; transient proxy/refresh failures retain it for retry. All three applications share the same post-refresh 401
-and session-lifecycle contract.
-
-## 🧩 Board and list behavior
+### Board and list behavior
 
 <a id="-board-sharing"></a>
 
-### Board sharing
+#### Board sharing
 
 Board management lives in the right sidebar. Open the Board list, use a board row's action menu, and choose Share. The Share dialog displays the board owner and collaborators. Owners can add collaborators by username/email and remove collaborators; non-owners can view access in read-only mode.
 
-### Tasks
+#### Tasks
 
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The API also supports `In Progress`.
 
 Authentication and notification requests live in `src/services/authentication/authApiClient.js` and `src/services/notifications/notificationApiClient.js`. The board, list and task client `src/services/boards/notoliApiClient.js` uses `/api/tasks/` with the `text` field.
 
-### In-app notifications
+#### In-app notifications
 
 The app bar notification icon opens a popover with the newest notifications first. Unread notifications show a badge count and can be marked read all at once. Clicking a notification opens its target board or list when the backend provides `target_path`, and each notification can be cleared individually. Notification API failures are shown inside the popover and do not block the rest of the page.
 
-### Drag-and-drop reordering
+#### Drag-and-drop reordering
 
 To reorder lists or tasks, open a row’s action menu and choose **Reorder**. Drag rows by the handles on the right. Each drop saves the new order. Select **Done Reordering** to return to the regular list.
 
@@ -220,7 +124,7 @@ helper and snackbar feedback, guard missing tokens, and navigate away after
 deleting the active board. Keep routing helper invalid-input coverage alongside
 the documented singular/plural compatibility behavior.
 
-### Menu exit and refresh behavior
+#### Menu exit and refresh behavior
 
 Keep permission-dependent menu selection through MUI's exit transition and clear
 it at `onExited`; reopening replaces selection and cancels the previous exit.
@@ -231,6 +135,25 @@ Cancellation never refreshes, overlapping requests are ignored, and failed callb
 settle. Respect nested/document scroll and inactive route slots. Suppress competing
 native root overscroll through a pending custom refresh; restore prior policy
 immediately on route exit/unmount and once a disabled hook has settled.
+
+## 🔐 Sessions and connections
+
+The session store owns tokens and account identity in `sessionStorage`. Protected requests refresh once. Invalid credentials clear the session, and transient failures keep it available for retry. Guard pending requests and notifications against logout or an account change. [Session store](src/services/authentication/sessionState.js) · [Shared session behavior](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#-sessions-and-connections)
+
+Ordinary login goes to the home route, which chooses the preferred board.
+The session layout loads the board list for both the home redirect and drawer.
+Token rotation refreshes that list, and drawer mutations keep the shared result current.
+Connection login preserves the validated pending consent path and query. Connection pages use explicit JWT
+headers and omit cookies. JWTs never enter OAuth callback URLs. Consent and
+revocation stay account-bound; scopes and current membership remain enforced by
+Django. See [Notoli's MCP integration](../backend/apps/mcp/README.md#application-tools) and
+[client setup](../backend/apps/mcp/README.md#chatgpt).
+
+The action-review page loads the preview with the signed-in user's JWT. It renders the preview as text, requires an explicit decision and keeps the signed ticket out of the URL. Open it in a top-level window. [Connection pages](src/pages/connections/Connections.jsx)
+
+### Connections response contract
+
+The client requires a JSON object before following a consent callback or confirming a revocation. Malformed successes and non-JSON errors leave a recoverable error in the UI. [Client and error handling](src/services/connections/connectionsClient.js) · [Response tests](src/services/connections/connectionsClient.test.js)
 
 ## 🎨 Style guide
 
@@ -267,19 +190,11 @@ Test helpers use the actual app theme with only ripple suppression added.
 - Text field focus states use the Notoli control color globally. Keep input-label,
   outline and underline overrides in `src/theme.js`.
 
+<a id="checks"></a>
+
 ## 🧪 Checks
 
-Keep every test beside its implementation with the same basename. Use `.test.jsx`
-for tests that render UI and `.test.js` for plain logic, including hooks tested
-with `renderHook`. Keep behavior and integration scenarios in that owning suite
-using scoped `describe` blocks. Avoid standalone behavior-named or `.integration.test`
-files. Keep reusable helpers in `src/test-helpers/`. Test a domain
-package's public API beside its `index.js` entry point.
-
-Keep shared session, request, connection and navigation regressions aligned across
-FullStackTemplate, MacroMapper and Notoli when the behavior applies. Preserve real
-React Router and Material UI keyboard/exit coverage when consolidating suites;
-app-specific domain and route expectations remain in their owning application.
+Use the real router and Material UI controls to exercise navigation, session changes and keyboard behavior. Folder-specific test placement and exceptions live in the [frontend architecture guide](../docs/ARCHITECTURE.md#frontend).
 
 `src/index.test.jsx` boots the real entry point, React root and application in
 jsdom, then checks the signed-out login route and usable form without private API
@@ -302,28 +217,9 @@ npm run build
 
 ## 🛠️ Maintenance
 
-Shared frontend dependency ranges align across the template and both applications:
-React/React DOM 19.3.1, Material UI/icons 9.5, React Router 8.5.1, and Prettier 3.10.
-Use `react-router` imports. Testing Library belongs in development dependencies;
-TypeScript is explicitly pinned for the tooling peer graph. Keep app-specific
-packages, including Notoli drag-and-drop and its test lint plugin, app-owned.
+Use `package.json` for supported dependency ranges and `package-lock.json` for installed versions. Keep shared React dependencies aligned across the three apps and product-specific packages in their owning app. [Package manifest](package.json) · [Lockfile](package-lock.json)
 
-The frontend temporarily overrides `minimatch@>=9 <11.0.1` to `^11.0.1` for
-[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-ESLint, its config-array, the JSX accessibility plugin and typescript-estree
-still request older majors; upgrading ESLint alone does not remove the advisory.
-The lockfile resolves minimatch 11.0.4. These are build/lint dependencies, not
-browser globbing APIs. Keep the version selector scoped to the affected modern
-API family; do not apply it to legacy callable minimatch 3 consumers.
-
-Minimatch 11 removes `makeRe`, `AST` and internal matcher methods. The current
-parents use the retained matching API. Validate a clean `npm ci`, `npm ls
-minimatch glob --all`, strict lint, tests and the production build whenever a
-parent or override changes. Review upstream API changes before widening the
-selector. Remove overrides once all parent ranges natively accept patched
-versions, regenerate the lockfile and repeat those checks.
-
-Jest/Babel and their glob/deepmerge test-only graph were removed by the Vitest migration. Keep lockfile updates coupled to supported lint/test dependencies.
+The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#-maintenance)
 
 Keep Material UI and icons on compatible versions and regenerate the lockfile
 together. Prefer `sx` and `slotProps`; preserve accessible control labels. For
@@ -340,5 +236,6 @@ keep test environments independent without dropping authentication or domain ass
 
 ## 📚 Reference
 
-- [Backend and MCP integration](../backend/README.md).
+- [Backend APIs](../backend/README.md).
+- [MCP permissions and client setup](../backend/apps/mcp/README.md).
 - [Local Docker and production releases](../deploy/README.md).

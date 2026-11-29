@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Separate shared MCP setup from Notoli’s tools and approval rules, and streamline frontend and backend guidance.
 - Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
 
 ### Removed

@@ -1,28 +1,17 @@
-# 🛠️ Notoli backend
+# 🐍 Notoli backend
 
-The Django REST Framework backend owns application data, authentication,
-permissions, notifications, and application integrations.
+Django serves Notoli’s boards, lists, tasks, accounts and notifications.
 
 ## 🧭 Structure
 
-- `config/`: Django settings, URL configuration, and ASGI/WSGI entry points.
-- `docker/`: production/development Dockerfiles and their adjacent Dockerfile-specific ignore files; keep `backend/` as the build context.
-- `apps/tasks/`: boards, lists, and tasks; `services.py` owns actor-scoped queries, mutations, membership, ordering and activity events shared by REST and MCP.
-- `apps/authentication/`, `apps/notifications/`: accounts and notifications; recipient-scoped notification operations live in `apps/notifications/services.py`.
-- `apps/mcp/`: shared framework, Notoli tools and ChatGPT packaging in `framework/`, `tools/` and `chatgpt/`.
+Start at the project URL configuration to trace a request to its Django app. The architecture guide lists folder owners and test locations. [Root routes](config/urls.py) · [Backend layout](../docs/ARCHITECTURE.md#backend)
 
-REST views own HTTP authentication, serializer validation and responses. MCP tools
-retain OAuth scope checks, bounded results and durable request-UUID receipts. Routine
-changes and collaborator additions execute directly; only deletion, collaborator
-removal and omitted list memberships require
-separate signed-in app approval. Tools validate
-with the same serializers using an actor context, and call domain services
-directly. Domain writes recheck live board membership and ownership under a
-transaction; caller-provided or previously fetched objects do not authorize a
-write. Removing a collaborator also removes access to lists and tasks they
-created on that board. List creation retains its existing successful-write
-behavior if activity delivery fails; other domain writes and their activity
-records roll back together.
+| To change | Start here |
+| --- | --- |
+| Account registration, login or password recovery | [Authentication](apps/authentication/) |
+| Recipient notifications | [Notifications](apps/notifications/) |
+| Runtime settings and mail | [Django settings](config/settings.py) |
+| Boards, lists, tasks and sharing | [Task services](apps/tasks/services.py) |
 
 ## 💻 Local development
 
@@ -37,7 +26,6 @@ Set-Location backend
 uv run --locked uvicorn config.asgi:application --port 8000 --reload --no-proxy-headers
 ```
 
-Local settings can be supplied in ignored `backend/.env`.
 For Docker hot reload, follow the [deployment guide](../deploy/README.md).
 
 Uvicorn serves REST and, when `DJANGO_MCP_ENABLED=1`, MCP. Django `runserver` serves REST/auth only.
@@ -62,9 +50,6 @@ Use `config/settings.py` for current defaults.
 | `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USE_TLS` | SMTP configuration when using an SMTP backend. |
 | `DJANGO_EMAIL_HOST_USER`, `DJANGO_EMAIL_HOST_KEY`, `DJANGO_EMAIL_TIMEOUT` | Delivery credentials and timeout; keep credentials out of source control. |
 
-For Docker hot reload and dependency volumes, use the
-[deployment README](../deploy/README.md).
-
 With `DJANGO_DEBUG=0`, startup requires a nonblank secret. A stable local key
 keeps sessions valid across restarts. `DJANGO_MCP_BASE_URL` is the OAuth issuer
 origin; its exact resource is `<origin>/mcp`. Run Uvicorn with `--no-proxy-headers`.
@@ -85,7 +70,9 @@ Top-level routes (without any path prefix):
 
 Production serves these routes from the subdomain root at `https://notoli.judeandrewalaba.com`.
 
-## 🔐 Authentication API
+<a id="-authentication-api"></a>
+
+### Authentication API
 
 Registration, login and reset preserve passwords exactly, including leading and
 trailing spaces. Request serializers reject malformed credential/link types with
@@ -118,6 +105,13 @@ All `/api/*` endpoints require:
 
 ## 🧱 Data model and access
 
+Domain writes recheck live board membership and ownership under a
+transaction; caller-provided or previously fetched objects do not authorize a
+write. Removing a collaborator also removes access to lists and tasks they
+created on that board. List creation retains its existing successful-write
+behavior if activity delivery fails; other domain writes and their activity
+records roll back together.
+
 The [task page](../frontend/src/pages/boards/ListTasksPage.jsx) creates a task
 with its list ID and completes it by patching its status. The [task views](apps/tasks/views.py)
 validate the request. The [task services](apps/tasks/services.py) check board access
@@ -146,68 +140,19 @@ and save the task and its ordered list membership in one transaction. The
 
 ## ✉️ Email
 
-Local development uses Django's console email backend. Resend delivery uses
-Django-Anymail's maintained backend directly, with no application-owned email
-backend package. Configure it through the existing variables:
+Local development writes messages to the console. For Resend, set `DJANGO_EMAIL_BACKEND=anymail.backends.resend.EmailBackend`, supply `DJANGO_EMAIL_HOST_KEY` privately, and use a verified sender in `DJANGO_DEFAULT_FROM_EMAIL`. For SMTP, use `django.core.mail.backends.smtp.EmailBackend` and the SMTP settings above. [Email configuration tests](config/tests/test_email_configuration.py) · [Production inputs](../deploy/README.md#production-configuration)
 
-```env
-DJANGO_EMAIL_BACKEND=anymail.backends.resend.EmailBackend
-DJANGO_EMAIL_HOST_KEY=<resend-api-key>
-DJANGO_EMAIL_TIMEOUT=10
-DJANGO_DEFAULT_FROM_EMAIL=<sender-on-a-verified-domain>
-```
-
-The existing host key maps to `ANYMAIL.RESEND_API_KEY`; blank values are omitted
-so Anymail reports a configuration error before attempting provider HTTP.
-Set the maintained backend name explicitly; retired custom Resend paths are no
-longer translated at startup. Console, SMTP and other configured backends retain
-their existing selection and variables. Keep `.localhost` senders with console
-delivery; live delivery requires an approved sender domain and private credentials.
-
-`ANYMAIL.REQUESTS_TIMEOUT` defaults to 10 seconds. Integer environment values
-outside `0 < seconds <= 30` fall back to 10; malformed integer startup values
-continue to fail visibly. API request debugging is explicitly disabled to avoid
-printing keys, recipients, reset links or provider payloads. There are no inbound
-routes, webhook dependencies or automatic retries in this integration.
-
-Operational delivery failures respect `fail_silently`: false raises an Anymail
-exception, while true skips the failed message and returns the number sent.
-Configuration errors, including an absent API key, are raised during backend
-construction even when `fail_silently=True`; the project does not wrap or override
-that maintained behavior. Password reset catches failures and retains the same
-generic response for known and unknown accounts. Its application logger records
-only a fixed failure message without exception text or tracebacks. Never log an
-Anymail exception's text/repr, provider body, recipients, reset tokens or secrets.
-
-Plain text, HTML alternatives, `cc`, `bcc` and `reply_to` pass through Django's
-email API. A successful provider response means acceptance, not inbox delivery.
-Use the provider dashboard for delivery diagnosis and mocked request-boundary
-tests for local verification; production receipt requires separate acceptance.
+Resend uses a 10-second timeout by default. A timeout can follow provider acceptance, so sending has no automatic retry. Password recovery gives the same public response for known and unknown accounts and logs a fixed error without provider data, recipients or reset tokens. [Delivery tests](config/tests/test_email_delivery.py) · [Account tests](apps/authentication/tests/)
 
 ## 🔌 MCP integration
 
-The [MCP README](apps/mcp/README.md#framework) explains shared transport,
-OAuth, configuration, and verification.
+Notoli’s MCP registry calls the same board, list, task and notification services as the REST API. The MCP guide owns tool permissions, app approval and client registration. [MCP guide](apps/mcp/README.md)
 
-Notoli tools and permissions live in the [integration README](apps/mcp/README.md#application-tools),
-which links to the [ChatGPT plugin guide](apps/mcp/README.md#chatgpt).
-
-Connection manifests and artwork live in
-[chatgpt/](apps/mcp/README.md#chatgpt).
+<a id="checks"></a>
 
 ## 🧪 Checks
 
-Backend tests live in an owning `tests/` package beside each app or configuration
-module. Use descriptive `test_*.py` filenames and behavior-based test class names,
-keep `__init__.py` empty, and put shared setup/builders in fixture-only modules
-such as `helpers.py`. Helpers must not define test cases or import test modules.
-Split independent behavior groups when that makes failures easier to locate;
-keep related end-to-end scenarios together.
-
-Authentication packages share registration, login, password recovery/reset and
-recovery-privacy groups. Configuration owns production settings and email
-configuration/delivery. The canonical MCP framework has identical profile, OAuth
-and transport test modules in all three applications; app tools remain app-owned.
+Use Django’s test runner from the repository root with the explicit `backend` label. Keep regression cases with the app or configuration they exercise. [Backend file placement](../docs/ARCHITECTURE.md#backend)
 
 Task tests separate board/list APIs from task lifecycle, access and membership;
 `apps/tasks/tests/test_ordering.py` covers both board-list and per-list task order.
@@ -228,11 +173,6 @@ uv run --locked --project backend python backend/manage.py makemigrations --chec
 
 ## 🛠️ Maintenance
 
-Keep registration and reset validation against the prospective/existing user,
-preserve password whitespace, and retain generic account-recovery responses.
-Notification operations remain recipient-scoped; bulk mutations are atomic.
-Preserve pending/error handling through response parsing in the frontend.
-
 Declare runtime dependencies in `pyproject.toml` and test/lint tools in its
 `dev` group. Commit the generated `uv.lock`; `uv sync --locked` rejects stale
 locks. Add/remove dependencies with `uv add` / `uv remove` from `backend/`,
@@ -244,7 +184,4 @@ See [Docker dependency maintenance](../deploy/README.md#development-dependency-r
 
 ## 🚀 Production
 
-Use the [production launch guide](../deploy/README.md#-production-releases)
-for private configuration, exact proxy trust, migrations, static files and readiness.
-Production sessions/CSRF cookies require HTTPS with debug disabled; backend ports
-remain private. Local Docker files are development tools, not production release inputs.
+The app release runs Django checks and migrations against the production database after taking a backup. The deployment guide owns host settings, proxy trust and release acceptance. [Production releases](../deploy/README.md#-production-releases) · [Release checks](../deploy/README.md#release-checks)

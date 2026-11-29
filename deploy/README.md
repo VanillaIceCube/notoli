@@ -219,7 +219,7 @@ The existing validator renders all profiles with synthetic env values and reject
 public local bindings, backend exposure, automatic SQLite bind-path creation,
 mismatched exact proxy trust and inconsistent HTTPS origins. It never starts
 application containers or reads private local env/database/certificate contents.
-See [workflow checks and validation](../.github/workflows/README.md#-checks-and-diagnostics).
+See [workflow checks and validation](../docs/SETUP.md#-verify-locally).
 
 
 <a id="-further-reading"></a>

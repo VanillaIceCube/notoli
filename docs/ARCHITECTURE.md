@@ -7,13 +7,13 @@ Notoli owns boards, lists, tasks, collaboration, activity notifications and the 
 | Location | What belongs here |
 | --- | --- |
 | Repository root | `README.md` introduces Notoli, `AGENTS.md` defines contributor agreements and `CHANGELOG.md` records changes for readers. Keep the license in `LICENSE.md` and Git rules in `.gitignore` and `.gitattributes`. Local databases, `.env` files, dependency installs, build output and caches stay outside source control. |
-| `.github/` | Keep dependency update configuration in `dependabot.yml`. Document GitHub ownership and pipelines in the automation guide.. |
-| `.github/workflows/` | Use GitHub Actions YAML for triggers, permissions and reusable workflow calls. `ci-orchestrator.yml` wires PR checks, `ci-auto-merge.yml` calls the Dependabot policy, and `alert-*.yml` routes security feeds. Document changed checks in the GitHub automation guide. `ci-deploy.yml` is rendered from Infrastructure's release template. |
-| [docs/](./) | Keep repository-wide guides here. This guide covers file placement. [SETUP.md](SETUP.md) covers configuration and [TICKETS.md](TICKETS.md) covers issue tracking. |
+| `.github/` | Keep dependency update configuration in `dependabot.yml`. |
+| `.github/workflows/` | Use GitHub Actions YAML for triggers, permissions and reusable workflow calls. `ci-orchestrator.yml` wires PR checks, `ci-auto-merge.yml` calls the Dependabot policy, and `alert-*.yml` routes security feeds. Document changed checks in [WORKFLOWS.md](WORKFLOWS.md). `ci-deploy.yml` is rendered from Infrastructure's release template. |
+| [docs/](./) | Keep repository-wide guides here. This guide covers file placement. [SETUP.md](SETUP.md) covers configuration and [TICKETS.md](TICKETS.md) covers issue tracking. Put pipeline diagrams in [WORKFLOWS.md](WORKFLOWS.md) and automation upkeep in [MAINTENANCE.md](MAINTENANCE.md). |
 
 Use JavaScript for executable GitHub automation helpers. A shared CI gate or scanner belongs in Infrastructure. Reviewer and alert-triage logic belongs in AgentHub. Both repositories place reusable helpers in `.github/scripts/` and keep each action's JavaScript beside its `action.yml`.
 
-Notoli currently tracks workflow YAML, Dependabot configuration and guides under `.github/`. For a helper unique to this repository, add `.github/scripts/<name>.js` and wire its `.test.js` into CI. Keep workflow and action metadata in YAML, fixtures and configuration in their data formats, and instructions in Markdown. Workflow steps may invoke tools from their owning directories, as the generated deployment workflow does with Python in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](../.github/_README.md#pipelines)
+Notoli currently tracks workflow YAML and Dependabot configuration under `.github/`. For a helper unique to this repository, add `.github/scripts/<name>.js` and wire its `.test.js` into CI. Keep workflow and action metadata in YAML, fixtures and configuration in their data formats, and instructions in Markdown. Workflow steps may invoke tools from their owning directories, as the generated deployment workflow does with Python in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](WORKFLOWS.md)
 
 ## Frontend
 

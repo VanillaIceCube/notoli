@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Link the workflow guide to the shared CI and manual alert instructions, and fix the reference to the frontend dependency override.
 - Keep starter-board registration and connector setup in the Notoli guides, with shared account fields and session behavior linked to FullStackTemplate.
 - Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
 

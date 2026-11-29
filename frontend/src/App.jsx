@@ -10,6 +10,7 @@ import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
 import AppHeader from './components/app-core/AppHeader';
 import AppSnackbar from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
+import SettingsDialog from './components/app/SettingsDialog';
 import NavigationBridge from './components/app-core/NavigationBridge';
 import { boardRoute, listRoute, matchBoardPath } from './utils/navigation';
 import BoardHomeRedirect from './components/app/BoardHomeRedirect';
@@ -103,6 +104,7 @@ function ApplicationSession({ showSnackbar }) {
   const [appBarHeader, setAppBarHeader] = useState('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const showSessionSnackbar = (severity, message) => {
     if (isCurrentSession()) showSnackbar(severity, message);
@@ -116,8 +118,13 @@ function ApplicationSession({ showSnackbar }) {
         boardList={boardList}
         open={drawerOpen}
         setDrawerOpen={setDrawerOpen}
+        onOpenSettings={() => {
+          setDrawerOpen(false);
+          setSettingsOpen(true);
+        }}
         showSnackbar={showSessionSnackbar}
       />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <RouteContent>
         <Routes>
           <Route

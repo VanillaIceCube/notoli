@@ -19,6 +19,7 @@ import Close from '@mui/icons-material/Close';
 import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
 import MoreVert from '@mui/icons-material/MoreVert';
+import Settings from '@mui/icons-material/Settings';
 import Share from '@mui/icons-material/Share';
 import Divider from '@mui/material/Divider';
 import { matchBoardPath } from '../../utils/navigation';
@@ -30,7 +31,13 @@ import BoardShareDialog from './BoardShareDialog';
 
 import { createBoard, deleteBoard, updateBoard } from '../../services/boards/notoliApiClient';
 
-export default function BoardNavigationDrawer({ boardList, open, setDrawerOpen, showSnackbar }) {
+export default function BoardNavigationDrawer({
+  boardList,
+  open,
+  setDrawerOpen,
+  onOpenSettings,
+  showSnackbar,
+}) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const boardId = matchBoardPath(pathname)?.params.boardId;
@@ -248,6 +255,8 @@ export default function BoardNavigationDrawer({ boardList, open, setDrawerOpen, 
             easing: theme.transitions.easing.easeInOut,
           }),
           willChange: 'width',
+          display: 'flex',
+          flexDirection: 'column',
           overflow: 'hidden',
           height: '100%',
           bgcolor: 'var(--surface-background)',
@@ -265,7 +274,7 @@ export default function BoardNavigationDrawer({ boardList, open, setDrawerOpen, 
           notoli
         </Typography>
 
-        <Box role="navigation">
+        <Box role="navigation" sx={{ flex: 1, overflowY: 'auto' }}>
           <Divider sx={{ borderBottomWidth: 2, mx: 1, my: 0.1, bgcolor: 'var(--surface-text)' }} />
 
           <List disablePadding sx={{ mt: 1, mb: 1 }}>
@@ -461,6 +470,18 @@ export default function BoardNavigationDrawer({ boardList, open, setDrawerOpen, 
             </Collapse>
           </List>
           <Divider sx={{ borderBottomWidth: 2, mx: 1, my: 0.1, bgcolor: 'var(--surface-text)' }} />
+        </Box>
+        <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
+          <Divider sx={{ borderBottomWidth: 2, mx: 1, bgcolor: 'var(--surface-text)' }} />
+          <ListItemButton
+            component="button"
+            aria-haspopup="dialog"
+            onClick={onOpenSettings}
+            sx={{ width: '100%', gap: 1, minHeight: 48 }}
+          >
+            <ListItemText primary="Settings" />
+            <Settings fontSize="small" sx={{ mx: '2px' }} />
+          </ListItemButton>
         </Box>
       </Box>
       {/* Triple dot menu */}

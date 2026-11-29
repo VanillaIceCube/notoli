@@ -471,18 +471,20 @@ export default function BoardNavigationDrawer({
           </List>
           <Divider sx={{ borderBottomWidth: 2, mx: 1, my: 0.1, bgcolor: 'var(--surface-text)' }} />
         </Box>
-        <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
-          <Divider sx={{ borderBottomWidth: 2, mx: 1, bgcolor: 'var(--surface-text)' }} />
-          <ListItemButton
-            component="button"
-            aria-haspopup="dialog"
-            onClick={onOpenSettings}
-            sx={{ width: '100%', gap: 1, minHeight: 48 }}
-          >
-            <ListItemText primary="Settings" />
-            <Settings fontSize="small" sx={{ mx: '2px' }} />
-          </ListItemButton>
-        </Box>
+        {token && (
+          <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
+            <Divider sx={{ borderBottomWidth: 2, mx: 1, bgcolor: 'var(--surface-text)' }} />
+            <ListItemButton
+              component="button"
+              aria-haspopup="dialog"
+              onClick={onOpenSettings}
+              sx={{ width: '100%', gap: 1, minHeight: 48 }}
+            >
+              <ListItemText primary="Settings" />
+              <Settings fontSize="small" sx={{ mx: '2px' }} />
+            </ListItemButton>
+          </Box>
+        )}
       </Box>
       {/* Triple dot menu */}
       <Menu

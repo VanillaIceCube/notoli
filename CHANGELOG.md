@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file.
 - Completed tasks fade out at the selected time as the list closes the gap. Turning auto-hide off brings them back to their original positions.
 - Document when to use Context7 and how to set up Playwright MCP for local browser checks. [Contributor guide](AGENTS.md) · [Playwright MCP setup](docs/SETUP.md#playwright-mcp)
 
+### Fixed
+
+- Show account Settings in the navigation drawer only while signed in.
+
 ## 2026-11-28
 
 ### Added

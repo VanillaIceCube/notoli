@@ -6,7 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Open Settings from the board drawer to preview hiding completed tasks immediately, after 5 minutes, or after 24 hours. The default is Off.
+- Save your preferred auto-hide timing in Settings. It defaults to Off and follows your Notoli account across devices.
+- Read or change the same preference through MCP by granting your connection the settings permission.
 - Document when to use Context7 and how to set up Playwright MCP for local browser checks. [Contributor guide](AGENTS.md) · [Playwright MCP setup](docs/SETUP.md#playwright-mcp)
 
 ## 2026-11-28

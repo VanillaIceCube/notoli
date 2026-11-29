@@ -23,6 +23,11 @@ async function requestData(path, options, errorMessage) {
   return response.json();
 }
 
+export const fetchSettings = () => requestData('/api/settings/');
+
+export const saveAutoHideTiming = (timing) =>
+  requestData('/api/settings/', jsonRequest('PATCH', { auto_hide_timing: timing }));
+
 export const fetchBoards = () =>
   requestData('/api/boards/', undefined, (response) =>
     getResponseErrorMessage(response, `HTTP ${response.status}`),

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Box,
+  Button,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -12,11 +13,62 @@ import {
 } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import Check from '@mui/icons-material/Check';
+import { fetchSettings, saveAutoHideTiming } from '../../services/boards/notoliApiClient';
 
-const timings = ['Off', 'Right away', '5 min', '24 hr'];
+const timings = { off: 'Off', immediate: 'Immediately', '5m': '5 min', '24h': '24 hr' };
 
 export default function SettingsDialog({ open, onClose }) {
-  const [timing, setTiming] = useState('Off');
+  const [timing, setTiming] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const pendingSaveRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setTiming('');
+      setError('');
+      try {
+        // Reopening during a save must read the value after that write settles.
+        if (pendingSaveRef.current) await pendingSaveRef.current.catch(() => {});
+        if (!active) return;
+        const settings = await fetchSettings();
+        if (active) setTiming(settings.auto_hide_timing);
+      } catch {
+        if (active) setError('Couldn’t load settings.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [open, loadAttempt]);
+
+  async function changeTiming(event) {
+    const next = event.target.value;
+    const previous = timing;
+    setError('');
+    setTiming(next);
+    setSaving(true);
+    const request = saveAutoHideTiming(next);
+    pendingSaveRef.current = request;
+    try {
+      const settings = await request;
+      setTiming(settings.auto_hide_timing);
+    } catch {
+      setTiming(previous);
+      setError('Couldn’t save. Choose a time to retry.');
+    } finally {
+      pendingSaveRef.current = null;
+      setSaving(false);
+    }
+  }
 
   return (
     <Dialog
@@ -87,8 +139,10 @@ export default function SettingsDialog({ open, onClose }) {
             labelId="auto-hide-label"
             aria-describedby="auto-hide-description"
             value={timing}
-            onChange={(event) => setTiming(event.target.value)}
-            renderValue={(value) => value}
+            disabled={loading || saving || !timing}
+            displayEmpty
+            onChange={changeTiming}
+            renderValue={(value) => timings[value] ?? (loading ? 'Loading…' : 'Unavailable')}
             sx={{
               minWidth: 112,
               minHeight: 42,
@@ -105,10 +159,10 @@ export default function SettingsDialog({ open, onClose }) {
               },
             }}
           >
-            {timings.map((option) => (
+            {Object.entries(timings).map(([value, label]) => (
               <MenuItem
-                key={option}
-                value={option}
+                key={value}
+                value={value}
                 sx={{
                   minHeight: 36,
                   px: 1.25,
@@ -118,12 +172,24 @@ export default function SettingsDialog({ open, onClose }) {
                   borderRadius: 1,
                 }}
               >
-                {option}
-                {option === timing && <Check sx={{ fontSize: 16 }} />}
+                {label}
+                {value === timing && <Check sx={{ fontSize: 16 }} />}
               </MenuItem>
             ))}
           </Select>
         </Box>
+        {error && (
+          <Box role="alert" sx={{ pb: 1 }}>
+            <Typography component="span" variant="body2" color="error">
+              {error}
+            </Typography>
+            {!timing && (
+              <Button size="small" onClick={() => setLoadAttempt((count) => count + 1)}>
+                Retry
+              </Button>
+            )}
+          </Box>
+        )}
       </DialogContent>
     </Dialog>
   );

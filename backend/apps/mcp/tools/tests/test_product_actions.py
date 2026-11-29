@@ -89,6 +89,26 @@ class ProductToolTests(TestCase):
     def call(self, operation, token="owner", **arguments):
         return execute(token, operation, **arguments)
 
+    def test_settings_are_shared_with_rest_and_replays_preserve_later_changes(self):
+        client = self.approval_client()
+        request_id = str(uuid4())
+        arguments = {"request_id": request_id, "auto_hide_timing": "5m"}
+        self.call("update_settings", **arguments)
+        self.assertEqual(
+            client.get("/api/settings/").json(), {"auto_hide_timing": "5m"}
+        )
+        response = client.patch(
+            "/api/settings/",
+            {"auto_hide_timing": "24h"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(self.call("update_settings", **arguments)["replayed"])
+        self.assertEqual(self.call("get_settings"), {"auto_hide_timing": "24h"})
+        self.assertEqual(
+            self.call("get_settings", token="member"), {"auto_hide_timing": "off"}
+        )
+
     def notification(self, user):
         return Notification.objects.create(
             recipient=user,

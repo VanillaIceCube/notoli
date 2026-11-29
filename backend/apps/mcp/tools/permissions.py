@@ -6,6 +6,8 @@ from apps.mcp.framework.oauth import resolve_token
 
 def required_scopes(operation):
     scopes = ["notoli:read"]
+    if operation in {"get_settings", "update_settings"}:
+        scopes.append("notoli:settings")
     if operation in {"add_task", "update_task", "add_board_task", "update_board_task"}:
         scopes.append("notoli:write")
     if operation in {

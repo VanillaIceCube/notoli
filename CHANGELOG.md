@@ -15,6 +15,7 @@ All notable changes to this project are documented in this file.
 
 - Summarize every applicable pull request check in `Required CI` and align the required check list with the other JudeVerse apps. [Branch protection](docs/SETUP.md#main-branch-required-checks)
 - Link the workflow guide to the shared CI and manual alert instructions, and fix the reference to the frontend dependency override.
+- Use the repository’s `AGENT_HUB_PUBLISH_REVIEWS` setting to control native PR review publication.
 - Keep starter-board registration and connector setup in the Notoli guides, with shared account fields and session behavior linked to FullStackTemplate.
 - Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
 

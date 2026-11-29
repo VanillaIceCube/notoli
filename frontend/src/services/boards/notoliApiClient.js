@@ -23,10 +23,18 @@ async function requestData(path, options, errorMessage) {
   return response.json();
 }
 
-export const fetchSettings = () => requestData('/api/settings/');
+async function requestSettings(options) {
+  const settings = await requestData('/api/settings/', options);
+  if (settings === null || typeof settings !== 'object' || Array.isArray(settings)) {
+    throw new Error('Invalid settings response.');
+  }
+  return settings;
+}
+
+export const fetchSettings = () => requestSettings();
 
 export const saveAutoHideTiming = (timing) =>
-  requestData('/api/settings/', jsonRequest('PATCH', { auto_hide_timing: timing }));
+  requestSettings(jsonRequest('PATCH', { auto_hide_timing: timing }));
 
 export const fetchBoards = () =>
   requestData('/api/boards/', undefined, (response) =>

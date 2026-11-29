@@ -3,6 +3,8 @@ from typing import Literal
 from pydantic import JsonValue
 from typing_extensions import TypedDict
 
+from apps.settings.models import Settings
+
 
 class ResultMetadata(TypedDict, total=False):
     truncated: bool
@@ -11,6 +13,10 @@ class ResultMetadata(TypedDict, total=False):
     request_id: str
     execution_status: Literal["completed"]
     replayed: bool
+
+
+class AccountSettings(ResultMetadata):
+    auto_hide_timing: Settings.AutoHideTiming
 
 
 class BoardSummary(ResultMetadata):

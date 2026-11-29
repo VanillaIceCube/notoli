@@ -13,6 +13,7 @@ import {
   createTask,
   deleteTask,
   fetchTasks,
+  fetchSettings,
   fetchList as fetchListApi,
   fetchBoard as fetchBoardApi,
   updateTask,
@@ -28,6 +29,7 @@ vi.mock('../../services/boards/notoliApiClient', () => ({
   createTask: vi.fn(),
   deleteTask: vi.fn(),
   fetchTasks: vi.fn(),
+  fetchSettings: vi.fn(),
   fetchList: vi.fn(),
   fetchBoard: vi.fn(),
   reorderTasks: vi.fn(),
@@ -80,6 +82,7 @@ describe('ListTasksPage', () => {
       listId: '5',
     });
     fetchTasks.mockResolvedValue(taskFixtures);
+    fetchSettings.mockResolvedValue({ auto_hide_timing: 'off' });
     fetchListApi.mockResolvedValue({
       name: 'List 5',
     });
@@ -145,6 +148,22 @@ describe('ListTasksPage', () => {
     fetchTasks.mockRejectedValueOnce(new Error('HTTP 500'));
     await renderTaskPage();
     expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+  });
+
+  test('turning auto-hide off restores completed tasks in their original order', async () => {
+    fetchSettings.mockResolvedValue({ auto_hide_timing: 'immediate' });
+    await renderTaskPage();
+    await waitFor(() => expect(screen.queryByText('test_task_02')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /show hidden/i })).not.toBeInTheDocument();
+    fetchSettings.mockResolvedValue({ auto_hide_timing: 'off' });
+    fireEvent.focus(window);
+    expect(
+      await screen.findByRole('checkbox', { name: /mark test_task_02 complete/i }),
+    ).toBeChecked();
+    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual([
+      'Mark test_task_01 complete',
+      'Mark test_task_02 complete',
+    ]);
   });
   test('when the add flow is opened, it shows the input', async () => {
     await renderTaskPage();

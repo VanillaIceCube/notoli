@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import Max, Q
+from django.utils import timezone
 
 
 class BoardQuerySet(models.QuerySet):
@@ -106,6 +107,7 @@ class Task(models.Model):
 
     # Scope
     board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="tasks")
+    completed_at = models.DateTimeField(null=True, editable=False)
 
     # Metadata
     created_by = models.ForeignKey(
@@ -113,6 +115,17 @@ class Task(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if fields is None or "status" in fields:
+            if self.status == self.STATUS_COMPLETE:
+                self.completed_at = self.completed_at or timezone.now()
+            else:
+                self.completed_at = None
+            if fields is not None:
+                kwargs["update_fields"] = {*fields, "completed_at"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.text

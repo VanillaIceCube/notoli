@@ -9,6 +9,7 @@ from rest_framework.exceptions import APIException
 
 from apps.notifications import services as notifications
 from apps.notifications.serializers import NotificationSerializer
+from apps.settings import services as account_settings
 from apps.tasks import services as tasks
 from apps.tasks.serializers import (
     BoardSerializer,
@@ -31,6 +32,7 @@ CHANGE_REJECTED = (
 
 # Closed transport policy: unknown fields cannot become ownership or membership edits.
 ROUTINE = {
+    "update_settings": ("auto_hide_timing",),
     "create_board": ("name", "description"),
     "update_board": ("board_id", "name", "description"),
     "create_list": ("board_id", "name", "description"),
@@ -271,6 +273,10 @@ def _remove_board_collaborator(actor, *, board_id, user_id):
     return _collaborator_result(board, "removed")
 
 
+def _update_settings(actor, **fields):
+    return account_settings.update_settings(actor, fields)
+
+
 def _update_notification(actor, *, notification_id, is_read):
     notification = notification_for(actor, notification_id)
     fields = _validated_fields(
@@ -296,6 +302,7 @@ def _clear_notifications(actor, *, selected_ids):
 
 
 _ACTION_HANDLERS = {
+    "update_settings": _update_settings,
     "create_board": _create_board,
     "update_board": _update_board,
     "delete_board": _delete_board,

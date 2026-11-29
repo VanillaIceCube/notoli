@@ -59,6 +59,8 @@ establish authorization.
 | Tool | Behavior | Scope |
 | --- | --- | --- |
 | `list_boards` | Discover accessible boards; optional name filter | read |
+| `get_settings` | Read your completed-task auto-hide preference (default `off`) | read + settings |
+| `update_settings` | Save `off`, `immediate`, `5m`, or `24h` for your account | read + settings |
 | `list_lists` | Discover ordered lists in a selected board | read |
 | `get_tasks` | Read ordered tasks, IDs, descriptions, and statuses | read |
 | `add_task` | Add one task to a selected list | read + write |
@@ -116,10 +118,11 @@ For a retry begun before the rename, use the equivalent Task tool with the origi
 request UUID and equivalent arguments. Existing approvals retain their original
 confirmation IDs, verified scope, and exact-target checks.
 
-The 32 tools cover normal board, list, task, sharing, ordering, and notification
+The 34 tools cover account settings and normal board, list, task, sharing, ordering, and notification
 actions. `notoli:write` edits tasks; `notoli:organize` creates/edits boards and lists
 and changes order/membership; `notoli:notifications` reads and marks your activity;
 `notoli:delete` permits permanent deletion. Sharing uses `notoli:share`.
+`notoli:settings` allows reading and updating the connected user's auto-hide preference.
 Existing connections must reconnect to explicitly approve new permissions; refresh
 cannot upgrade access. Notifications are restricted to the current recipient,
 including historical notifications for boards they can no longer access.
@@ -228,7 +231,7 @@ For a public submission, version the package and include `plugin.json`, `mcp.jso
    server**, and enter `https://notoli.judeandrewalaba.com/mcp`.
 3. Select OAuth with a predefined/provided client. Set client ID to
    `notoli-chatgpt`, authentication method to `none`, and scopes to
-   `notoli:read notoli:write notoli:share notoli:organize notoli:notifications notoli:delete`
+   `notoli:read notoli:write notoli:share notoli:organize notoli:notifications notoli:settings notoli:delete`
    for complete product coverage. Request only the permissions you need. No client secret is used.
 4. Copy the exact callback URI shown by ChatGPT. Register it on the backend
    with the built-in command (from `backend/`):

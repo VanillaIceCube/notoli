@@ -74,6 +74,14 @@ describe('BoardNavigationDrawer', () => {
     mockUseLocation.mockReturnValue({ pathname: '/' });
     fetchBoardsApi.mockResolvedValue(defaultBoards);
   });
+  test('omits account settings when signed out on /login/', () => {
+    sessionStorage.clear();
+    mockUseLocation.mockReturnValue({ pathname: '/login/' });
+    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} showSnackbar={vi.fn()} />);
+    expect(screen.getByText('notoli')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+  });
+
   test('when the drawer is closed, it keeps components hidden', async () => {
     await renderDrawer({
       open: false,
@@ -82,6 +90,7 @@ describe('BoardNavigationDrawer', () => {
   });
   test('when the drawer is open and the board list is expanded, it renders fetched boards', async () => {
     await renderDrawer();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeVisible();
     await openBoardList();
     expect(await screen.findByText('test_board_01')).toBeInTheDocument();
     expect(screen.getByText('test_board_02')).toBeInTheDocument();

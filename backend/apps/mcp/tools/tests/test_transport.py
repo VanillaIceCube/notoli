@@ -93,6 +93,8 @@ class MCPToolTransportTests(TransactionTestCase):
                         set(tools),
                         {
                             "list_boards",
+                            "get_settings",
+                            "update_settings",
                             "list_lists",
                             "get_tasks",
                             "add_task",
@@ -321,6 +323,12 @@ class MCPToolTransportTests(TransactionTestCase):
                     for name, args, scope in (
                         ("create_board", {"name": "Denied"}, "notoli:organize"),
                         ("list_notifications", {}, "notoli:notifications"),
+                        ("get_settings", {}, "notoli:settings"),
+                        (
+                            "update_settings",
+                            {"auto_hide_timing": "5m"},
+                            "notoli:settings",
+                        ),
                         (
                             "delete_task",
                             {"board_id": board_id, "task_id": task_id},
@@ -333,6 +341,18 @@ class MCPToolTransportTests(TransactionTestCase):
                     await sync_to_async(
                         AccessToken.objects.filter(pk=self.token.pk).update
                     )(scope=" ".join(settings.OAUTH2_PROVIDER["SCOPES"]))
+                    current = await invoke("get_settings", {})
+                    self.assertEqual(
+                        current["structuredContent"]["auto_hide_timing"], "off"
+                    )
+                    saved = await invoke("update_settings", {"auto_hide_timing": "5m"})
+                    self.assertEqual(
+                        saved["structuredContent"]["auto_hide_timing"], "5m"
+                    )
+                    invalid = await invoke(
+                        "update_settings", {"auto_hide_timing": "3d"}
+                    )
+                    self.assertTrue(invalid["isError"])
                     new_board = await invoke("create_board", {"name": "Protocol board"})
                     self.assertFalse(new_board.get("isError"), new_board)
                     new_board_id = new_board["structuredContent"]["id"]
@@ -465,14 +485,14 @@ class RegistryAndErrorTests(SimpleTestCase):
             for tool in async_to_sync(second.list_tools)()
         ]
         self.assertEqual(first_tools, second_tools)
-        self.assertEqual(len(first_tools), 32)
+        self.assertEqual(len(first_tools), 34)
 
         @first.tool()
         def isolated_fixture() -> dict:
             return {"fixture": True}
 
-        self.assertEqual(len(async_to_sync(first.list_tools)()), 33)
-        self.assertEqual(len(async_to_sync(second.list_tools)()), 32)
+        self.assertEqual(len(async_to_sync(first.list_tools)()), 35)
+        self.assertEqual(len(async_to_sync(second.list_tools)()), 34)
 
     def test_object_denial_has_no_reconnect_challenge_or_private_exception(self):
         from .. import server

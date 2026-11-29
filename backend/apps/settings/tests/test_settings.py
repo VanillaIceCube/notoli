@@ -43,7 +43,12 @@ class AccountSettingsTests(APITestCase):
     def test_invalid_updates_preserve_existing_timing(self):
         self.client.force_authenticate(self.first)
         self.client.patch(self.url, {"auto_hide_timing": "5m"}, format="json")
-        for payload in ({}, {"auto_hide_timing": "3d"}, {"auto_hide_timing": None}):
+        for payload in (
+            {},
+            {"auto_hide_timing": "3d"},
+            {"auto_hide_timing": None},
+            {"auto_hide_timing": "24h", "unknown_preference": True},
+        ):
             self.assertEqual(
                 self.client.patch(self.url, payload, format="json").status_code, 400
             )

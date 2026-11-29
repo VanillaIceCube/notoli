@@ -6,16 +6,13 @@ Notoli exposes board, list, task, sharing and notification tools through an acco
 
 ## 🧭 Structure
 
-| Folder | Responsibility |
+| Folder | What it owns |
 | --- | --- |
-| [`framework/`](framework/) | OAuth, transport and ASGI lifecycle shared across the three apps. |
-| [`tools/`](tools/) | This app’s registry, tools and permissions. |
-| [`chatgpt/`](chatgpt/) | Connection manifests, branding and artwork. |
+| [`framework/`](framework/) | [Shared OAuth and transport](#framework) |
+| [`tools/`](tools/) | [Application tools and permissions](#application-tools) |
+| [`chatgpt/`](chatgpt/) | [Connection manifests and branding](#chatgpt) |
 
-- [Shared framework](#framework)
-- [Application tools](#application-tools)
-- [ChatGPT connection and branding](#chatgpt)
-- [Checks](#-checks)
+See the [MCP file-placement guide](../../../docs/ARCHITECTURE.md#mcp) when adding a module and [Checks](#-checks) when testing a change.
 
 <a id="framework"></a>
 
@@ -44,23 +41,9 @@ This Django app owns Notoli's authenticated MCP tools, OAuth permissions, and
 account-bound consent. The [shared framework](#framework)
 supplies transport and common OAuth plumbing.
 
-### Tool files
+<a id="tool-files"></a>
 
-The following paths are relative to [`tools/`](tools/).
-
-- `server.py`: fresh per-factory registries, 32 typed tools, security metadata and sanitized transport errors.
-- `permissions.py`: operation scopes and live OAuth principal checks.
-- `services.py`: authenticated read/mutation routing, transaction and bounded-result boundary.
-- `queries.py`: read-only discovery, actor-scoped lookups and exact locked sensitive-action snapshots.
-- `operations.py`: maps each mutation to a named handler that calls the [task services](../tasks/services.py) or [notification services](../notifications/services.py).
-- `results.py`: domain-shaped formatting and adaptive pagination; no authorization policy.
-- `schemas.py`: domain outputs with replay metadata and sensitive preparation/execution envelopes.
-- `models.py` and `migrations/`: private Confirmation state, ActorLock and durable Execution receipts under the existing `integrations` label.
-- `apps.py`: `NotoliMCPConfig` retains Django label `integrations`; configuration checks belong exclusively to `framework/apps.py`.
-- `tests/`: OAuth, permissions, sharing, product actions, response limits and transport checks.
-
-Tools call domain services directly, without REST views or synthetic HTTP requests.
-No parallel OAuth lifecycle or compatibility dispatch modules are retained.
+Start with `server.py` for a tool signature and `operations.py` for the task or notification service it calls. Keep the Django app label `integrations` when changing receipt models or migrations. [Registry](tools/server.py) · [Mutations](tools/operations.py) · [Module layout](../../../docs/ARCHITECTURE.md#mcp)
 
 ### Accounts and permissions
 
@@ -223,68 +206,19 @@ Unexpected errors receive a reference and omit private exception bodies.
 
 ## 💬 ChatGPT connection and branding
 
-This package points to the MCP server hosted in Notoli's Django backend. The
-endpoint and OAuth client must be deployed and registered before connecting.
-It does not create a custom GPT or publish to the public plugin directory.
-
+The personal ChatGPT connection uses Notoli’s deployed endpoint and a registered OAuth client. The portable listing metadata and artwork live in this repository.
 
 ### Listing metadata and updates
 
-Notoli currently uses a **personal cloud plugin created from a custom MCP
-connection**, not a publicly submitted package. On October 10, 2026, its ChatGPT
-listing showed Developer `App developer`, Category `Other`, Version `1.0.0`,
-and Website `Unavailable`. Downloading that plugin revealed a generated
-`.codex-plugin/plugin.json` with those values and an `.app.json` mapping to the
-existing registered app. The repository's portable `plugin.json` was not the
-installed listing's source, even though it already contained website/category.
-
-The canonical branding source is now
-[`plugin.json`](chatgpt/plugin.json), under `extensions.com.openai.interface`:
-
-| Field | Value / source |
-| --- | --- |
-| Display name | Notoli |
-| Developer | Jude Andrew Alaba; also root `author.name` |
-| Category | Productivity |
-| Website | https://notoli.judeandrewalaba.com |
-| Support | https://github.com/VanillaIceCube/notoli/issues |
-| Short description | Manage tasks and shared lists |
-| Full description | Supported tasks, chosen OAuth permissions, board-wide sharing, owner-only sharing management, confirmation for deletions, and account-administration limitations |
-| Icon / logo | [`assets/notoli-mark.svg`](chatgpt/assets/notoli-mark.svg), copied from the existing frontend mark |
-| Portable package version | Root `version`; `0.3.1` is this metadata release |
-
-Website and support links returned HTTP 200 on October 10, 2026. Privacy policy
-and terms-of-service URLs are intentionally omitted: no actual policy pages
-have been established. They are prerequisites for public MCP submission;
-do not use invented routes or the source-code license as service terms.
-Track those pages and public-submission prerequisites in
-[#901](https://github.com/VanillaIceCube/Notoli/issues/901).
+Edit `extensions.com.openai.interface` in `plugin.json` for the display name, description, developer, category, website, support URL and artwork. The root `version` identifies the portable package. The connection manifest holds the endpoint, client ID and requested scopes. [Listing metadata](chatgpt/plugin.json) · [Connection manifest](chatgpt/mcp.json) · [Notoli artwork](chatgpt/assets/notoli-mark.svg)
 
 #### Update the existing personal listing
 
-Edit the canonical metadata and artwork in this folder. Listing updates are a
-separate, explicitly authorized operation from backend deployment or tool refresh.
-Preserve the existing plugin identity, registered app mapping and OAuth connection;
-repository branding alone does not replace an installed listing. Keep account-specific
-exports, `.app.json` and ZIP archives outside Git. Packaging builders and their tests
-are no longer maintained in this repository.
+Apply branding updates to the existing listing and preserve its registered app ID and OAuth connection. Backend deployment and tool refresh do not update the installed listing. Keep account-specific `.app.json` mappings and exported ZIP files outside Git. [Connection and refresh](https://developers.openai.com/plugins/deploy/connect-chatgpt)
 
 #### Public publication and limitations
 
-For a future public listing, package the portable `plugin.json`, `mcp.json`,
-and assets, then use the [OpenAI Plugins dashboard](https://platform.openai.com/plugins)
-upload/review/publication flow. Public directory developer names come from
-the selected **verified developer identity**, so `developerName` does not
-establish verification. Public MCP review additionally requires real HTTPS
-support, privacy, and terms links, a suitable primary icon, reviewer access,
-and the required evaluation evidence. A Git merge or production Docker deploy
-does not publish a ChatGPT listing. New submitted metadata requires a new
-package version and publication; hosted tool updates have a separate review flow.
-
-Official references: [connection and refresh](https://developers.openai.com/plugins/deploy/connect-chatgpt),
-[portable and compatibility packaging](https://developers.openai.com/plugins/build/plugins),
-[listing fields and public submission](https://developers.openai.com/plugins/deploy/submission).
-
+For a public submission, version the package and include `plugin.json`, `mcp.json` and the assets. Track the outstanding privacy and terms pages, verified developer identity, reviewer access and evaluation evidence before submission. [Notoli publication tracking](https://github.com/VanillaIceCube/Notoli/issues/901) · [Packaging](https://developers.openai.com/plugins/build/plugins) · [Submission](https://developers.openai.com/plugins/deploy/submission)
 
 ### Connect your personal ChatGPT account
 
@@ -316,23 +250,9 @@ Official references: [connection and refresh](https://developers.openai.com/plug
    **Allow** (or **Cancel** to deny). Install/select Notoli in a regular ChatGPT chat.
 6. Try the [evaluation prompts](#evaluation-prompts), checking the affected list in Notoli after each write.
 
-The authorization URL is `/auth/mcp/authorize/`, the token URL is
-`/auth/mcp/token/`, and both are discovered from metadata. The package's
-`mcp.json` also supplies these URLs and requests all six scopes listed above. ChatGPT account
-and workspace policies may limit custom MCP connections.
+Discovery and the manifest publish `/auth/mcp/authorize/` and `/auth/mcp/token/`. Workspace policy may limit custom MCP connections. [Connection manifest](chatgpt/mcp.json)
 
-Revoke your account's connection at
-`https://notoli.judeandrewalaba.com/connections` (**Connected Apps** in the profile
-menu). Apps with an unexpired pending authorization code also appear, allowing
-revocation before token exchange. Expired codes and other users' grants stay hidden.
-Revocation blocks access, refresh, and pending authorization codes. Removing a connection
-from ChatGPT alone is separate from revoking tokens in Notoli.
-
-The portable `plugin.json` and `mcp.json` follow the
-[OpenAI packaging guide](https://developers.openai.com/plugins/build/plugins).
-For ChatGPT, test the custom MCP connection first. A future packaged plugin can
-map its registered `plugin_asdk_app...` ID after ChatGPT creates the connection;
-no registration ID or directory publication is included in this source package.
+To revoke a grant, open **Connected Apps** in Notoli’s profile menu. Revocation blocks access tokens, refresh tokens and unexpired authorization codes for that account, including codes pending exchange. Removing the connection from ChatGPT alone leaves the Notoli grant active.
 
 <a id="-verification"></a>
 

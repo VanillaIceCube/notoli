@@ -6,15 +6,14 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Collect pipeline diagrams in [Workflows](docs/WORKFLOWS.md) and automation upkeep in [Maintenance](docs/MAINTENANCE.md).
-- Collect setup, architecture and ticket guidance in `docs/` and document GitHub pipelines by trigger.
-- Add an architecture guide and document JudeVerse ownership, human-first engineering, cross-repository parity, ticket tracking, and verification.
-- Use a plain description for the [ticket body](docs/TICKETS.md).
-- Document optional production verification with the DigitalOcean Docker Agent.
+- Map repository file placement and document contributor agreements for readable code, ownership and parity across JudeVerse. [Architecture](docs/ARCHITECTURE.md) · [Contributor guide](AGENTS.md)
+- Document issue fields, relationships and status changes around a plain description. [Ticket structure](docs/TICKETS.md)
+- Diagram GitHub pipelines by trigger and document automation upkeep. [Workflows](docs/WORKFLOWS.md) · [Maintenance](docs/MAINTENANCE.md)
+- Document local setup and optional production checks with the DigitalOcean Docker Agent. [Setup](docs/SETUP.md) · [Verification](AGENTS.md#-verification)
 
 ### Changed
 
-- Separate shared MCP setup from Notoli’s tools and approval rules, and streamline frontend and backend guidance.
+- Keep starter-board registration and connector setup in the Notoli guides, with shared account fields and session behavior linked to FullStackTemplate.
 - Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
 
 ### Removed

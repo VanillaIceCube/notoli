@@ -31,32 +31,11 @@ Vite listens on local port 3000. The Docker profile also sets the application ho
 
 ## ⚙️ Configuration
 
-`VITE_API_BASE_URL` controls the API origin. Leave it blank for production same-origin
-requests; client-side settings must contain no secrets. The build output is
-`dist/`.
+`VITE_API_BASE_URL` sets the API origin. An unset value in native development uses `http://localhost:8000`. An explicitly empty value uses the page’s origin. Development Compose sets it at runtime. Production Docker builds compile an empty value into `dist/`. Treat all Vite variables as public.
 
-`VITE_MCP_ENABLED=1` enables Connected Apps, OAuth consent routes and the profile
-menu link. With the flag off, stale connection URLs return to the normal app
-landing flow. Match it to backend `DJANGO_MCP_ENABLED`; local Compose derives it
-from the same setting. The production Dockerfile defaults this build argument to
-`1`, matching the production backend policy. For direct npm development, set
-`VITE_MCP_ENABLED=1` alongside an enabled backend before starting Vite.
+Set `VITE_MCP_ENABLED=1` to show Connected Apps and the consent routes. Match `DJANGO_MCP_ENABLED` on the backend. Local Compose sets both from the backend flag. With direct npm development, set the frontend flag before starting Vite. The production image enables it by default.
 
-Development Compose supplies `VITE_API_BASE_URL` through its `environment`
-settings. Production Docker builds pass the matching build argument, which is
-compiled into the static assets; a blank value selects same-origin requests.
-Local `.env` files are excluded from Docker build contexts. Update local shell and
-dotenv settings to `VITE_API_BASE_URL`; the retired `REACT_APP_API_BASE_URL` and
-`PUBLIC_URL` variables are no longer read. Router and asset prefixes use Vite's
-`base` setting.
-
-For direct `npm` development, an unset API origin uses `http://localhost:8000`.
-An explicit shell value overrides that default; an explicit blank uses same-origin.
-Vite's `base` setting supplies the router basename through
-`import.meta.env.BASE_URL` and HTML asset URLs through `%BASE_URL%`. The API origin is independent
-of both. Production uses subdomain-root routing and Nginx's SPA fallback for deep
-links; changing one prefix alone does not configure a complete subdirectory
-deployment.
+Vite’s `base` sets the router and asset prefix independently of the API origin. Production serves the app at the domain root. Nginx serves deep links through the SPA fallback. A subdirectory deployment also needs matching server and API routes. [Frontend Nginx routes](docker/nginx.conf)
 
 ## 🗺️ Routes and behavior
 
@@ -116,7 +95,7 @@ The app bar notification icon opens a popover with the newest notifications firs
 
 To reorder lists or tasks, open a row’s action menu and choose **Reorder**. Drag rows by the handles on the right. Each drop saves the new order. Select **Done Reordering** to return to the regular list.
 
-Loaded board/list pages may report readiness again when their parent renders. The route coordinator keeps an already active single-page state unchanged, preventing a render feedback loop that can make controls unresponsive. Unit tests exercise automatic and repeated readiness. See issue #1022.
+Repeated readiness events from the active board or list must leave the route state unchanged. Reapplying it can trap the page in a render loop.
 
 Use semantic links for destinations and buttons for actions; retain keyboard
 and native new-tab coverage. Drawer mutations use the shared structured-error
@@ -157,22 +136,7 @@ The client requires a JSON object before following a consent callback or confirm
 
 ## 🎨 Style guide
 
-Use `--page-background` and `--page-text` for the document, and
-`--surface-background` and `--surface-text` for panels and controls. The app theme
-defines these colors. Keep sibling JSX sections in the order they appear on
-screen so keyboard navigation follows the layout.
-
-`src/theme.js` owns the dark document background, pale-yellow paper surfaces and
-neutral gray controls. MUI uses light control semantics on these pale surfaces;
-body text remains white on the dark document. Preserve the system document font,
-Roboto MUI controls and content-box document sizing when changing the baseline.
-The four existing CSS color variables come from this theme, not duplicated CSS
-literals. App bars, overlay frames, outlined white fields and focus colors share
-theme defaults. Standard inline editors remain transparent; specialized field
-surfaces, divider emphasis/insets and responsive layout remain component-owned.
-MUI 9 applies the outlined surface through `MuiTextField.styleOverrides.root.variants`;
-the real startup test verifies the rendered white background, while standard editors stay transparent.
-Test helpers use the actual app theme with only ripple suppression added.
+Use the page and surface variables from `src/theme.js` for the dark document, pale-yellow panels and gray controls. Keep outlined fields white and inline editors transparent. The document uses the system font and content-box sizing, while Material UI controls use Roboto. Keep keyboard traversal in visual order. [Notoli theme](src/theme.js) · [Shared theme conventions](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#foundations)
 
 ### Dividers
 
@@ -194,19 +158,9 @@ Test helpers use the actual app theme with only ripple suppression added.
 
 ## 🧪 Checks
 
-Use the real router and Material UI controls to exercise navigation, session changes and keyboard behavior. Folder-specific test placement and exceptions live in the [frontend architecture guide](../docs/ARCHITECTURE.md#frontend).
+The startup test boots the real React root, opens the signed-out login route and checks keyboard input, focus colors and document sizing. Use real routing and Material UI controls when testing board navigation or account changes. [Startup test](src/index.test.jsx) · [Test placement](../docs/ARCHITECTURE.md#frontend)
 
-`src/index.test.jsx` boots the real entry point, React root and application in
-jsdom, then checks the signed-out login route and usable form without private API
-requests or uncaught startup errors. It unmounts the real root and restores test
-state afterward. It also types into the themed login field and verifies shared
-focus/action colors, document sizing and font ownership. Tests render the actual
-Material UI controls and use the Vitest matchers from Testing Library.
-
-`npm run build` runs strict lint before Vite's production build. Use
-`npm run lint:fix` to apply available lint fixes.
-
-From `frontend/`:
+Run these from `frontend/`. The production build also runs strict lint. Use `npm run lint:fix` to apply available fixes.
 
 ```powershell
 npm test

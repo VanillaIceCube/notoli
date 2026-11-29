@@ -32,16 +32,11 @@ Uvicorn serves REST and, when `DJANGO_MCP_ENABLED=1`, MCP. Django `runserver` se
 
 ## ⚙️ Configuration
 
-Production (`DJANGO_DEBUG=0`) requires an explicit nonblank `DJANGO_SECRET_KEY`.
-Static files use Django's default storage and the retained WhiteNoise middleware.
-
-Local runs load ignored `backend/.env`. The database defaults to
-`backend/db.sqlite3`; set `DJANGO_SQLITE_PATH` to use another local database.
-Use `config/settings.py` for current defaults.
+Local runs load `backend/.env` and use `backend/db.sqlite3` unless `DJANGO_SQLITE_PATH` overrides it. WhiteNoise serves static files. [Django settings](config/settings.py)
 
 | Setting | Purpose |
 | --- | --- |
-| `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` | Stable local signing key and debug mode; use a private key and disable debug in production. |
+| `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` | A stable local key keeps sessions valid across restarts. Production requires a nonblank secret with `DJANGO_DEBUG=0`. |
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated accepted hosts. |
 | `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Explicit frontend origins, including the port during development. |
 | `DJANGO_FRONTEND_BASE_URL` | Browser redirects and password-reset links. |
@@ -50,13 +45,7 @@ Use `config/settings.py` for current defaults.
 | `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USE_TLS` | SMTP configuration when using an SMTP backend. |
 | `DJANGO_EMAIL_HOST_USER`, `DJANGO_EMAIL_HOST_KEY`, `DJANGO_EMAIL_TIMEOUT` | Delivery credentials and timeout; keep credentials out of source control. |
 
-With `DJANGO_DEBUG=0`, startup requires a nonblank secret. A stable local key
-keeps sessions valid across restarts. `DJANGO_MCP_BASE_URL` is the OAuth issuer
-origin; its exact resource is `<origin>/mcp`. Run Uvicorn with `--no-proxy-headers`.
-Only exact IPs in `DJANGO_TRUSTED_PROXY_IPS` may supply forwarded scheme/client
-metadata; other forwarded headers are stripped. Local development trusts none.
-Production supplies Nginx's exact private IP and exposes no backend host port.
-See the [production network contract](../deploy/README.md#production-configuration).
+`DJANGO_MCP_BASE_URL` sets the OAuth issuer and `<origin>/mcp` resource. Run Uvicorn with `--no-proxy-headers`. The app accepts forwarded scheme and client metadata only from exact IPs in `DJANGO_TRUSTED_PROXY_IPS`. Direct local development trusts none. [Production network configuration](../deploy/README.md#production-configuration)
 
 ## 🗺️ API routes
 
@@ -74,34 +63,9 @@ Production serves these routes from the subdomain root at `https://notoli.judean
 
 ### Authentication API
 
-Registration, login and reset preserve passwords exactly, including leading and
-trailing spaces. Request serializers reject malformed credential/link types with
-HTTP 400; email addresses are trimmed and normalized. Registration returns an
-explicit client error for duplicate identities and rolls back account creation,
-required onboarding and session creation together if any step fails. Recovery
-responses remain generic for valid email-shaped input.
+Notoli uses the template’s account endpoints for registration, login, token refresh and password recovery. All `/api/` requests require `Authorization: Bearer <accessToken>`. [Local routes](apps/authentication/urls.py) · [Shared request and response fields](https://github.com/VanillaIceCube/fullstack-template/blob/main/backend/README.md#-authentication-api)
 
-JWT auth is provided by `djangorestframework-simplejwt`.
-
-Common endpoints:
-
-- `POST /auth/register/` -> creates a user; returns `access`, `refresh`, `username`, `email`, and `board_id`
-- `POST /auth/login/` -> accepts `email` (preferred) or `username`, plus `password`; returns `access`, `refresh`, `username`, and `email`
-- `POST /auth/refresh/` -> exchanges `refresh` for a new `access`
-- `POST /auth/forgot-password/` -> accepts `email`; sends a reset link if the account exists and returns a generic success message
-- `POST /auth/reset-password/` -> accepts `uid`, `token`, and `password`; sets a new password when the token is valid
-
-Signup explicitly saves the account and creates its starter board before issuing
-session tokens. Registration returns the ID of that board. Django admin and
-ordinary new-user saves use the same account setup. The starter board is named
-after the username, such as `"andrew's Board"`. An email-derived name capitalizes
-the first letter of the prefix, such as `"Example_02's Board"` for
-`example_02@gmail.com`. The lists `Grocery List`, `Chores List`, and `Todo List`
-contain sample tasks defined in [task services](apps/tasks/services.py).
-
-All `/api/*` endpoints require:
-
-- Header: `Authorization: Bearer <accessToken>`
+Registration also returns `board_id`. The account, starter board and session tokens are created in one transaction. Users created through Django admin receive the same starter board. It uses the username (for example, `andrew's Board`) or the capitalized email prefix (`Example_02's Board`). The board starts with Grocery List, Chores List and Todo List. [Starter tasks](apps/tasks/services.py)
 
 ## 🧱 Data model and access
 

@@ -144,64 +144,24 @@ If needed, add `127.0.0.1 notoli.localhost` to your local hosts file.
 
 ### MCP integration
 
-The app-owned connector uses `DJANGO_MCP_ENABLED`, with the same switch as Template
-and MacroMapper. The local `.env.example` example sets it to `0`; set it to `1` to
-enable MCP. Compose applies the same value to `VITE_MCP_ENABLED`. Recreate the
-development containers or rebuild the HTTPS stack after changing the flag.
-Production policy explicitly fixes both sides on.
+Set `DJANGO_MCP_ENABLED=1` in `deploy/.env`. Compose also sets `VITE_MCP_ENABLED`. Recreate the development containers or rebuild the HTTPS stack to apply the change.
 
-Both profiles supply matching MCP/backend origins. Direct development serves
-ASGI with no trusted proxy. ChatGPT connection testing requires a reachable HTTPS
-origin or secure tunnel with consistent issuer, allowed host and CSRF origin;
-`.localhost` itself is workstation-only. Keep local test databases and client
-registrations separate from production. See the
-[MCP framework and app guide](../backend/apps/mcp/README.md).
-
+To connect ChatGPT, use a publicly reachable HTTPS origin or tunnel. Match the issuer, allowed host and CSRF origin to that URL, and use a local test database and client registration. [MCP setup](../backend/apps/mcp/README.md)
 
 ### Development dependency reproducibility
 
-Both backend Dockerfiles install uv using isolated, binary-only pip with reviewed
-SHA-256 hashes from [PyPI's uv 0.13.8 release](https://pypi.org/pypi/uv/0.13.8/json).
-The allowlist covers every platform in the pinned Python image: Linux amd64,
-arm/v7, arm64/v8, 386 and ppc64le. Unlisted artifacts, altered wheels and source
-distributions fail installation. Requirements are passed through stdin; update
-the version and all compatible wheel hashes together after artifact verification.
+Build from the `backend/` and `frontend/` contexts. Each Dockerfile in their `docker/` subdirectories has a matching `.dockerignore` whose paths are relative to the context. Update the production and development image digests together and verify them with a disposable build. When updating uv, verify its wheel hashes for every platform in the pinned Python image. [Backend Dockerfiles](../backend/docker/) · [Frontend Dockerfiles](../frontend/docker/)
 
-Development images pin reviewed multi-platform Node 26 and Python 3.12
-registry digests. Frontend production and development builders use the same
-immutable Node 26 digest. Refresh matching tags/digests together after registry
-verification and a disposable build/configuration check.
+Restart the backend after changing `uv.lock`. The development container runs `uv run --locked` against `/opt/venv`, outside the source mount. Both development and production serve the backend with Uvicorn.
 
-Backend images use the reviewed Python 3.12 base and uv 0.13.8. The project
-lockfile supplies production dependencies; development includes the tooling group.
-The environment lives at `/opt/venv`, outside the source bind mount. Restart the
-backend after changing the lockfile so `uv run --locked` synchronizes dependencies.
-Host `.venv/` files are excluded from the image build. Conda is no longer required.
-Template and MacroMapper production startup selects Uvicorn when
-`DJANGO_MCP_ENABLED=1` and otherwise retains its app-owned Gunicorn profile.
-Notoli retains Uvicorn in either profile; the app-level switch controls MCP routes. Local development uses Uvicorn in all three apps.
-
-Backend production/development Dockerfiles live in `backend/docker/`; frontend
-Dockerfiles and Nginx configuration live in `frontend/docker/`. Build contexts
-remain `backend/` and `frontend/`; Compose and CI select each Dockerfile explicitly.
-
-Both application contexts keep their Dockerfile-specific ignore files under
-`docker/`: `Dockerfile.dockerignore` and `Dockerfile.hotswap.dockerignore`. Docker
-selects the file matching the explicitly selected Dockerfile. Patterns remain
-relative to `backend/` or `frontend/`, and the frontend Nginx/entrypoint files
-remain included. There is no context-root `.dockerignore`.
-
-The frontend starts Vite directly with `npm start`. Source hot reload and the
-persistent `frontend_node_modules` volume remain. Dependency changes require a
-manual install in the running frontend container, followed by a restart:
+After changing `package-lock.json`, refresh the development stack’s `frontend_node_modules` volume and restart Vite:
 
 ```powershell
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml exec -T frontend npm ci
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml restart frontend
 ```
 
-If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the same
-Compose options, then start it again. Keep one dependency volume per checkout.
+If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the same Compose options, then start it. Keep the volume private to this checkout.
 
 ## 🚀 Production releases
 
@@ -238,19 +198,11 @@ python3 "$DEPLOY_PATH/incoming/$RELEASE_ID/release.py" \
 
 ### Production configuration
 
-[app.json](production/app.json) owns the app's services, container names, domain,
-environment, networks, database and readiness policy; [compose.yml](production/compose.yml)
-defines its two services. Common release and bundle code has no app-name branches.
-The gateway section describes this app's route networks and trusted peers.
-`gateway.allowed_networks`, when present, lists all approved gateway attachments;
-otherwise only this app's route networks are allowed. Unknown attachments and
-missing app routes fail preflight; approved companion routes may be absent.
-Infrastructure's `gateway/scripts/check_host.py` retains detailed full-host topology checks.
-`workflow.extra_env` adds only app-specific Actions inputs;
-all frontend builds use `VITE_API_BASE_URL=` for same-origin API requests.
-The `shared_source` field pins the reviewed Infrastructure commit. The release workflow checks its code, tests and rendered workflow against that revision.
+Set the services, domain, networks, database and readiness probes in [app.json](production/app.json). [compose.yml](production/compose.yml) defines the containers. The release workflow checks its launcher, tests and rendered workflow against the `shared_source` revision. Add app-specific Actions inputs under `workflow.extra_env`.
 
-The app builder reads Infrastructure's `deploy/` directory. Gateway promotion uses Infrastructure's separate `env-prod` workflow. Operators authorize initial host setup. Repository workflow writers remain privileged. [Bundle source list](production/build_bundle.py) · [Promoted gateway workflow](https://github.com/VanillaIceCube/infrastructure/blob/300791242127f7e9d96db70450d587a088ceca12/.github/workflows/deploy-gateway.yml)
+Gateway preflight requires every app route network and rejects unknown attachments. List permitted companion networks in `gateway.allowed_networks`. An approved companion network may be absent.
+
+The app bundle imports Infrastructure’s `deploy/` directory. Gateway promotion runs separately through Infrastructure’s `env-prod` workflow after an operator prepares the host. [Bundle source list](production/build_bundle.py) · [Gateway operations](https://github.com/VanillaIceCube/infrastructure/blob/main/gateway/README.md#operations)
 
 | GitHub Actions input | Values |
 | --- | --- |
@@ -260,14 +212,7 @@ The app builder reads Infrastructure's `deploy/` directory. Gateway promotion us
 | Optional SMTP variables | `DJANGO_EMAIL_HOST` (`smtp.resend.com`), `DJANGO_EMAIL_PORT` (`587`), `DJANGO_EMAIL_USE_TLS` (enabled) and `DJANGO_EMAIL_HOST_USER` (`resend`). |
 | Email timeout | `DJANGO_EMAIL_TIMEOUT` defaults to 10 seconds for both SMTP and the Resend API. |
 
-The bundle builder applies required, default and fixed settings from `app.json`;
-incompatible explicit overrides of fixed production settings fail. Debug is off,
-hosts/origins are explicit and the database target is `/backend/db.sqlite3`.
-Both apps and the template use domain-root routes, without a configurable Django
-path prefix: frontend `/`, authentication `/auth/`, admin `/admin/`, APIs `/api/`.
-Environment values use single-line raw env files, preserving literal dollar
-signs, hashes and quotes. Keep credentials out of Git, public artifacts, Vite
-variables and logs. Keep release bundles private.
+Production disables debug, sets explicit hosts and origins, mounts SQLite at `/backend/db.sqlite3` and builds the frontend with an empty `VITE_API_BASE_URL` for same-origin requests. Serve `/`, `/auth/`, `/admin/` and `/api/` at the domain root. The bundle builder rejects overrides of fixed settings. Keep the release bundle private. Its raw env file preserves dollar signs, hashes and quotes in single-line values.
 
 Notoli domain: `notoli.judeandrewalaba.com`; Compose services: `backend` /
 `frontend`; container/image names: `notoli-backend` / `notoli-frontend`.
@@ -315,9 +260,7 @@ The private `$DEPLOY_PATH/incoming/$RELEASE_ID/before-migration/` directory hold
 
 ### Previous source pin verification
 
-After an Infrastructure history rewrite, compare the root tree IDs of the old and replacement commits. Equal tree IDs cover every tracked file and file mode. When Notoli moved from `c56a65a5` to `c30bfcb8`, its CI also matched the launcher, tests and rendered workflow to the replacement source. [Previous tree](https://api.github.com/repos/VanillaIceCube/JudeAndrewAlabaInfrastructure/git/commits/c56a65a5531db007d5c8e9fe56b468f76b27a928) · [Replacement tree](https://api.github.com/repos/VanillaIceCube/JudeAndrewAlabaInfrastructure/git/commits/c30bfcb8a87bb257544fb2badb5a061605dfcd3f) · [CI parity result](https://github.com/VanillaIceCube/Notoli/actions/runs/45898797352/job/140179265950)
-
-Infrastructure Actions job `140182213392` passed the gateway security tests at the exact app pin `c30bfcb8` and gateway revision `30079124`. Both rejected unreviewed source, altered executing workflow bytes, unauthorized original or retry actors, a disabled deployment setting and a mismatched SSH host fingerprint. The job verified the operator setup requirement and read-only proxy mounts, and ran the Nginx integration suite on disposable networks. At the promoted revision it also verified that child processes could not inherit the SSH key and that only the GitHub CLI received the API token. [GitHub Actions test results](https://github.com/VanillaIceCube/JudeAndrewAlabaInfrastructure/actions/runs/45899709949/job/140182213392) | [Executed verification code](https://github.com/VanillaIceCube/infrastructure/blob/a9ee51d5f4afd8b092112a47173353e9ed4fd536/.github/scripts/audit-history-182.py)
+If Infrastructure rewrites history, compare the root tree IDs of the old and replacement commits. Matching trees cover tracked files and modes. Run the app’s parity check against the replacement and confirm the gateway checks passed for that revision before promotion. [Notoli parity example](https://github.com/VanillaIceCube/Notoli/actions/runs/45898797352/job/140179265950) · [Gateway test example](https://github.com/VanillaIceCube/JudeAndrewAlabaInfrastructure/actions/runs/45899709949/job/140182213392)
 
 <a id="-further-reading"></a>
 <a id="-reference"></a>

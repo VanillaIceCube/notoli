@@ -81,9 +81,9 @@ Notoli owns the OAuth issuer, credentials, grants, signed-in action approval and
 
 | Location | Where to put a change |
 | --- | --- |
-| `deploy/` | `compose.hotswap.yml` mounts editable source, `compose.yml` runs built images behind local HTTPS, and `nginx.conf` routes local requests between services. Commit local defaults to `.env.example` and keep machine-specific values in ignored `.env`. |
+| `deploy/` | `compose.hotswap.yml` mounts editable source, `compose.yml` runs built images behind local HTTPS, and `nginx.conf` routes local requests between services. Commit local defaults to `.env.example` and keep machine-specific values in ignored `.env`. Keep local and production instructions together in `deploy/README.md`. |
 | `deploy/production/` | `app.json` owns Notoli's domain, trusted proxy, networks, readiness probes, environment contract and pinned Infrastructure revision. `compose.yml` describes the app services. The shared gateway and certificates belong to Infrastructure. |
 | `deploy/tests/unit/` | Isolated release guards, such as readiness retry behavior and failure messages. The tracked tests are synchronized from Infrastructure's `deploy/tests/unit/`. |
 | `deploy/tests/integration/` | Release bundle contracts, host preflight, startup and disposable Docker/SQLite checks. The tracked tests are synchronized from Infrastructure's `deploy/tests/integration/`. |
 
-For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Update the approved `shared_source` pin and synchronize `release.py`, `build_bundle.py`, the shared tests and the rendered `.github/workflows/ci-deploy.yml`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Local deployment](../deploy/README.md) · [Production release](../deploy/production/README.md)
+For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Update the approved `shared_source` pin and synchronize `release.py`, `build_bundle.py`, the shared tests and the rendered `.github/workflows/ci-deploy.yml`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Deployment guide](../deploy/README.md)

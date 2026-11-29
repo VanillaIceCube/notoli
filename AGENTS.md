@@ -52,7 +52,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 - Changing task ordering or board sharing? Start with the [data model and access rules](backend/README.md#-data-model-and-access).
 - Changing REST APIs, authentication, email, or persistence? Read the [backend guide](backend/README.md). For connector behavior and permissions, use the [MCP guide](backend/apps/mcp/README.md).
 - Changing a page, browser session, or build input? Use the [frontend guide](frontend/README.md). Frontend build inputs are public.
-- For local Docker use the [development guide](deploy/README.md). For release configuration use the [app release guide](deploy/production/README.md).
+- For local Docker and production releases, use the [deployment guide](deploy/README.md).
 - For reviewer credentials and repository settings use [GitHub setup](docs/SETUP.md). For check names, CI behavior, and troubleshooting use the [workflow guide](docs/WORKFLOWS.md).
 
 ## Ticket workflow

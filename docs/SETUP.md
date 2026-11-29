@@ -2,7 +2,7 @@
 
 ## 💻 Local development
 
-Start the Docker development profile, migrate the local database and open `http://notoli.localhost:3000`. The backend listens on port 8000 by default. The Docker guide includes the environment file, database initialization and port overrides. For native development, use the backend and frontend guides. [Local Docker](../deploy/README.md) · [Backend](../backend/README.md) · [Frontend](../frontend/README.md)
+Start the Docker development profile, migrate the local database and open `http://notoli.localhost:3000`. The backend listens on port 8000 by default. The Docker guide includes the environment file, database initialization and port overrides. For native development, use the backend and frontend guides. [Local Docker](../deploy/README.md#-local-development) · [Backend](../backend/README.md) · [Frontend](../frontend/README.md)
 
 ## 🧪 Verify locally
 
@@ -22,7 +22,7 @@ This repo owns the **Notoli · AI Reviewers** project. Set `OPENAI_REVIEWERS_PRO
 
 Keep local Django settings in the ignored `backend/.env` for native runs or `deploy/.env` for Docker. The deployed app owns its signing key, email delivery configuration and MCP issuer. Configure production client registration and owner consent separately from an app release. [Backend settings](../backend/README.md) · [MCP configuration](../backend/apps/mcp/README.md)
 
-Configure the production SSH identity, host fingerprint, environment and readiness probes using this application's release guide. Production promotion uses `env-prod`. [Production setup](../deploy/production/README.md)
+Configure the production SSH identity, host fingerprint, environment and readiness probes using this application's release guide. Production promotion uses `env-prod`. [Production setup](../deploy/README.md#production-configuration)
 
 ### Main branch required checks
 

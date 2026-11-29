@@ -26,7 +26,7 @@ interface to a more structured view.
 - **[Architecture](docs/ARCHITECTURE.md):** See how the components fit together.
 - **[Backend](backend/README.md):** Explore the APIs.
 - **[Frontend](frontend/README.md):** Build and test the UI.
-- **[Deployment](deploy/README.md):** Run Docker locally or deploy.
+- **[Deployment](deploy/README.md):** Run Docker locally and release the app.
 - **[Tickets](docs/TICKETS.md):** Write and update tickets.
 - **[Setup](docs/SETUP.md):** Configure the repository.
 - **[Workflows](docs/WORKFLOWS.md):** Follow the pipelines.

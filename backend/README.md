@@ -71,7 +71,7 @@ origin; its exact resource is `<origin>/mcp`. Run Uvicorn with `--no-proxy-heade
 Only exact IPs in `DJANGO_TRUSTED_PROXY_IPS` may supply forwarded scheme/client
 metadata; other forwarded headers are stripped. Local development trusts none.
 Production supplies Nginx's exact private IP and exposes no backend host port.
-See the [production network contract](../deploy/production/README.md).
+See the [production network contract](../deploy/README.md#production-configuration).
 
 ## 🗺️ API routes
 
@@ -244,7 +244,7 @@ See [Docker dependency maintenance](../deploy/README.md#development-dependency-r
 
 ## 🚀 Production
 
-Use the [production launch guide](../deploy/production/README.md)
+Use the [production launch guide](../deploy/README.md#-production-releases)
 for private configuration, exact proxy trust, migrations, static files and readiness.
 Production sessions/CSRF cookies require HTTPS with debug disabled; backend ports
 remain private. Local Docker files are development tools, not production release inputs.

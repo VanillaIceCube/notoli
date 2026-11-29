@@ -287,7 +287,7 @@ Unexpected errors receive a reference and omit private exception bodies.
 - [Backend API and authentication reference](../../README.md).
 - [Shared framework configuration and verification](#framework).
 - [Plugin connection, tool catalog, branding, and evaluation prompts](#chatgpt).
-- [Deployment and client registration](../../../deploy/production/README.md#-chatgpt-mcp-deployment).
+- [Deployment and client registration](../../../deploy/README.md#production-mcp).
 
 The backend runs under Uvicorn ASGI. Follow the deployment guide for exact
 proxy trust, migration, and readiness requirements. Updating Docker services
@@ -365,7 +365,7 @@ Official references: [connection and refresh](https://developers.openai.com/plug
 ### 🔗 Connect your personal ChatGPT account
 
 1. Deploy the frontend and backend, apply migrations, and update Compose/Nginx using the
-   [deployment instructions](../../../deploy/production/README.md#-chatgpt-mcp-deployment).
+   [deployment instructions](../../../deploy/README.md#production-mcp).
 2. Open [ChatGPT Plugins](https://chatgpt.com/plugins), select **Add custom MCP
    server**, and enter `https://notoli.judeandrewalaba.com/mcp`.
 3. Select OAuth with a predefined/provided client. Set client ID to

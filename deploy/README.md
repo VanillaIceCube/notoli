@@ -1,42 +1,38 @@
 # 🐳 Notoli deployment
 
-Production uses the shared Infrastructure gateway and the
-[app-only launch procedure](production/README.md). Root Compose and
-Nginx files operate local development stacks only.
+[Local development](#-local-development) · [Production releases](#-production-releases) · [Verification and recovery](#-verification-and-recovery)
 
-## 🧭 Structure
+## 🧭 Scope and ownership
+
+Notoli owns its local Docker profiles, production services, environment and readiness checks. Infrastructure owns the shared gateway, TLS and release launcher.
+
+<a id="-structure"></a>
 
 | File or folder | Purpose |
 | --- | --- |
-| `.env.example` | Committed local example; copy to ignored `.env` |
-| `compose.hotswap.yml` | Source mounts, Uvicorn/Vite reload and direct HTTP |
-| `compose.yml` | Standalone local HTTPS using checkout-built images |
-| `nginx.conf` | Proxy template expanded by official Nginx startup |
-| `production/` | Pinned shared release engine and app-owned production policy |
-| `tests/` | Launch, configuration and database integrity checks |
+| [`.env.example`](.env.example) | Local defaults to copy into the private `deploy/.env` file. |
+| [`compose.hotswap.yml`](compose.hotswap.yml) | Source mounts and live reload over HTTP. |
+| [`compose.yml`](compose.yml) and [`nginx.conf`](nginx.conf) | Locally built images behind an HTTPS proxy. |
+| [`production/`](production/) | Production Compose file, app policy and pinned release tools. |
+| [`tests/`](tests/) | Release, configuration and database integrity checks. |
 
-Use `compose.hotswap.yml` while coding: mounted source reloads automatically.
-Use `compose.yml` to run built images behind local HTTPS; rebuild after source
-changes. Both use private `deploy/.env` and the same local SQLite file, so stop
-one stack before starting the other. Production uses `production/compose.yml`.
+## 💻 Local development
 
-Shared release verification runs through
-`python deploy/production/build_bundle.py --check-parity`; the immutable
-Infrastructure source pin is `shared_source` in `production/app.json`.
-See the [production guide](production/README.md) for source synchronization.
-
-<a id="local-docker-with-notolilocalhost"></a>
-
-## 💻 Local Docker with `notoli.localhost`
-
-Both local Compose profiles require `deploy/db.sqlite3` to exist as a file before
-startup (`create_host_path: false`). From the repository root, initialize only
-missing files and reject a directory at the database path; existing data is preserved:
+Choose hot-swap Docker for editing source or standalone HTTPS for testing built images. Run the commands below from the repository root. Both profiles use `deploy/.env` and bind the same SQLite file with `create_host_path: false`. Initialize missing files before starting either profile. If the database path is a directory, inspect it before continuing.
 
 ```powershell
 if (-not (Test-Path deploy/.env)) { Copy-Item deploy/.env.example deploy/.env }
 if (-not (Test-Path deploy/db.sqlite3)) { New-Item -ItemType File -Path deploy/db.sqlite3 }
 if (-not (Test-Path deploy/db.sqlite3 -PathType Leaf)) { throw "deploy/db.sqlite3 must be a file; inspect any directory before continuing." }
+```
+
+<a id="local-docker-with-notolilocalhost"></a>
+
+### 💻 Local Docker with `notoli.localhost`
+
+After [preparing the local files](#-local-development), start both services and migrate the database.
+
+```powershell
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml up --build -d
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml exec -T backend python manage.py migrate
 ```
@@ -54,17 +50,9 @@ No certificate, Nginx or shared local ingress is needed.
 
 <a id="standalone-https-and-image-checks"></a>
 
-## 🔐 Standalone HTTPS and image checks
+### 🔐 Standalone HTTPS and image checks
 
-Use this profile only on your workstation. Stop the development profile before
-switching because both profiles use the same database. From the repository root,
-initialize only missing files and check the database before starting HTTPS:
-
-```powershell
-if (-not (Test-Path deploy/.env)) { Copy-Item deploy/.env.example deploy/.env }
-if (-not (Test-Path deploy/db.sqlite3)) { New-Item -ItemType File -Path deploy/db.sqlite3 }
-if (-not (Test-Path deploy/db.sqlite3 -PathType Leaf)) { throw "deploy/db.sqlite3 must be a file; inspect any directory before continuing." }
-```
+Use the [same local files](#-local-development) for HTTPS. Stop the hot-swap stack before switching profiles.
 
 Set a nonblank private `DJANGO_SECRET_KEY` in `deploy/.env` for stable sessions.
 Install `mkcert`; reuse existing certificates or create the first local pair:
@@ -107,7 +95,7 @@ proxy/backend addresses and exact proxy trust together in Compose.
 
 <a id="routing-and-persistence"></a>
 
-## ⚙️ Configuration and routing
+### ⚙️ Configuration and routing
 
 The env example uses localhost origins and console email. Reset messages stay in
 local logs unless you explicitly configure a real backend. Keep real credentials
@@ -130,7 +118,7 @@ Production ingress, Cloudflare, certificates and trust remain Infrastructure-own
 
 <a id="local-persistence-and-troubleshooting"></a>
 
-## 🛟 Local persistence and troubleshooting
+### 🛟 Local persistence and troubleshooting
 
 Both profiles persist SQLite at `deploy/db.sqlite3`. Never replace existing data
 with an empty file. If Docker previously created a directory there, stop the
@@ -151,7 +139,7 @@ If needed, add `127.0.0.1 notoli.localhost` to your local hosts file.
 
 <a id="vite-build-interface"></a>
 
-## 🔌 MCP integration
+### 🔌 MCP integration
 
 The app-owned connector uses `DJANGO_MCP_ENABLED`, with the same switch as Template
 and MacroMapper. The local `.env.example` example sets it to `0`; set it to `1` to
@@ -168,7 +156,7 @@ registrations separate from production. See the
 
 <a id="development-dependency-reproducibility"></a>
 
-## 📦 Development dependency reproducibility
+### 📦 Development dependency reproducibility
 
 Both backend Dockerfiles install uv using isolated, binary-only pip with reviewed
 SHA-256 hashes from [PyPI's uv 0.13.8 release](https://pypi.org/pypi/uv/0.13.8/json).
@@ -195,6 +183,12 @@ Backend production/development Dockerfiles live in `backend/docker/`; frontend
 Dockerfiles and Nginx configuration live in `frontend/docker/`. Build contexts
 remain `backend/` and `frontend/`; Compose and CI select each Dockerfile explicitly.
 
+Both application contexts keep their Dockerfile-specific ignore files under
+`docker/`: `Dockerfile.dockerignore` and `Dockerfile.hotswap.dockerignore`. Docker
+selects the file matching the explicitly selected Dockerfile. Patterns remain
+relative to `backend/` or `frontend/`, and the frontend Nginx/entrypoint files
+remain included. There is no context-root `.dockerignore`.
+
 The frontend starts Vite directly with `npm start`. Source hot reload and the
 persistent `frontend_node_modules` volume remain. Dependency changes require a
 manual install in the running frontend container, followed by a restart:
@@ -206,32 +200,127 @@ docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml restart fron
 
 If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the same
 Compose options, then start it again. Keep one dependency volume per checkout.
-Compose configuration
-checks do not deploy or touch application data.
+
+## 🚀 Production releases
+
+Notoli serves `https://notoli.judeandrewalaba.com`. The backend trusts only the gateway at `172.30.88.2` on its private network. Infrastructure maintains the launcher used by this app. [Pinned release guide](https://github.com/VanillaIceCube/infrastructure/blob/51a48938ab24c11c4fe14a6e8d1becfce9936595/deploy/README.md)
+
+### Release sequence
+
+The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt.
+
+```mermaid
+flowchart TD
+    promote["Owner promotes reviewed source to env-prod"] --> build["Verify the shared pin, build images and record digests"]
+    build --> upload["Verify the SSH host key and upload the private bundle"]
+    upload --> preflight["Validate the bundle, host and networks, then pull images by digest"]
+    preflight --> backup["Stop this app and back up its database and existing containers"]
+    backup --> migrate["Run Django deployment checks and migrations"]
+    migrate --> start{"Do both services start and pass network and readiness checks?"}
+    start -->|Yes| accept["Accept the release"]
+    start -->|No| stop["Stop both app services and fail the release"]
+```
+
+The launcher checks the backend directly and exercises the public routes. A failed startup or exhausted readiness check takes this app offline. The gateway and other apps continue serving.
+
+### Host preparation and activation
+
+Provision the app’s private `DEPLOY_PATH` and `incoming/` directory, owned by the deployment identity with mode 0700. Supply the existing, nonempty SQLite file at `$DEPLOY_PATH/db.sqlite3`. Preserve its ownership and mode. Provision `/var/lib/jude-deploy-locks` (0700) with private `maintenance.lock` and `notoli.lock` files (0600). The shared gateway and the external networks declared in the Compose file must exist. An app’s first launch can attach its own services to those networks.
+
+The workflow executes this command on the host with its unique incoming bundle.
+
+```sh
+python3 "$DEPLOY_PATH/incoming/$RELEASE_ID/release.py" \
+  --root "$DEPLOY_PATH" --bundle "$DEPLOY_PATH/incoming/$RELEASE_ID"
+```
+
+### Production configuration
+
+[app.json](production/app.json) owns the app's services, container names, domain,
+environment, networks, database and readiness policy; [compose.yml](production/compose.yml)
+defines its two services. Common release and bundle code has no app-name branches.
+The gateway section describes this app's route networks and trusted peers.
+`gateway.allowed_networks`, when present, lists all approved gateway attachments;
+otherwise only this app's route networks are allowed. Unknown attachments and
+missing app routes fail preflight; approved companion routes may be absent.
+Infrastructure's `gateway/scripts/check_host.py` retains detailed full-host topology checks.
+`workflow.extra_env` adds only app-specific Actions inputs;
+all frontend builds use `VITE_API_BASE_URL=` for same-origin API requests.
+The `shared_source` field pins the reviewed Infrastructure commit. The release workflow checks its code, tests and rendered workflow against that revision.
+
+The app builder reads Infrastructure's `deploy/` directory. Gateway promotion uses Infrastructure's separate `env-prod` workflow. Operators authorize initial host setup. Repository workflow writers remain privileged. [Bundle source list](production/build_bundle.py) · [Promoted gateway workflow](https://github.com/VanillaIceCube/infrastructure/blob/300791242127f7e9d96db70450d587a088ceca12/.github/workflows/deploy-gateway.yml)
+
+| GitHub Actions input | Values |
+| --- | --- |
+| Connection variables | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` and the independently verified SSH host key fingerprint in `DEPLOY_HOST_FINGERPRINT`. `DEPLOY_PORT` defaults to `22`. |
+| Required secrets | `DEPLOY_SSH_KEY`, `DJANGO_SECRET_KEY` and `DJANGO_EMAIL_HOST_KEY`. |
+| Required email variables | `DJANGO_DEFAULT_FROM_EMAIL` and `DJANGO_EMAIL_BACKEND`. Select `anymail.backends.resend.EmailBackend` or `django.core.mail.backends.smtp.EmailBackend`. |
+| Optional SMTP variables | `DJANGO_EMAIL_HOST` (`smtp.resend.com`), `DJANGO_EMAIL_PORT` (`587`), `DJANGO_EMAIL_USE_TLS` (enabled) and `DJANGO_EMAIL_HOST_USER` (`resend`). |
+| Email timeout | `DJANGO_EMAIL_TIMEOUT` defaults to 10 seconds for both SMTP and the Resend API. |
+
+The bundle builder applies required, default and fixed settings from `app.json`;
+incompatible explicit overrides of fixed production settings fail. Debug is off,
+hosts/origins are explicit and the database target is `/backend/db.sqlite3`.
+Both apps and the template use domain-root routes, without a configurable Django
+path prefix: frontend `/`, authentication `/auth/`, admin `/admin/`, APIs `/api/`.
+Environment values use single-line raw env files, preserving literal dollar
+signs, hashes and quotes. Keep credentials out of Git, public artifacts, Vite
+variables and logs. Keep release bundles private.
+
+Notoli domain: `notoli.judeandrewalaba.com`; Compose services: `backend` /
+`frontend`; container/image names: `notoli-backend` / `notoli-frontend`.
+The backend uses `notoli_backend_private` at `172.30.88.3` plus backend-only
+`notoli_backend_egress`; the frontend uses `notoli_default`. Trust only gateway
+`172.30.88.2` and preserve Uvicorn `--no-proxy-headers`. ASGI middleware checks
+the original peer before accepting forwarded scheme/client metadata; Django
+ignores forwarded host/proto headers. MCP issuer and frontend origin are fixed
+to `https://notoli.judeandrewalaba.com`.
+
+### Production MCP
+
+MCP uses Uvicorn and the Notoli issuer. Keep Cloudflare discovery and `/mcp` free from caching, challenges and path rewrites. Verify that protected-resource discovery names the Notoli resource and that an unauthenticated MCP request returns 401 with its challenge. The browser consent page is served at `/connections/authorize`. Client registration, owner consent, and plugin installation are separate from a launch. See the [app MCP guide](../backend/apps/mcp/README.md).
+
+## 🧪 Verification and recovery
 
 <a id="non-deploying-repository-validation"></a>
 
 <a id="-repository-validation"></a>
 
-## 🧪 Checks
+<a id="-checks"></a>
 
-The existing validator renders all profiles with synthetic env values and rejects
+### Local checks
+
+The repository validator renders all profiles with synthetic env values and rejects
 public local bindings, backend exposure, automatic SQLite bind-path creation,
 mismatched exact proxy trust and inconsistent HTTPS origins. It never starts
 application containers or reads private local env/database/certificate contents.
 See [workflow checks and validation](../docs/SETUP.md#-verify-locally).
 
+### Release checks
+
+From the repository root, verify the shared pin and run the release tests using a disposable Linux Docker environment.
+
+```sh
+python3 deploy/production/build_bundle.py --check-parity
+python3 -m unittest discover -s deploy/tests -v
+```
+
+For live acceptance, confirm the deployed image digests, direct backend response, public HTML and authenticated API boundary against [`app.json`](production/app.json). Use the declared public probes for the app’s enabled profile. Record the reviewed source and observed readiness in the deployment run.
+
+### Recovery after a failed release
+
+The private `$DEPLOY_PATH/incoming/$RELEASE_ID/before-migration/` directory holds the verified database, loadable container archives and their runtime settings. Each retry keeps its own copy. Infrastructure documents archive retention and manual recovery. A failed deployment leaves the database in place. Preserve any reported SQLite journal and its writer container for the database owner. Check for writes accepted since the backup before any manual restore. [Backup and recovery procedure](https://github.com/VanillaIceCube/infrastructure/blob/51a48938ab24c11c4fe14a6e8d1becfce9936595/deploy/README.md#pre-migration-backup)
+
+### Previous source pin verification
+
+After an Infrastructure history rewrite, compare the root tree IDs of the old and replacement commits. Equal tree IDs cover every tracked file and file mode. When Notoli moved from `c56a65a5` to `c30bfcb8`, its CI also matched the launcher, tests and rendered workflow to the replacement source. [Previous tree](https://api.github.com/repos/VanillaIceCube/JudeAndrewAlabaInfrastructure/git/commits/c56a65a5531db007d5c8e9fe56b468f76b27a928) · [Replacement tree](https://api.github.com/repos/VanillaIceCube/JudeAndrewAlabaInfrastructure/git/commits/c30bfcb8a87bb257544fb2badb5a061605dfcd3f) · [CI parity result](https://github.com/VanillaIceCube/Notoli/actions/runs/45898797352/job/140179265950)
+
+Infrastructure Actions job `140182213392` passed the gateway security tests at the exact app pin `c30bfcb8` and gateway revision `30079124`. Both rejected unreviewed source, altered executing workflow bytes, unauthorized original or retry actors, a disabled deployment setting and a mismatched SSH host fingerprint. The job verified the operator setup requirement and read-only proxy mounts, and ran the Nginx integration suite on disposable networks. At the promoted revision it also verified that child processes could not inherit the SSH key and that only the GitHub CLI received the API token. [GitHub Actions test results](https://github.com/VanillaIceCube/JudeAndrewAlabaInfrastructure/actions/runs/45899709949/job/140182213392) | [Executed verification code](https://github.com/VanillaIceCube/infrastructure/blob/a9ee51d5f4afd8b092112a47173353e9ed4fd536/.github/scripts/audit-history-182.py)
 
 <a id="-further-reading"></a>
+<a id="-reference"></a>
 
-## 📚 Reference
+### Related guides
 
-- [Production launches](production/README.md).
 - [Backend configuration](../backend/README.md).
 - [Frontend development](../frontend/README.md).
-
-Both application contexts keep their Dockerfile-specific ignore files under
-`docker/`: `Dockerfile.dockerignore` and `Dockerfile.hotswap.dockerignore`. Docker
-selects the file matching the explicitly selected Dockerfile. Patterns remain
-relative to `backend/` or `frontend/`, and the frontend Nginx/entrypoint files
-remain included. There is no context-root `.dockerignore`.

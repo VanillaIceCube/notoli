@@ -108,6 +108,24 @@ and save the task and its ordered list membership in one transaction. The
 - Shared board activity notifies other board members about board renames and deletions, list and task changes, task completions, and collaborator changes. Added and removed collaborators also receive a direct notification.
 - Board, list, and task activity notifications are best effort. If a notification write fails, the backend logs the failure and saves the edit. The add and remove collaborator actions save their notifications and the access change in one transaction. Both roll back on failure.
 
+### Task listing filters
+
+`GET /api/tasks/` accepts the following parameters within an optional board or list scope. All supplied filters must match. The web list requests `status=all` for personal auto-hide timing and full-list reordering.
+
+| Parameter | Behavior | Default |
+| --- | --- | --- |
+| `status` | `open` includes Not Started and In Progress. `closed` includes every Complete task. `all` includes the full history. | `open_or_recent`, including all open tasks and any task updated within the past 24 hours |
+| `search` | Case-insensitive substring in task text or description, up to 255 characters | Any text |
+| `created_by` | `me` or a positive numeric user ID | Any creator |
+| `created_from`, `created_before` | Creation time | Unbounded |
+| `updated_from`, `updated_before` | Last saved update time | Unbounded |
+| `completed_from`, `completed_before` | Completion time of currently completed tasks | Unbounded |
+| `sort` | `updated_desc` for newest updates first or `updated_asc` for oldest first. Ties use ascending task ID. | Existing order, including saved order within a list |
+
+Each date bound accepts `YYYY-MM-DD` at midnight UTC or an ISO timestamp with a time zone. Lower bounds are inclusive and upper bounds exclusive. Either can be used alone. Invalid filter values and empty or reversed date ranges return HTTP 400.
+
+To find tasks you created that were completed in November, use `?created_by=me&status=closed&completed_from=2026-11-01&completed_before=2026-12-01`. Omit `created_by` to include tasks created by anyone.
+
 ## ✉️ Email
 
 Local development writes messages to the console. For Resend, set `DJANGO_EMAIL_BACKEND=anymail.backends.resend.EmailBackend`, supply `DJANGO_EMAIL_HOST_KEY` privately, and use a verified sender in `DJANGO_DEFAULT_FROM_EMAIL`. For SMTP, use `django.core.mail.backends.smtp.EmailBackend` and the SMTP settings above. [Email configuration tests](config/tests/test_email_configuration.py) · [Production inputs](../deploy/README.md#production-configuration)

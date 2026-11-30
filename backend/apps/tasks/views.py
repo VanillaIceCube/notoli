@@ -110,11 +110,16 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
     serializer_class = TaskSerializer
 
     def get_queryset(self):
-        return services.tasks_for(
+        tasks = services.tasks_for(
             self.request.user,
             board_id=self.request.query_params.get("board"),
             list_id=self.request.query_params.get("list"),
         )
+        if self.action == "list":
+            return services.filter_task_listing(
+                tasks, self.request.user, self.request.query_params
+            )
+        return tasks
 
     def perform_create(self, serializer):
         serializer.instance = services.create_task(

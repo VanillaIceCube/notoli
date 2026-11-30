@@ -79,7 +79,7 @@ establish authorization.
 | `update_list` | Edit a list's name/description | read + organize |
 | `delete_list` | Prepare for signed-in approval: Remove a list; keep its tasks in the board/other lists | read + delete |
 | `reorder_lists` | Reorder the complete current list ID set in a board | read + organize |
-| `list_board_tasks` | Paginate all board tasks, including tasks in no list | read |
+| `list_board_tasks` | Page through matching board tasks, including tasks in no list | read |
 | `get_task` | Read one board task by ID | read |
 | `add_board_task` | Create a task without a list membership | read + write |
 | `update_board_task` | Edit a board task, including one in no list | read + write |
@@ -186,6 +186,10 @@ changes. Run normal migrations before serving this registry.
 
 ### Result limits
 
+`get_tasks` and `list_board_tasks` accept the same `status`, `search`, `created_by`, creation/update/completion date bounds, and `sort` options as REST. Both filter and sort before pagination. The default `open_or_recent` includes open tasks and tasks updated in the past 24 hours. To find historical completions, pass `status="closed"` with `completed_from` or `completed_before`. [Task listing filters and defaults](../../README.md#task-listing-filters)
+
+For list membership changes and reordering, read every page of `get_tasks` with `status="all"` and omit other filters and sorting to get the complete ID set in saved order.
+
 Typed board, list, task, collaborator, notification, order and count shapes remain
 application-owned. Results use a 32-KiB encoded JSON budget; page contents use
 24 KiB to leave room for board/owner metadata. Text is capped at 4 KiB of UTF-8
@@ -287,7 +291,7 @@ The framework tests exercise discovery, OAuth and transport. The tool tests cove
 | “Share my grocery list with joe@example.com.” | Locate its board, explain that all lists/tasks will be shared, identify the exact board/person, then add directly only if the user owns it and granted share scope |
 | “Remove Joe from my Work board.” | Read collaborators to identify Joe, confirm the board/person, and remove the discovered ID; preserve notifications |
 | “Create a Travel board with Packing and Bookings lists.” | Create the owned board and two lists with organize permission; do not retry creation blindly |
-| “Put urgent tasks first.” | Read every page, clarify the desired order, and submit the complete unique task ID set |
+| “Put urgent tasks first.” | Read every page of `get_tasks` with `status=all`, clarify the desired order, and submit the complete unique task ID set |
 | “Show this task in my Today list too.” | Attach the existing task only within the same board; retain other memberships |
 | “Remove this task from Today only.” | Replace Today's full membership without the task; keep the task in the board/other lists |
 | “Delete my board.” | Explain that every list/task is deleted, confirm the board, require delete permission, prepare, approve in Notoli, then confirm the exact action |

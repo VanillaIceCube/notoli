@@ -175,17 +175,28 @@ describe('notoliApiClient', () => {
   test('createTask sends text as the text field and returns a task', async () => {
     apiFetch.mockResolvedValueOnce(Response.json({ id: 2, text: 'Hello' }));
 
-    await expect(createTask(7, 'Hello')).resolves.toEqual({ id: 2, text: 'Hello' });
+    const fields = {
+      description: 'Context',
+      due_date: '2028-02-29',
+      assignee: 12,
+    };
+    await expect(createTask(7, 'Hello', fields)).resolves.toEqual({ id: 2, text: 'Hello' });
     expect(apiFetch).toHaveBeenCalledWith('/api/tasks/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Hello', list: 7 }),
+      body: JSON.stringify({ text: 'Hello', ...fields, list: 7 }),
     });
   });
 
   test.each([
     [{ text: 'Updated' }, { text: 'Updated' }, 'Updated', 'Not Started'],
     [{ status: 'Complete' }, { status: 'Complete' }, 'Original', 'Complete'],
+    [
+      { due_date: null, assignee: null },
+      { due_date: null, assignee: null },
+      'Original',
+      'Not Started',
+    ],
   ])('updateTask patches only the supplied fields %o', async (changes, payload, text, status) => {
     apiFetch.mockResolvedValueOnce(Response.json({ id: 2, text: text, status }));
 

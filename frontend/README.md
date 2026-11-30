@@ -85,6 +85,8 @@ Board management lives in the right sidebar. Open the Board list, use a board ro
 
 #### Tasks
 
+The default checklist row contains the checkbox, title, and actions menu. Tap the title to edit a ticket. Text saves when the field loses focus. Selecting a status, assignee, or due date saves that change immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure. **Add New** and **Rename** work inline. Choose **Details** during quick add to fill the optional fields before creating a task.
+
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The API also supports `In Progress`.
 
 Authentication and notification requests live in `src/services/authentication/authApiClient.js` and `src/services/notifications/notificationApiClient.js`. The board, list and task client `src/services/boards/notoliApiClient.js` uses `/api/tasks/` with the `text` field.

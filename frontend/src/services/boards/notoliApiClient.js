@@ -99,11 +99,17 @@ export const reorderLists = (boardId, orderedIds) =>
 
 export const fetchTasks = (listId) => requestData(`/api/tasks/?list=${listId}&status=all`);
 
-export const createTask = (listId, text) =>
-  requestData('/api/tasks/', jsonRequest('POST', { text, list: listId }));
+const taskWriteError = (response) => getResponseErrorMessage(response, `HTTP ${response.status}`);
 
-export const updateTask = (taskId, { text, status }) =>
-  requestData(`/api/tasks/${taskId}/`, jsonRequest('PATCH', { text, status }));
+export const createTask = (listId, text, details) =>
+  requestData(
+    '/api/tasks/',
+    jsonRequest('POST', { text, ...details, list: listId }),
+    taskWriteError,
+  );
+
+export const updateTask = (taskId, fields) =>
+  requestData(`/api/tasks/${taskId}/`, jsonRequest('PATCH', fields), taskWriteError);
 
 export async function deleteTask(taskId) {
   await requestNotoli(`/api/tasks/${taskId}/`, deleteOptions);

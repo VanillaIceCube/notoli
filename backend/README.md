@@ -67,7 +67,7 @@ Authenticated clients read their own preferences with `GET /api/settings/` and s
 
 `GET /api/settings/visibility/` returns all accessible boards and lists with their individual visibility flags. Patch the same URL with `{"kind":"list","item_id":42,"visible":false}` to change one preference. Board and list collections apply these preferences to discovery. Direct links retain their usual membership checks. Turning a board back on restores its previous list choices.
 
-Task responses include the read-only `completed_at` timestamp. Completing a task starts its timer, reopening clears it, and renaming a completed task preserves it. For tasks completed before this field existed, the migration uses their last update time. Each viewer’s list applies their own timing to these timestamps.
+Task responses include the read-only `completed_at` timestamp, `completed_by` user ID, and `completed_by_name`. Completing a task records the signed-in actor and starts its timer. Later edits preserve that completion. Reopening clears it, and the next completion records its own actor and timestamp. Older completions have a null closer. For tasks completed before completion times were recorded, the timestamp migration uses their last update time. Each viewer’s list applies their own auto-hide timing to these timestamps.
 
 Notoli uses the template’s account endpoints for registration, login, token refresh and password recovery. All `/api/` requests require `Authorization: Bearer <accessToken>`. [Local routes](apps/authentication/urls.py) · [Shared request and response fields](https://github.com/VanillaIceCube/fullstack-template/blob/main/backend/README.md#-authentication-api)
 
@@ -107,6 +107,12 @@ and save the task and its ordered list membership in one transaction. The
 - Notification responses include board, list, and task context plus `target_path` for navigation.
 - Shared board activity notifies other board members about board renames and deletions, list and task changes, task completions, and collaborator changes. Added and removed collaborators also receive a direct notification.
 - Board, list, and task activity notifications are best effort. If a notification write fails, the backend logs the failure and saves the edit. The add and remove collaborator actions save their notifications and the access change in one transaction. Both roll back on failure.
+
+### Task details
+
+Create tasks with a board or list ID and a required title (`text`, up to 255 characters). `description` accepts longer text and clears with an empty string. `due_date` is a calendar date (`YYYY-MM-DD`) and clears with `null`. Send a member’s user ID as `assignee`, or `null` to unassign. Board details include `eligible_assignees` with IDs and display names. Task reads include the assigned ID, `assignee_name`, and list memberships with IDs and names.
+
+On a task PATCH, omitted fields keep their values. Each authenticated task save records its actor in read-only `updated_by` and `updated_by_name`, independently of the creator and closer. Historical updates and automatic changes without an identifiable actor have a null editor. Removing a member from a board clears their assignments there.
 
 ### Task listing filters
 

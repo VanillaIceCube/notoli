@@ -1,7 +1,7 @@
 from typing import Literal
 
 from pydantic import JsonValue
-from typing_extensions import TypedDict
+from typing_extensions import NotRequired, TypedDict
 
 from apps.settings.models import Settings
 
@@ -47,6 +47,17 @@ class Task(ResultMetadata):
     board_id: int
     text: str
     description: str
+    due_date: NotRequired[str | None]
+    assignee: NotRequired[int | None]
+    assignee_name: NotRequired[str | None]
+    created_by: NotRequired[int]
+    created_by_name: NotRequired[str]
+    created_at: NotRequired[str]
+    updated_by: NotRequired[int | None]
+    updated_by_name: NotRequired[str | None]
+    completed_by: NotRequired[int | None]
+    completed_by_name: NotRequired[str | None]
+    completed_at: NotRequired[str | None]
     status: Literal["Not Started", "In Progress", "Complete"]
     updated_at: str
     url: str

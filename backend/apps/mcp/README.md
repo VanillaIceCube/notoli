@@ -66,7 +66,7 @@ establish authorization.
 | `list_lists` | Discover ordered lists in a selected board | read |
 | `get_tasks` | Read ordered tasks, IDs, descriptions, and statuses | read |
 | `add_task` | Add one task to a selected list | read + write |
-| `update_task` | Change text/description/status; `Complete` finishes it | read + write |
+| `update_task` | Edit task details or status. `Complete` finishes the task. | read + write |
 | `get_board_collaborators` | Read a board's owner and paginated collaborators, including IDs and usernames/emails | read |
 | `add_board_collaborator` | Directly add an existing user by exact username/email to a board you own | read + share |
 | `remove_board_collaborator` | Prepare for signed-in approval: Remove a collaborator by their discovered user ID from a board you own | read + share |
@@ -113,6 +113,10 @@ and collaborator IDs, usernames, and email addresses. Adding a collaborator reje
 values matching multiple accounts, including username/email collisions and case
 variants; ask for an unambiguous alternative instead of selecting the first match.
 Normal sharing notifications are preserved.
+
+Both list and board task tools accept the title (`text`), `description`, `due_date` (`YYYY-MM-DD`), and `assignee` (a board member’s user ID). Task reads return the assignee name and the creator and last editor IDs, display names, and timestamps. The authenticated user supplies the last editor on a task write. Omit fields to preserve them on update. Send `""` to clear the description or `null` to clear a date or assignee.
+
+Completing a task records the connected user. Task reads return `completed_by`, `completed_by_name`, and `completed_at`. Reopening the task clears all three. The closer is null for completions that predate attribution.
 
 Task tools use `text`, `task_id`, and `task_ids` for task content and
 identifiers. Public calls require the current tool and argument names. Clients with a cached tool list must refresh discovery after the rename.

@@ -5,6 +5,8 @@ import json
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 
+from apps.notifications.services import display_name
+
 
 def task_result(task, list_id):
     return {
@@ -13,7 +15,22 @@ def task_result(task, list_id):
         "board_id": task.board_id,
         "text": task.text,
         "description": task.description,
+        "due_date": task.due_date.isoformat() if task.due_date else None,
+        "assignee": task.assignee_id,
+        "assignee_name": display_name(task.assignee) if task.assignee_id else None,
         "status": task.status,
+        "created_by": task.created_by_id,
+        "created_by_name": display_name(task.created_by),
+        "created_at": task.created_at.isoformat(),
+        "updated_by": task.updated_by_id,
+        "updated_by_name": display_name(task.updated_by)
+        if task.updated_by_id
+        else None,
+        "completed_by": task.completed_by_id,
+        "completed_by_name": display_name(task.completed_by)
+        if task.completed_by_id
+        else None,
+        "completed_at": task.completed_at.isoformat() if task.completed_at else None,
         "updated_at": task.updated_at.isoformat(),
         "url": f"{settings.FRONTEND_BASE_URL.rstrip('/')}/board/{task.board_id}"
         + (f"/list/{list_id}" if list_id is not None else ""),

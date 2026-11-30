@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
+from apps.notifications.services import display_name
+
 from . import services
 from .models import Board, List, Task
 
@@ -15,7 +17,7 @@ class UserSummarySerializer(serializers.ModelSerializer):
         fields = ("id", "username", "email", "display_name")
 
     def get_display_name(self, obj):
-        return obj.get_full_name() or obj.get_username() or obj.email
+        return display_name(obj)
 
 
 class BoardSerializer(serializers.ModelSerializer):
@@ -29,6 +31,16 @@ class BoardSerializer(serializers.ModelSerializer):
         exclude = ("hidden_by",)
         # Domain creation supplies the authenticated owner and creator.
         extra_kwargs = {"owner": {"required": False}, "created_by": {"required": False}}
+
+
+class BoardDetailSerializer(BoardSerializer):
+    eligible_assignees = serializers.SerializerMethodField()
+
+    def get_eligible_assignees(self, board):
+        return [
+            {"id": user.pk, "display_name": display_name(user)}
+            for user in board.eligible_assignees().order_by("username", "pk")
+        ]
 
 
 class ListSerializer(serializers.ModelSerializer):
@@ -51,7 +63,25 @@ class ListSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class TaskListSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = List
+        fields = ("id", "name")
+
+
 class TaskSerializer(serializers.ModelSerializer):
+    assignee = serializers.IntegerField(
+        source="assignee_id",
+        min_value=1,
+        max_value=2**63 - 1,
+        required=False,
+        allow_null=True,
+    )
+    assignee_name = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+    updated_by_name = serializers.SerializerMethodField()
+    completed_by_name = serializers.SerializerMethodField()
+    lists = TaskListSummarySerializer(many=True, read_only=True)
     list = serializers.PrimaryKeyRelatedField(
         queryset=List.objects.all(),
         write_only=True,
@@ -61,11 +91,20 @@ class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = "__all__"
-        # Domain creation supplies the authenticated owner and creator.
-        extra_kwargs = {
-            "created_by": {"required": False},
-            "board": {"required": False},
-        }
+        read_only_fields = ("created_by",)
+        extra_kwargs = {"board": {"required": False}}
+
+    def get_assignee_name(self, obj):
+        return display_name(obj.assignee) if obj.assignee_id else None
+
+    def get_created_by_name(self, obj):
+        return display_name(obj.created_by)
+
+    def get_updated_by_name(self, obj):
+        return display_name(obj.updated_by) if obj.updated_by_id else None
+
+    def get_completed_by_name(self, obj):
+        return display_name(obj.completed_by) if obj.completed_by_id else None
 
     def validate(self, attrs):
         request = self.context.get("request")

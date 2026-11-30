@@ -90,6 +90,7 @@ class TaskListingFilterTests(APITestCase):
             ({"created_by": "somebody"}, "created_by"),
             ({"created_by": "0"}, "created_by"),
             ({"sort": "text"}, "sort"),
+            ({"sort": "due_asc"}, "sort"),
             ({"search": "x" * 256}, "search"),
             ({"updated_from": "2026-11-01T12:00:00"}, "updated_from"),
             ({"created_before": "2026-02-31"}, "created_before"),

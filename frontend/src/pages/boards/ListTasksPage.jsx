@@ -7,6 +7,7 @@ import Add from '@mui/icons-material/Add';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { useLocation, useParams } from 'react-router';
+import TaskDetailsDialog from '../../components/boards/TaskDetailsDialog';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
@@ -78,7 +79,26 @@ export default function ListTasksPage({
   const [newTaskText, setNewTaskText] = useState('');
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editedTaskText, setEditedTaskText] = useState('');
+  const [detailTask, setDetailTask] = useState(null);
+  const [roster, setRoster] = useState({ members: null, error: '' });
   const actionMenuOpen = Boolean(actionMenuAnchorEl);
+
+  useEffect(() => {
+    if (!detailTask) return;
+    let active = true;
+    setRoster({ members: null, error: '' });
+    fetchBoardApi(boardId).then(
+      (board) => {
+        if (active) setRoster({ members: board.eligible_assignees ?? [], error: '' });
+      },
+      (err) => {
+        if (active) setRoster({ members: null, error: err.message });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [boardId, detailTask]);
 
   useEffect(() => {
     if (!token) return;
@@ -232,6 +252,25 @@ export default function ListTasksPage({
     }
   };
 
+  const saveDetails = async (fields) => {
+    if (!token || !isCurrentSession()) throw new Error('Sign in again to save this task.');
+    if (detailTask.id) {
+      const updated = await updateTask(detailTask.id, fields);
+      if (isCurrentSession()) {
+        setTasks((prev) => prev.map((task) => (task.id === updated.id ? updated : task)));
+      }
+      return updated;
+    }
+    const { text, ...details } = fields;
+    const created = await createTask(listId, text, details);
+    if (isCurrentSession()) {
+      setTasks((prev) => [...prev, created]);
+      setIsAdding(false);
+      setNewTaskText('');
+    }
+    return created;
+  };
+
   const toggleTaskCompletion = async (event, taskToToggle) => {
     if (!token || !isCurrentSession()) return;
     event.stopPropagation();
@@ -257,7 +296,12 @@ export default function ListTasksPage({
   };
 
   const pullToRefreshDisabled =
-    loading || isReordering || isAdding || Boolean(editingTaskId) || actionMenuOpen;
+    loading ||
+    isReordering ||
+    isAdding ||
+    Boolean(editingTaskId) ||
+    Boolean(detailTask) ||
+    actionMenuOpen;
   const { isRefreshing, pullDistance, refreshReady } = usePullToRefresh({
     enabled: !pullToRefreshDisabled,
     active,
@@ -344,8 +388,21 @@ export default function ListTasksPage({
           }}
         />
         <Typography
+          component={isReordering ? 'span' : 'button'}
+          type={isReordering ? undefined : 'button'}
+          onClick={isReordering ? undefined : () => setDetailTask(task)}
+          aria-haspopup={isReordering ? undefined : 'dialog'}
+          aria-label={isReordering ? undefined : `View ${task.text}`}
           variant="body1"
           sx={{
+            p: 0,
+            border: 0,
+            color: 'inherit',
+            bgcolor: 'transparent',
+            minWidth: 0,
+            alignSelf: 'stretch',
+            cursor: isReordering ? 'inherit' : 'pointer',
+            overflowWrap: 'anywhere',
             fontWeight: 'bold',
             flexGrow: 1,
             fontSize: '1.1rem',
@@ -436,6 +493,7 @@ export default function ListTasksPage({
           </Button>
         ) : (
           <InlineTextEditor
+            onDetails={() => setDetailTask({ text: newTaskText })}
             placeholder="New Task…"
             value={newTaskText}
             onChange={setNewTaskText}
@@ -454,6 +512,17 @@ export default function ListTasksPage({
         onRemove={() => removeTask(selectedTask.id)}
         reorderDisabled={visibleTasks.length < 2}
       />
+      {detailTask && (
+        <TaskDetailsDialog
+          key={detailTask.id ?? 'new'}
+          task={tasks.find((task) => task.id === detailTask.id) ?? detailTask}
+          boardName={boardName || location.state?.boardName}
+          listName={listName || location.state?.listName}
+          roster={roster}
+          onClose={() => setDetailTask(null)}
+          onSave={saveDetails}
+        />
+      )}
     </>
   );
 }

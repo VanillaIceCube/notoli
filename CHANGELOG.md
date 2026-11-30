@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Tap a checklist title to edit its title, description, status, assignee, and due date directly. **Ticket Record** expands and collapses smoothly, or instantly with reduced motion. It shows the ticket ID, board and lists paired beneath it, and who created, last updated, or closed the ticket and when. REST and MCP return the last editor.
 - Search task text and descriptions, filter by creator or by creation, update, and completion dates, and sort by last update in REST and MCP task listings.
 - Hide boards and lists from their menus, or manage your personal visibility switches in Settings. Use the back arrow to return to Settings. The web app and MCP share these preferences.
 

@@ -9,6 +9,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from django.db.models import Exists, F, Max, OuterRef, Q
 from django.shortcuts import get_object_or_404
@@ -139,7 +140,11 @@ def set_visibility(actor, kind, item_id, visible):
 
 
 def tasks_for(actor, *, board_id=None, list_id=None):
-    tasks = Task.objects.filter(board__in=boards_for(actor))
+    tasks = (
+        Task.objects.filter(board__in=boards_for(actor))
+        .select_related("assignee", "created_by", "updated_by", "completed_by")
+        .prefetch_related("lists")
+    )
     if board_id:
         require_board_access(actor, board_id)
         tasks = tasks.filter(board_id=board_id)
@@ -355,6 +360,13 @@ def remove_collaborator(actor, board_id, user_id):
     if not board.collaborators.filter(pk=user_id).exists():
         raise SharingChangeError("That user is not a collaborator.", 404)
     removed_user = User.objects.get(pk=user_id)
+    board.clear_ineligible_assignments(
+        [user_id],
+        actor=actor,
+        collaborator_ids=board.collaborators.exclude(pk=user_id).values_list(
+            "pk", flat=True
+        ),
+    )
     board.collaborators.remove(user_id)
     Notification.objects.create(
         recipient=removed_user,
@@ -508,7 +520,12 @@ def update_board(actor, data, instance):
         setattr(board, field, value)
     board.save()
     if collaborators is not None:
+        board.clear_ineligible_assignments(
+            actor=actor, collaborator_ids=[user.pk for user in collaborators]
+        )
         board.collaborators.set(collaborators)
+    elif "owner" in fields or "created_by" in fields:
+        board.clear_ineligible_assignments(actor=actor)
 
     if board.name != previous_name:
         _notify_board_activity(
@@ -607,6 +624,16 @@ def delete_list(actor, instance):
     board_list.delete()
 
 
+def _save_task(actor, task, fields):
+    for field, value in fields.items():
+        setattr(task, field, value)
+    try:
+        task.clean()
+    except ModelValidationError as error:
+        raise ValidationError(error.message_dict) from error
+    task.save(actor=actor)
+
+
 @transaction.atomic
 def create_task(actor, data):
     validate_task_data(actor, data)
@@ -615,7 +642,8 @@ def create_task(actor, data):
     board_id = board_list.board_id if board_list is not None else fields["board"].pk
     board = _locked_board(actor, board_id)
     fields["board"] = board
-    task = Task.objects.create(**fields)
+    task = Task()
+    _save_task(actor, task, fields)
     if board_list is not None:
         _add_task_to_list(board_list, task)
 
@@ -641,9 +669,7 @@ def update_task(actor, data, instance):
     previous_status = task.status
     fields = dict(data)
     board_list = fields.pop("list", None)
-    for field, value in fields.items():
-        setattr(task, field, value)
-    task.save()
+    _save_task(actor, task, fields)
     if board_list is not None:
         _add_task_to_list(board_list, task)
 

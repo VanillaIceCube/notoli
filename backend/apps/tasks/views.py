@@ -9,11 +9,18 @@ from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 
 from . import services
-from .serializers import BoardSerializer, ListSerializer, TaskSerializer
+from .serializers import (
+    BoardDetailSerializer,
+    BoardSerializer,
+    ListSerializer,
+    TaskSerializer,
+)
 
 
 class RejectRetiredTaskFields:
     """Reject retired task fields before REST writes can change records."""
+
+    retired_fields = ("note", "notes", "note_text")
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -22,7 +29,7 @@ class RejectRetiredTaskFields:
 
         errors = {
             field: ["This field has been removed."]
-            for field in ("note", "notes", "note_text")
+            for field in self.retired_fields
             if field in request.data
         }
         if errors:
@@ -32,6 +39,9 @@ class RejectRetiredTaskFields:
 class BoardViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class = BoardSerializer
+
+    def get_serializer_class(self):
+        return BoardDetailSerializer if self.action == "retrieve" else BoardSerializer
 
     def get_queryset(self):
         if self.action == "list":
@@ -106,6 +116,7 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
 
 
 class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
+    retired_fields = (*RejectRetiredTaskFields.retired_fields, "due_time")
     permission_classes = [IsAuthenticated]
     serializer_class = TaskSerializer
 

@@ -19,6 +19,18 @@ class AccountSettings(ResultMetadata):
     auto_hide_timing: Settings.AutoHideTiming
 
 
+class VisibilityItem(ResultMetadata):
+    id: int
+    name: str
+    board_id: int
+    visible: bool
+
+
+class VisibilityPage(ResultMetadata):
+    results: list[VisibilityItem]
+    next_offset: int | None
+
+
 class BoardSummary(ResultMetadata):
     id: int
     name: str

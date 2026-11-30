@@ -5,7 +5,14 @@ import RouteContent from './components/app-core/RouteContent';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import appTheme from './theme';
 import { lazy, useCallback, useEffect, useState } from 'react';
-import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router';
+import {
+  BrowserRouter as Router,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router';
 import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
 import AppHeader from './components/app-core/AppHeader';
 import AppSnackbar from './components/app-core/AppSnackbar';
@@ -70,6 +77,7 @@ function BoardRoutes({ setAppBarHeader, settingsRevision }) {
             element={
               <AuthenticatedRoute>
                 <BoardListsPage
+                  settingsRevision={settingsRevision}
                   active={index === 0}
                   onPageReady={() => handlePageReady(slot.signature)}
                   setAppBarHeader={setAppBarHeader}
@@ -99,13 +107,15 @@ function BoardRoutes({ setAppBarHeader, settingsRevision }) {
 }
 
 function ApplicationSession({ showSnackbar }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const isCurrentSession = useSessionGuard();
   const boardList = useBoardList();
   const connectionsEnabled = import.meta.env.VITE_MCP_ENABLED === '1';
   const [appBarHeader, setAppBarHeader] = useState('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsView, setSettingsView] = useState(null);
   const [settingsRevision, setSettingsRevision] = useState(0);
 
   const showSessionSnackbar = (severity, message) => {
@@ -122,14 +132,29 @@ function ApplicationSession({ showSnackbar }) {
         setDrawerOpen={setDrawerOpen}
         onOpenSettings={() => {
           setDrawerOpen(false);
-          setSettingsOpen(true);
+          setSettingsView('settings');
         }}
         showSnackbar={showSessionSnackbar}
       />
       <SettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        open={settingsView !== null}
+        visibilityOpen={settingsView === 'visibility'}
+        onOpenVisibility={() => setSettingsView('visibility')}
+        onClose={() => setSettingsView(settingsView === 'visibility' ? 'settings' : null)}
         onAfterClose={() => setSettingsRevision((revision) => revision + 1)}
+        onVisibilityChange={(kind, item) => {
+          if (!isCurrentSession()) return;
+          const current = matchBoardPath(location.pathname)?.params;
+          if (kind === 'board') {
+            boardList.retry();
+            if (!item.visible && String(item.id) === current?.boardId)
+              navigate('/', { replace: true });
+          } else {
+            setSettingsRevision((revision) => revision + 1);
+            if (!item.visible && String(item.id) === current?.listId)
+              navigate(`/board/${item.board_id}`, { replace: true });
+          }
+        }}
       />
       <RouteContent>
         <Routes>
@@ -137,7 +162,11 @@ function ApplicationSession({ showSnackbar }) {
             path="/"
             element={
               <AuthenticatedRoute>
-                <BoardHomeRedirect boardList={boardList} showSnackbar={showSnackbar} />
+                <BoardHomeRedirect
+                  boardList={boardList}
+                  showSnackbar={showSnackbar}
+                  onOpenVisibility={() => setSettingsView('visibility')}
+                />
               </AuthenticatedRoute>
             }
           />

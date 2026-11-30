@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { Button, Container, Paper, Typography } from '@mui/material';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
 import { getPreferredBoardId } from '../../services/boards/lastBoard';
 
-export default function BoardHomeRedirect({ boardList, showSnackbar }) {
+export default function BoardHomeRedirect({ boardList, showSnackbar, onOpenVisibility }) {
   const navigate = useNavigate();
   const isCurrentSession = useSessionGuard();
   const handledRef = useRef(false);
@@ -17,8 +18,8 @@ export default function BoardHomeRedirect({ boardList, showSnackbar }) {
       retry();
       return;
     }
-    handledRef.current = true;
     if (loadError) {
+      handledRef.current = true;
       showSnackbar(
         'error',
         Number.isInteger(loadError.status) ? 'Board load failed :(' : 'Network error :(',
@@ -26,8 +27,21 @@ export default function BoardHomeRedirect({ boardList, showSnackbar }) {
       return;
     }
     const boardId = getPreferredBoardId(boards);
-    if (boardId) navigate(`/board/${boardId}`, { replace: true });
+    if (boardId) {
+      handledRef.current = true;
+      navigate(`/board/${boardId}`, { replace: true });
+    }
   }, [boards, loading, loadError, retry, navigate, isCurrentSession, showSnackbar]);
 
-  return null;
+  if (loading || loadError || boards.length) return null;
+  return (
+    <Container maxWidth="sm">
+      <Paper sx={{ p: 2 }}>
+        <Typography>No boards in your view.</Typography>
+        <Button onClick={onOpenVisibility} aria-haspopup="dialog">
+          Board/List Visibility
+        </Button>
+      </Paper>
+    </Container>
+  );
 }

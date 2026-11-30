@@ -32,7 +32,7 @@ When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliA
 | `public/` | Public web assets, such as the manifest and the browser icon referenced by `index.html`. Put connector listing art in `backend/apps/mcp/chatgpt/assets/`. |
 | `src/` | `index.jsx` mounts React, `App.jsx` composes routes, providers and the shell, `theme.js` defines Material UI settings, and `index.css` holds global CSS. Keep a page's layout with its component. |
 | `src/components/app-core/` | Cross-app UI such as the auth form, route guard, header and notifications menu. |
-| `src/components/app/` | Notoli's shell-level board redirect, navigation drawer and sharing dialog. |
+| `src/components/app/` | Notoli's shell-level board redirect, navigation drawer, sharing and settings dialogs. `VisibilitySettings.jsx` manages personal board and list visibility inside the settings dialog. |
 | `src/components/boards/` | Reusable pieces inside board and list pages, including the page shell, inline editor, row menu, sortable rows and pull indicator. |
 | `src/pages/authentication/` | Route-level login, registration and recovery screens. Register new route paths in `App.jsx`. |
 | `src/pages/connections/` | Connected Apps, OAuth consent and signed-in action approvals. |
@@ -70,7 +70,7 @@ In `frontend/src/`, organize `components/`, `pages/`, `hooks/` and `services/` o
 | `docker/` | Backend production and hot-swap Dockerfiles and their adjacent Dockerfile-specific ignore files. Both use `backend/` as the build context. |
 | `apps/` | Django domain packages. In each model-owning app, put the schema in `models.py`, migrations under that app's `migrations/` and behavior regressions under its `tests/`. REST apps keep routes in `urls.py`, request and response shapes in `serializers.py`, and HTTP handling in `views.py`. |
 | `apps/authentication/` | Custom user model, admin registration, registration and onboarding, JWT login and recovery. Keep schema history in `migrations/` and account, onboarding and recovery flows under `tests/`. |
-| `apps/settings/` | Per-account preferences and migrations. The Settings API and MCP tools share validation, defaults, and persistence here. |
+| `apps/settings/` | Per-account settings API and completed-task timing. Board and list visibility uses the same actor-scoped services in `apps/tasks/` as MCP. |
 | `apps/tasks/` | Board, List, Task and ordered ListTask relationships. Put membership, sharing, ordering, mutations and activity rules used by both REST and MCP in `services.py`. `signals.py` enforces the board boundary on list/task membership changes. Put schema changes in `migrations/` and regressions for access, ordering or the relevant resource in `tests/`. |
 | `apps/notifications/` | Recipient-scoped notifications. `services.py` handles creation, recipient selection and read/clear operations. Put schema changes in `migrations/` and API, event delivery or bulk-operation tests in `tests/`. |
 | `apps/mcp/` | The MCP guide and packages for the shared framework, Notoli's connector behavior and ChatGPT listing. Use the locations below. |

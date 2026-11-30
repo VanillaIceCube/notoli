@@ -8,7 +8,7 @@ import logging
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Exists, F, Max, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import (
     APIException,
@@ -84,6 +84,55 @@ def lists_for(actor, *, board_id=None):
         require_board_access(actor, board_id)
         board_lists = board_lists.filter(board_id=board_id)
     return board_lists.distinct().order_by("position", "created_at", "id")
+
+
+def visible_boards(actor):
+    return boards_for(actor).exclude(hidden_by=actor)
+
+
+def visible_lists(actor, *, board_id=None):
+    return (
+        lists_for(actor, board_id=board_id)
+        .exclude(hidden_by=actor)
+        .exclude(board__hidden_by=actor)
+    )
+
+
+def visibility_rows(actor, kind, *, board_id=None):
+    if kind == "board":
+        rows = boards_for(actor).order_by("pk").annotate(board_id=F("pk"))
+        hidden = Board.hidden_by.through.objects.filter(
+            board_id=OuterRef("pk"), user=actor
+        )
+    else:
+        rows = lists_for(actor, board_id=board_id)
+        hidden = List.hidden_by.through.objects.filter(
+            list_id=OuterRef("pk"), user=actor
+        )
+    return rows.annotate(visible=~Exists(hidden)).values(
+        "id", "name", "board_id", "visible"
+    )
+
+
+@transaction.atomic
+def set_visibility(actor, kind, item_id, visible):
+    if kind == "board":
+        item = _locked_board(actor, item_id)
+        board_id = item.pk
+    elif kind == "list":
+        item = _locked_instance(
+            actor, get_object_or_404(lists_for(actor), pk=item_id), List
+        )
+        board_id = item.board_id
+    else:
+        raise ValidationError({"kind": "Choose board or list."})
+    if type(visible) is not bool:
+        raise ValidationError({"visible": "Expected a boolean."})
+    if visible:
+        item.hidden_by.remove(actor)
+    else:
+        item.hidden_by.add(actor)
+    return {"id": item.pk, "name": item.name, "board_id": board_id, "visible": visible}
 
 
 def tasks_for(actor, *, board_id=None, list_id=None):
@@ -571,13 +620,22 @@ def ordered_ids(value):
 
 
 @transaction.atomic
-def reorder_lists(actor, board_id, ids):
+def reorder_lists(actor, board_id, ids, *, visible_only=False):
     if board_id is None:
         raise ValidationError({"board": ["This field is required."]})
     ids = ordered_ids(ids)
     _locked_board(actor, board_id)
     board_lists = lists_for(actor, board_id=board_id)
-    if set(ids) != set(board_lists.values_list("id", flat=True)):
+    all_ids = list(board_lists.values_list("id", flat=True))
+    if visible_only:
+        visible_ids = set(
+            visible_lists(actor, board_id=board_id).values_list("id", flat=True)
+        )
+        if set(ids) == visible_ids:
+            # Keep each omitted list in its existing slot in the shared order.
+            ordered = iter(ids)
+            ids = [next(ordered) if pk in visible_ids else pk for pk in all_ids]
+    if set(ids) != set(all_ids):
         raise ValidationError(
             {
                 "ordered_ids": [
@@ -587,7 +645,7 @@ def reorder_lists(actor, board_id, ids):
         )
     for position, list_id in enumerate(ids):
         board_lists.filter(pk=list_id).update(position=position)
-    return board_lists.order_by("position", "created_at", "id")
+    return visible_lists(actor, board_id=board_id) if visible_only else board_lists
 
 
 @transaction.atomic

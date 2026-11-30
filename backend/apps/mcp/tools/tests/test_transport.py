@@ -94,6 +94,8 @@ class MCPToolTransportTests(TransactionTestCase):
                         {
                             "list_boards",
                             "get_settings",
+                            "list_visibility",
+                            "set_visibility",
                             "update_settings",
                             "list_lists",
                             "get_tasks",
@@ -324,6 +326,12 @@ class MCPToolTransportTests(TransactionTestCase):
                         ("create_board", {"name": "Denied"}, "notoli:organize"),
                         ("list_notifications", {}, "notoli:notifications"),
                         ("get_settings", {}, "notoli:settings"),
+                        ("list_visibility", {}, "notoli:settings"),
+                        (
+                            "set_visibility",
+                            {"kind": "board", "item_id": board_id, "visible": False},
+                            "notoli:settings",
+                        ),
                         (
                             "update_settings",
                             {"auto_hide_timing": "5m"},
@@ -346,6 +354,22 @@ class MCPToolTransportTests(TransactionTestCase):
                         current["structuredContent"]["auto_hide_timing"], "off"
                     )
                     saved = await invoke("update_settings", {"auto_hide_timing": "5m"})
+                    preference = {
+                        "kind": "list",
+                        "item_id": board_list.pk,
+                        "visible": False,
+                    }
+                    changed = await invoke("set_visibility", preference)
+                    self.assertFalse(changed["structuredContent"]["visible"])
+                    inventory = await invoke("list_visibility", {"board_id": board_id})
+                    self.assertFalse(
+                        next(
+                            row["visible"]
+                            for row in inventory["structuredContent"]["results"]
+                            if row["id"] == board_list.pk
+                        )
+                    )
+                    await invoke("set_visibility", {**preference, "visible": True})
                     self.assertEqual(
                         saved["structuredContent"]["auto_hide_timing"], "5m"
                     )
@@ -485,14 +509,14 @@ class RegistryAndErrorTests(SimpleTestCase):
             for tool in async_to_sync(second.list_tools)()
         ]
         self.assertEqual(first_tools, second_tools)
-        self.assertEqual(len(first_tools), 34)
+        self.assertEqual(len(first_tools), 36)
 
         @first.tool()
         def isolated_fixture() -> dict:
             return {"fixture": True}
 
-        self.assertEqual(len(async_to_sync(first.list_tools)()), 35)
-        self.assertEqual(len(async_to_sync(second.list_tools)()), 34)
+        self.assertEqual(len(async_to_sync(first.list_tools)()), 37)
+        self.assertEqual(len(async_to_sync(second.list_tools)()), 36)
 
     def test_object_denial_has_no_reconnect_challenge_or_private_exception(self):
         from .. import server

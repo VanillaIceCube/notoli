@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Hide boards and lists from their menus, or manage your personal visibility switches in Settings. Use the back arrow to return to Settings. The web app and MCP share these preferences.
+
 - Save your preferred auto-hide timing in Settings. It defaults to Off and follows your Notoli account across devices.
 - Read or change the same preference through MCP by granting your connection the settings permission.
 - Completed tasks fade out at the selected time as the list closes the gap. Turning auto-hide off brings them back to their original positions.
@@ -13,6 +15,8 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Settings smoothly resizes as you move between views and switches instantly when reduced motion is enabled.
+- Hiding a board turns all its list switches off. Showing it again restores each list’s saved choice.
 - Show account Settings in the navigation drawer only while signed in.
 
 ## 2026-11-28

@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Align the header title and navigation controls with the sides of the board and list cards.
 - Show account Settings in the navigation drawer only while signed in.
 
 ## 2026-11-28

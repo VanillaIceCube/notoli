@@ -1,5 +1,9 @@
 """Task creation, partial updates and status changes."""
 
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -8,6 +12,57 @@ from .helpers import TaskApiFixtures
 
 
 class TaskLifecycleTests(TaskApiFixtures, APITestCase):
+    def test_status_filters_use_last_update_and_include_the_24_hour_boundary(self):
+        self.client.force_authenticate(user=self.owner)
+        now = timezone.now()
+        cutoff = now - timedelta(hours=24)
+        earlier = cutoff - timedelta(microseconds=1)
+        progress, edited, archived = [
+            Task.objects.create(
+                board=self.board, created_by=self.owner, text=label, status=task_status
+            )
+            for label, task_status in (
+                ("Working", Task.STATUS_IN_PROGRESS),
+                ("Edited after completion", Task.STATUS_COMPLETE),
+                ("Archived", Task.STATUS_COMPLETE),
+            )
+        ]
+        self.list.tasks.add(progress, edited, archived)
+        Task.objects.filter(board=self.board).update(updated_at=earlier)
+        Task.objects.filter(pk__in=[edited.pk, archived.pk]).update(
+            completed_at=earlier
+        )
+        Task.objects.filter(pk=edited.pk).update(updated_at=cutoff)
+        open_ids = {self.task.pk, progress.pk}
+        closed_ids = {edited.pk, archived.pk}
+        recent_ids = open_ids | {edited.pk}
+        with patch("apps.tasks.services.timezone.now", return_value=now):
+            for scope in ({"board": self.board.pk}, {"list": self.list.pk}):
+                for query, expected in (
+                    ({}, recent_ids),
+                    ({"status": "open_or_recent"}, recent_ids),
+                    ({"status": "open"}, open_ids),
+                    ({"status": "closed"}, closed_ids),
+                    ({"status": "all"}, open_ids | closed_ids),
+                ):
+                    with self.subTest(scope=scope, query=query):
+                        response = self.client.get("/api/tasks/", scope | query)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertCountEqual(
+                            [row["id"] for row in response.data], expected
+                        )
+        for invalid in ("", "unknown"):
+            response = self.client.get("/api/tasks/", {"status": invalid})
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("status", response.data)
+
+        detail = f"/api/tasks/{archived.pk}/"
+        self.assertEqual(self.client.get(detail).status_code, 200)
+        response = self.client.patch(detail, {"text": "Edited today"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        rows = self.client.get("/api/tasks/", {"board": self.board.pk}).data
+        self.assertIn(archived.pk, [row["id"] for row in rows])
+
     def test_collaborator_can_create_task_directly_in_shared_board(self):
         self.client.force_authenticate(user=self.collaborator)
         response = self.client.post(

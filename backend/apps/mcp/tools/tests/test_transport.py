@@ -264,6 +264,27 @@ class MCPToolTransportTests(TransactionTestCase):
                         "get_tasks", {"list_id": board_list.pk, "limit": 101}
                     )
                     self.assertTrue(invalid["isError"])
+                    for name, scope in (
+                        ("get_tasks", {"list_id": board_list.pk}),
+                        ("list_board_tasks", {"board_id": board_list.board_id}),
+                    ):
+                        schema = tools[name]["inputSchema"]["properties"]["status"]
+                        self.assertEqual(schema["default"], "open_or_recent")
+                        self.assertCountEqual(
+                            schema["enum"], ["open_or_recent", "open", "closed", "all"]
+                        )
+                        invalid_status = await invoke(
+                            name, {**scope, "status": "unknown"}
+                        )
+                        self.assertTrue(invalid_status["isError"])
+                        open_tasks = await invoke(name, {**scope, "status": "open"})
+                        self.assertNotIn(
+                            task_id,
+                            [
+                                row["id"]
+                                for row in open_tasks["structuredContent"]["results"]
+                            ],
+                        )
                     await sync_to_async(
                         AccessToken.objects.filter(pk=self.token.pk).update
                     )(scope="notoli:read")

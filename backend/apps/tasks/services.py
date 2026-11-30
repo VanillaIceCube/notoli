@@ -5,11 +5,13 @@ board access and own mutations, memberships, ordering and activity events.
 """
 
 import logging
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Exists, F, Max, OuterRef, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.exceptions import (
     APIException,
     NotFound,
@@ -147,6 +149,19 @@ def tasks_for(actor, *, board_id=None, list_id=None):
             .order_by("list_memberships__position", "list_memberships__id", "id")
         )
     return tasks.distinct()
+
+
+def filter_task_listing(tasks, status=None):
+    if status is None or status == "open_or_recent":
+        cutoff = timezone.now() - timedelta(hours=24)
+        return tasks.filter(~Q(status=Task.STATUS_COMPLETE) | Q(updated_at__gte=cutoff))
+    if status == "open":
+        return tasks.exclude(status=Task.STATUS_COMPLETE)
+    if status == "closed":
+        return tasks.filter(status=Task.STATUS_COMPLETE)
+    if status == "all":
+        return tasks
+    raise ValidationError({"status": "Choose open_or_recent, open, closed, or all."})
 
 
 def require_owner(actor, board, message="Only the board owner can manage access."):

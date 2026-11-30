@@ -1,6 +1,7 @@
 """Core task tools enforce scopes, access, validation and pagination."""
 
 # ruff: noqa: E402 -- skip before importing optional OAuth ORM models.
+from datetime import timedelta
 from unittest import SkipTest
 
 from django.conf import settings
@@ -12,6 +13,7 @@ if not settings.MCP_ENABLED:
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.test import TestCase
+from django.utils import timezone
 from oauth2_provider.models import AccessToken
 
 from apps.notifications.models import Notification
@@ -113,6 +115,46 @@ class TaskToolTests(TestCase):
             self.call(
                 "add_task", list_id=self.board_list.pk, text="Forbidden", description=""
             )
+
+    def test_status_filters_apply_before_board_and_list_pagination(self):
+        old, working, recent = [
+            Task.objects.create(
+                board=self.board, created_by=self.user, text=label, status=task_status
+            )
+            for label, task_status in (
+                ("Older completion", Task.STATUS_COMPLETE),
+                ("Working", Task.STATUS_IN_PROGRESS),
+                ("Recent edit", Task.STATUS_COMPLETE),
+            )
+        ]
+        earlier = timezone.now() - timedelta(days=2)
+        Task.objects.filter(pk=old.pk).update(completed_at=earlier, updated_at=earlier)
+        Task.objects.filter(pk=recent.pk).update(completed_at=earlier)
+        for task in (recent, old, working):
+            self.board_list.tasks.add(task)
+
+        for tool, scope, in_order in (
+            ("get_tasks", {"list_id": self.board_list.pk}, [recent, old, working]),
+            ("list_board_tasks", {"board_id": self.board.pk}, [old, working, recent]),
+        ):
+            for query, included in (
+                ({}, [working, recent]),
+                ({"status": "open_or_recent"}, [working, recent]),
+                ({"status": "open"}, [working]),
+                ({"status": "closed"}, [old, recent]),
+                ({"status": "all"}, in_order),
+            ):
+                expected = [task.pk for task in in_order if task in included]
+                for offset, task_id in enumerate(expected):
+                    with self.subTest(tool=tool, query=query, offset=offset):
+                        page = self.call(tool, **scope, **query, limit=1, offset=offset)
+                        self.assertEqual(
+                            [row["id"] for row in page["results"]], [task_id]
+                        )
+                        self.assertEqual(
+                            page["next_offset"],
+                            offset + 1 if offset + 1 < len(expected) else None,
+                        )
 
     def test_validation_pagination_and_membership(self):
         for index in range(3):

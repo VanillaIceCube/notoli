@@ -19,6 +19,10 @@ All notable changes to this project are documented in this file.
 - Hiding a board turns all its list switches off. Showing it again restores each list’s saved choice.
 - Show account Settings in the navigation drawer only while signed in.
 
+### Changed
+
+- REST and MCP task listings now show open tasks and tasks updated in the past 24 hours by default. Callers can also request only open tasks, only completed tasks, or the full history.
+
 ## 2026-11-28
 
 ### Added

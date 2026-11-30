@@ -40,6 +40,16 @@ from .services import execute
 ID = Annotated[int, Field(gt=0)]
 Limit = Annotated[int, Field(ge=1, le=100)]
 Offset = Annotated[int, Field(ge=0)]
+TaskStatusFilter = Annotated[
+    Literal["open_or_recent", "open", "closed", "all"],
+    Field(
+        description=(
+            "open_or_recent includes open tasks and tasks updated in the past 24 hours. "
+            "open includes Not Started and In Progress. closed includes every Complete task. "
+            "all includes the full history."
+        )
+    ),
+]
 Title = Annotated[str, Field(min_length=1, max_length=255)]
 Description = Annotated[str, Field(max_length=10000)]
 IDs = Annotated[list[ID], Field(max_length=1000)]
@@ -230,9 +240,16 @@ def create_server():
         structured_output=True,
         meta={"securitySchemes": security_schemes("get_tasks")},
     )
-    async def get_tasks(list_id: ID, limit: Limit = 50, offset: Offset = 0) -> TaskPage:
-        """Read tasks in list order, including IDs and current statuses. Follow next_offset for more."""
-        return await call("get_tasks", list_id=list_id, limit=limit, offset=offset)
+    async def get_tasks(
+        list_id: ID,
+        limit: Limit = 50,
+        offset: Offset = 0,
+        status: TaskStatusFilter = "open_or_recent",
+    ) -> TaskPage:
+        """Read tasks in list order. Defaults to open tasks and tasks updated in the past 24 hours. Follow next_offset for more."""
+        return await call(
+            "get_tasks", list_id=list_id, limit=limit, offset=offset, status=status
+        )
 
     @server.tool(
         annotations=ADD,
@@ -474,11 +491,18 @@ def create_server():
         meta={"securitySchemes": security_schemes("list_board_tasks")},
     )
     async def list_board_tasks(
-        board_id: ID, limit: Limit = 50, offset: Offset = 0
+        board_id: ID,
+        limit: Limit = 50,
+        offset: Offset = 0,
+        status: TaskStatusFilter = "open_or_recent",
     ) -> TaskPage:
-        """Read all tasks in a board, including those in no list. list_id is null for board-wide results. Paginate next_offset."""
+        """Read board tasks, including those in no list. Defaults to open tasks and tasks updated in the past 24 hours. Follow next_offset for more."""
         return await call(
-            "list_board_tasks", board_id=board_id, limit=limit, offset=offset
+            "list_board_tasks",
+            board_id=board_id,
+            limit=limit,
+            offset=offset,
+            status=status,
         )
 
     @server.tool(
@@ -568,6 +592,7 @@ def create_server():
     ) -> ExecutionResult:
         """Set a list's same-board membership/order, maximum 1000 distinct IDs.
 
+        Read every page of get_tasks with status='all' for the current membership.
         Pure additions/reorders execute directly. If any current membership is omitted,
         return a prepared action requiring signed-in app approval and confirm_change.
         The live removal check holds the board lock through the decision and mutation.
@@ -589,7 +614,7 @@ def create_server():
     ) -> OrderResult:
         """Reorder a list's tasks with the complete current task ID set, no omissions/duplicates, maximum 1000.
 
-        Requires notoli:organize. Paginate get_tasks first; other lists' ordering remains unchanged.
+        Requires notoli:organize. Read every page of get_tasks with status='all' first.
         """
         return await call(
             "reorder_tasks",

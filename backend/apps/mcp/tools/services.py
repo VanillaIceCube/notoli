@@ -13,6 +13,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException
 
 from apps.notifications import services as notifications
+from apps.tasks.services import TaskFilterError
 
 from . import operations, queries
 from .models import Confirmation, Execution
@@ -158,6 +159,8 @@ def _complete(record, output, *, envelope):
 def execute(raw_token, operation, **arguments):
     try:
         return _execute(raw_token, operation, **arguments)
+    except TaskFilterError as error:
+        raise operations.OperationError(error.guidance) from None
     except APIException as error:
         if error.status_code in {403, 404}:
             raise PermissionDenied("Object not found or permission denied.") from None

@@ -97,7 +97,7 @@ export const reorderLists = (boardId, orderedIds) =>
     jsonRequest('PATCH', { board: boardId, ordered_ids: orderedIds }),
   );
 
-export const fetchTasks = (listId) => requestData(`/api/tasks/?list=${listId}`);
+export const fetchTasks = (listId) => requestData(`/api/tasks/?list=${listId}&status=all`);
 
 export const createTask = (listId, text) =>
   requestData('/api/tasks/', jsonRequest('POST', { text, list: listId }));

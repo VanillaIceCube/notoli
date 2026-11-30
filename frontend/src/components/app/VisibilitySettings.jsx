@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -18,21 +18,37 @@ export default function VisibilitySettings({ active, onChange }) {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState({});
+  const hasOpenedRef = useRef(false);
+  const saveRevisionRef = useRef(0);
 
   useEffect(() => {
-    let active = true;
+    // Preload on mount, refresh on entry, and skip the trip back to Settings.
+    if (!active && hasOpenedRef.current) return;
+    if (active) hasOpenedRef.current = true;
+    let cancelled = false;
     setError('');
-    fetchVisibility()
-      .then((data) => {
-        if (active && isCurrentSession()) setInventory(data);
-      })
-      .catch(() => {
-        if (active && isCurrentSession()) setError('Couldn’t load boards and lists.');
-      });
+    async function refresh() {
+      try {
+        let revision;
+        let data;
+        do {
+          revision = saveRevisionRef.current;
+          data = await fetchVisibility();
+          if (cancelled || !isCurrentSession()) return;
+          // A switch saved during this read may already be newer than its response.
+        } while (revision !== saveRevisionRef.current);
+        setInventory(data);
+      } catch {
+        if (cancelled || !isCurrentSession()) return;
+        setInventory(null);
+        setError('Couldn’t load boards and lists.');
+      }
+    }
+    refresh();
     return () => {
-      active = false;
+      cancelled = true;
     };
-  }, [attempt, isCurrentSession]);
+  }, [active, attempt, isCurrentSession]);
 
   async function change(kind, id, visible) {
     const key = `${kind}-${id}`;
@@ -43,11 +59,15 @@ export default function VisibilitySettings({ active, onChange }) {
       const updated = await saveVisibility(kind, id, visible);
       onChange(kind, updated);
       if (!isCurrentSession()) return;
+      saveRevisionRef.current += 1;
       const group = kind === 'board' ? 'boards' : 'lists';
-      setInventory((previous) => ({
-        ...previous,
-        [group]: previous[group].map((item) => (item.id === id ? updated : item)),
-      }));
+      setInventory(
+        (previous) =>
+          previous && {
+            ...previous,
+            [group]: previous[group].map((item) => (item.id === id ? updated : item)),
+          },
+      );
     } catch {
       if (isCurrentSession()) setError('Couldn’t save your change. Try the switch again.');
     } finally {

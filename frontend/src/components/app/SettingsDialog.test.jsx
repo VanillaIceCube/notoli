@@ -73,5 +73,5 @@ test('keeps the dialog mounted and moves focus when switching settings views', a
   rerender(<SettingsDialog open visibilityOpen={false} />);
   expect(screen.getByRole('dialog', { name: 'Settings' })).toBe(dialog);
   expect(screen.getByRole('button', { name: 'Board/List Visibility' })).toHaveFocus();
-  expect(fetchVisibility).toHaveBeenCalledTimes(1);
+  expect(fetchVisibility).toHaveBeenCalledTimes(2);
 });

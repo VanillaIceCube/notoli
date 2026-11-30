@@ -71,3 +71,53 @@ test('keeps other switches interactive while one visibility preference is saving
   expect(ideas).not.toBeChecked();
   expect(notes).not.toBeChecked();
 });
+
+test('can restore a list hidden elsewhere after returning to Settings', async () => {
+  const user = userEvent.setup();
+  const board = { id: 1, name: 'Studio', visible: true };
+  const list = { id: 2, name: 'Notes', board_id: 1, visible: true };
+  fetchVisibility.mockImplementation(async () => ({ boards: [board], lists: [{ ...list }] }));
+  saveVisibility.mockImplementation(async (_kind, _id, visible) => ({ ...list, visible }));
+  const settings = (active) => (
+    <SettingsDialog open visibilityOpen={active} onVisibilityChange={vi.fn()} />
+  );
+  const { rerender } = render(settings(true));
+  const name = 'Show list Notes';
+  expect(await screen.findByRole('switch', { name })).toBeChecked();
+  rerender(settings(false));
+  // The list menu or MCP can change the saved preference while this view is inactive.
+  list.visible = false;
+  rerender(settings(true));
+  const toggle = await screen.findByRole('switch', { name });
+  await waitFor(() => expect(toggle).not.toBeChecked());
+  await user.click(toggle);
+  expect(saveVisibility).toHaveBeenCalledWith('list', list.id, true);
+  await waitFor(() => expect(toggle).toBeChecked());
+});
+
+test('a delayed refresh cannot overwrite a newer switch save', async () => {
+  const user = userEvent.setup();
+  const board = { id: 1, name: 'Studio', visible: true };
+  const original = { boards: [board], lists: [] };
+  const hidden = { ...board, visible: false };
+  const slowRead = Promise.withResolvers();
+  fetchVisibility
+    .mockResolvedValueOnce(original)
+    .mockReturnValueOnce(slowRead.promise)
+    .mockResolvedValueOnce({ boards: [hidden], lists: [] });
+  saveVisibility.mockResolvedValueOnce(hidden);
+  const onChange = vi.fn();
+  const settings = (active) => (
+    <SettingsDialog open visibilityOpen={active} onVisibilityChange={onChange} />
+  );
+  const { rerender } = render(settings(true));
+  const name = 'Show board Studio';
+  expect(await screen.findByRole('switch', { name })).toBeChecked();
+  rerender(settings(false));
+  rerender(settings(true));
+  const toggle = screen.getByRole('switch', { name });
+  await user.click(toggle);
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith('board', hidden));
+  await act(async () => slowRead.resolve(original));
+  expect(toggle).not.toBeChecked();
+});

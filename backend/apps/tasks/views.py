@@ -117,7 +117,7 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         )
         if self.action == "list":
             return services.filter_task_listing(
-                tasks, self.request.query_params.get("status")
+                tasks, self.request.user, self.request.query_params
             )
         return tasks
 

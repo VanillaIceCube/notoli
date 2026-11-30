@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Search task text and descriptions, filter by creator or by creation, update, and completion dates, and sort by last update in REST and MCP task listings.
 - Hide boards and lists from their menus, or manage your personal visibility switches in Settings. Use the back arrow to return to Settings. The web app and MCP share these preferences.
 
 - Save your preferred auto-hide timing in Settings. It defaults to Off and follows your Notoli account across devices.

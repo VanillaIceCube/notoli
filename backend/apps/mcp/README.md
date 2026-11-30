@@ -186,7 +186,9 @@ changes. Run normal migrations before serving this registry.
 
 ### Result limits
 
-`get_tasks` and `list_board_tasks` filter before pagination. Their optional `status` defaults to `open_or_recent`, which includes open tasks and tasks updated in the past 24 hours. Use `open` for Not Started and In Progress, `closed` for every Complete task, and `all` for the full history. For list membership changes and reordering, read every page of `get_tasks` with `status=all` to obtain the complete ordered ID set.
+`get_tasks` and `list_board_tasks` accept the same `status`, `search`, `created_by`, creation/update/completion date bounds, and `sort` options as REST. Both filter and sort before pagination. The default `open_or_recent` includes open tasks and tasks updated in the past 24 hours. To find historical completions, pass `status="closed"` with `completed_from` or `completed_before`. [Task listing filters and defaults](../../README.md#task-listing-filters)
+
+For list membership changes and reordering, read every page of `get_tasks` with `status="all"` and omit other filters and sorting to get the complete ID set in saved order.
 
 Typed board, list, task, collaborator, notification, order and count shapes remain
 application-owned. Results use a 32-KiB encoded JSON budget; page contents use

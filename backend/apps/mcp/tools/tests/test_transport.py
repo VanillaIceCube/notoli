@@ -277,6 +277,38 @@ class MCPToolTransportTests(TransactionTestCase):
                             name, {**scope, "status": "unknown"}
                         )
                         self.assertTrue(invalid_status["isError"])
+                        filters = {
+                            "status": "closed",
+                            "search": "http TASK",
+                            "created_by": "me",
+                            "created_from": "2000-01-01",
+                            "created_before": "2100-01-01",
+                            "updated_from": "2000-01-01",
+                            "updated_before": "2100-01-01",
+                            "completed_from": "2000-01-01",
+                            "completed_before": "2100-01-01",
+                            "sort": "updated_desc",
+                        }
+                        matched = await invoke(name, {**scope, **filters})
+                        self.assertFalse(matched.get("isError"), matched)
+                        self.assertEqual(
+                            [
+                                row["id"]
+                                for row in matched["structuredContent"]["results"]
+                            ],
+                            [task_id],
+                        )
+                        excluded = await invoke(
+                            name, {**scope, **filters, "completed_before": "2001-01-01"}
+                        )
+                        self.assertEqual(excluded["structuredContent"]["results"], [])
+                        invalid_date = await invoke(
+                            name, {**scope, "updated_from": "yesterday"}
+                        )
+                        self.assertTrue(invalid_date["isError"])
+                        self.assertIn(
+                            "updated_from", invalid_date["content"][0]["text"]
+                        )
                         open_tasks = await invoke(name, {**scope, "status": "open"})
                         self.assertNotIn(
                             task_id,

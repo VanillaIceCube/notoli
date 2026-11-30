@@ -156,6 +156,38 @@ class TaskToolTests(TestCase):
                             offset + 1 if offset + 1 < len(expected) else None,
                         )
 
+    def test_search_and_updated_sort_before_pagination(self):
+        for text in ("Pay rent", "Buy coffee", "Rent chairs", "Rent car"):
+            task = Task.objects.create(
+                board=self.board, created_by=self.user, text=text
+            )
+            self.board_list.tasks.add(task)
+        matches = list(
+            Task.objects.filter(board=self.board, text__icontains="rent").order_by("pk")
+        )
+        now = timezone.now()
+        Task.objects.filter(board=self.board).update(updated_at=now)
+        Task.objects.filter(pk=matches[0].pk).update(updated_at=now - timedelta(days=1))
+        expected = [matches[1].pk, matches[2].pk, matches[0].pk]
+        for tool, scope in (
+            ("get_tasks", {"list_id": self.board_list.pk}),
+            ("list_board_tasks", {"board_id": self.board.pk}),
+        ):
+            with self.subTest(tool=tool):
+                args = {
+                    **scope,
+                    "search": "RENT",
+                    "created_by": self.user.pk,
+                    "sort": "updated_desc",
+                    "limit": 2,
+                }
+                first = self.call(tool, **args, offset=0)
+                self.assertEqual([row["id"] for row in first["results"]], expected[:2])
+                self.assertEqual(first["next_offset"], 2)
+                last = self.call(tool, **args, offset=first["next_offset"])
+                self.assertEqual([row["id"] for row in last["results"]], expected[2:])
+                self.assertIsNone(last["next_offset"])
+
     def test_validation_pagination_and_membership(self):
         for index in range(3):
             self.call(

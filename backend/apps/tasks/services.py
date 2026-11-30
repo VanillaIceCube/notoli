@@ -5,7 +5,8 @@ board access and own mutations, memberships, ordering and activity events.
 """
 
 import logging
-from datetime import timedelta
+import re
+from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -151,17 +152,80 @@ def tasks_for(actor, *, board_id=None, list_id=None):
     return tasks.distinct()
 
 
-def filter_task_listing(tasks, status=None):
-    if status is None or status == "open_or_recent":
+class TaskFilterError(ValidationError):
+    def __init__(self, field, message):
+        self.guidance = f"{field}: {message}"
+        super().__init__({field: message})
+
+
+def _date_bound(params, key):
+    value = params.get(key)
+    if value is None:
+        return None
+    try:
+        instant = datetime.fromisoformat(value)
+        if instant.tzinfo is not None:
+            return instant.astimezone(UTC)
+        if value == instant.date().isoformat():
+            return instant.replace(tzinfo=UTC)
+    except (ValueError, OverflowError):
+        pass
+    raise TaskFilterError(key, "Use YYYY-MM-DD or an ISO timestamp with a time zone.")
+
+
+def filter_task_listing(tasks, actor, params):
+    status = params.get("status", "open_or_recent")
+    if status == "open_or_recent":
         cutoff = timezone.now() - timedelta(hours=24)
-        return tasks.filter(~Q(status=Task.STATUS_COMPLETE) | Q(updated_at__gte=cutoff))
-    if status == "open":
-        return tasks.exclude(status=Task.STATUS_COMPLETE)
-    if status == "closed":
-        return tasks.filter(status=Task.STATUS_COMPLETE)
-    if status == "all":
+        tasks = tasks.filter(
+            ~Q(status=Task.STATUS_COMPLETE) | Q(updated_at__gte=cutoff)
+        )
+    elif status == "open":
+        tasks = tasks.exclude(status=Task.STATUS_COMPLETE)
+    elif status == "closed":
+        tasks = tasks.filter(status=Task.STATUS_COMPLETE)
+    elif status != "all":
+        raise TaskFilterError("status", "Choose open_or_recent, open, closed, or all.")
+
+    search = params.get("search")
+    if search:
+        if len(search) > 255:
+            raise TaskFilterError("search", "Use at most 255 characters.")
+        # SQLite LIKE only folds ASCII. Use a literal pattern for Unicode case matching.
+        pattern = re.escape(search)
+        tasks = tasks.filter(Q(text__iregex=pattern) | Q(description__iregex=pattern))
+
+    creator = params.get("created_by")
+    if creator is not None:
+        if creator == "me":
+            creator = actor.pk
+        else:
+            raw_id = str(creator)
+            if not re.fullmatch(r"[0-9]{1,19}", raw_id) or not 0 < int(raw_id) < 2**63:
+                raise TaskFilterError("created_by", "Use me or a positive user ID.")
+            creator = int(raw_id)
+        tasks = tasks.filter(created_by_id=creator)
+
+    for field in ("created", "updated", "completed"):
+        start = _date_bound(params, f"{field}_from")
+        end = _date_bound(params, f"{field}_before")
+        if start is not None and end is not None and start >= end:
+            raise TaskFilterError(
+                f"{field}_before", f"Must be later than {field}_from."
+            )
+        if start is not None:
+            tasks = tasks.filter(**{f"{field}_at__gte": start})
+        if end is not None:
+            tasks = tasks.filter(**{f"{field}_at__lt": end})
+
+    sort = params.get("sort")
+    if sort is None:
         return tasks
-    raise ValidationError({"status": "Choose open_or_recent, open, closed, or all."})
+    if sort == "updated_asc":
+        return tasks.order_by("updated_at", "pk")
+    if sort == "updated_desc":
+        return tasks.order_by("-updated_at", "pk")
+    raise TaskFilterError("sort", "Choose updated_asc or updated_desc.")
 
 
 def require_owner(actor, board, message="Only the board owner can manage access."):

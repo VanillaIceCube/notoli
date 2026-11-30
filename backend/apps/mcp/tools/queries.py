@@ -90,7 +90,7 @@ def execute(user, operation, **args):
             user, board_id=board_list.board_id, list_id=board_list.pk
         )
         return page(
-            tasks.filter_task_listing(rows, args.get("status")),
+            tasks.filter_task_listing(rows, user, args),
             args["limit"],
             args["offset"],
             lambda row: task_result(row, board_list.pk),
@@ -98,7 +98,7 @@ def execute(user, operation, **args):
     if operation == "list_board_tasks":
         rows = tasks.tasks_for(user, board_id=args["board_id"]).order_by("id")
         return page(
-            tasks.filter_task_listing(rows, args.get("status")),
+            tasks.filter_task_listing(rows, user, args),
             args["limit"],
             args["offset"],
             lambda row: task_result(row, None),

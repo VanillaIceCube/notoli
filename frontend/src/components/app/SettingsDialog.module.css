@@ -1,0 +1,303 @@
+.paper,
+.timingMenu {
+  --inset: color-mix(in srgb, var(--surface-background) 85%, var(--page-text));
+}
+
+.paper:global(.MuiDialog-paper) {
+  --gutter: clamp(12px, 3.8vw, 22px);
+  --rule: color-mix(in srgb, var(--surface-text) 26%, transparent);
+  box-sizing: border-box;
+  width: min(500px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: 12px;
+  border: 1.5px solid var(--page-background);
+  border-radius: 17px;
+  background: var(--surface-background);
+  color: var(--surface-text);
+  box-shadow:
+    0 3px 0 rgb(0 0 0 / 12%),
+    0 8px 22px rgb(0 0 0 / 16%);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  min-height: 64px;
+  margin-inline: var(--gutter);
+  border-bottom: 1px solid var(--rule);
+}
+
+.paper .title {
+  flex: 1;
+  padding: 0;
+  font: inherit;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  color: var(--page-background);
+}
+
+.titleIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--inset);
+}
+
+.header .headerButton {
+  width: 44px;
+  height: 44px;
+  color: inherit;
+}
+
+.scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.frame {
+  overflow: clip;
+}
+
+.paper .content {
+  display: grid;
+  gap: 16px;
+  padding: 16px var(--gutter) 20px;
+}
+
+.groupTitle,
+.itemName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.groupTitle {
+  margin: 0 0 7px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.groupTitle svg,
+.itemName svg {
+  flex: none;
+  font-size: 16px;
+}
+
+.panel {
+  min-width: 0;
+  padding-inline: clamp(8px, 2.5vw, 13px);
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  background: var(--inset);
+}
+
+.panel .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.row + .row {
+  border-top: 1px solid var(--rule);
+}
+
+.panel .timingRow {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  cursor: default;
+}
+
+/* Wrap the picker as a unit when the full label and selected value no longer fit. */
+.timingRow > span,
+.timingRow .timing {
+  flex: none;
+  max-width: 100%;
+}
+
+.timingRow .timing {
+  min-width: 57px;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+.paper .panel .timing :global(.MuiSelect-select) {
+  min-height: 0;
+  padding: 7px 24px 7px 9px;
+}
+
+.timing :global(.MuiSelect-icon) {
+  right: 5px;
+  font-size: 16px;
+}
+
+.timing :global(.MuiOutlinedInput-notchedOutline) {
+  border-color: color-mix(in srgb, var(--surface-text) 60%, transparent);
+}
+
+.timingMenu:global(.MuiPaper-root) {
+  margin-top: 3px;
+  border: 1px solid var(--surface-text);
+  border-radius: 8px;
+  background: var(--inset);
+}
+
+.timingMenu :global(.MuiMenuItem-root) {
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+.switchControl {
+  appearance: none;
+  flex: none;
+  width: 39px;
+  height: 23px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--surface-text) 70%, var(--inset));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface-text) 23%, var(--inset));
+  cursor: pointer;
+}
+
+.switchControl::before {
+  content: '';
+  display: block;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--surface-background);
+  box-shadow: inset 0 0 0 1px var(--surface-text);
+}
+
+.switchControl:checked {
+  border-color: var(--surface-text);
+  background: var(--surface-text);
+}
+
+.switchControl:checked::before {
+  transform: translateX(16px);
+}
+
+.switchControl:focus-visible {
+  outline: 2px solid var(--surface-text);
+  outline-offset: 2px;
+}
+
+.switchControl:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.itemName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel .listRow {
+  padding-inline-start: 16px;
+  font-weight: 400;
+}
+
+@media (max-width: 400px) {
+  .panel .row {
+    font-size: 0.875rem;
+  }
+
+  .panel .timingRow {
+    column-gap: 4px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .timingRow .timing {
+    font-size: 0.8125rem;
+  }
+
+  .paper .panel .timing :global(.MuiSelect-select) {
+    padding-inline: 5px 18px;
+  }
+
+  .timing :global(.MuiSelect-icon) {
+    right: 3px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 359px) {
+  .paper:global(.MuiDialog-paper) {
+    --gutter: 9px;
+    width: calc(100% - 12px);
+    margin-inline: 6px;
+  }
+}
+
+@media (pointer: coarse) {
+  .timingRow .timing,
+  .timingMenu :global(.MuiMenuItem-root) {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switchControl::before {
+    transition: transform 140ms ease-out;
+  }
+
+  .frame {
+    transition: height 260ms cubic-bezier(0.2, 0, 0.2, 1);
+  }
+
+  .frame .content {
+    animation: settings-enter 180ms ease-out both;
+  }
+}
+
+@keyframes settings-enter {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .switchControl {
+    appearance: auto;
+  }
+  .switchControl::before {
+    display: none;
+  }
+}

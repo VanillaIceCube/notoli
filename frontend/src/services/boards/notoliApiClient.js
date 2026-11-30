@@ -32,6 +32,7 @@ async function requestSettings(options) {
 }
 
 export const fetchSettings = () => requestSettings();
+export const saveSettings = (changes) => requestSettings(jsonRequest('PATCH', changes));
 
 export const fetchVisibility = () => requestData('/api/settings/visibility/');
 
@@ -40,9 +41,6 @@ export const saveVisibility = (kind, itemId, visible) =>
     '/api/settings/visibility/',
     jsonRequest('PATCH', { kind, item_id: itemId, visible }),
   );
-
-export const saveAutoHideTiming = (timing) =>
-  requestSettings(jsonRequest('PATCH', { auto_hide_timing: timing }));
 
 export const fetchBoards = () =>
   requestData('/api/boards/', undefined, (response) =>

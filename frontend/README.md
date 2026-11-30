@@ -85,7 +85,9 @@ Board management lives in the right sidebar. Open the Board list, use a board ro
 
 #### Tasks
 
-The default checklist row contains the checkbox, title, and actions menu. Tap the title to edit a ticket. Text saves when the field loses focus. Selecting a status, assignee, or due date saves that change immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure. **Add New** and **Rename** work inline. Choose **Details** during quick add to fill the optional fields before creating a task.
+By default, tapping a task title toggles completion. Turn on **Settings → Views → Descriptive Tasks** to open the editable details when tapping a title. The checkbox toggles completion in either mode. **Add New** and **Rename** work inline. Enabling the modal also provides a **Details** button during quick add.
+
+In the modal, text saves when the field loses focus. Selecting a status, assignee, or due date saves that change immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure.
 
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The API also supports `In Progress`.
 
@@ -125,7 +127,7 @@ The session store owns tokens and account identity in `sessionStorage`. Protecte
 
 Ordinary login goes to the home route, which chooses the preferred board.
 The session layout loads the board list for both the home redirect and drawer.
-Settings loads the signed-in account’s auto-hide timing each time the dialog opens. Selecting a timing saves it immediately. A failed save restores the previous selection and displays a retry message.
+Settings loads the signed-in account’s preferences each time the dialog opens. Changing the auto-hide timing or the Descriptive Tasks switch saves that preference immediately. A failed save restores the previous value and displays a retry message.
 
 Task lists apply this account preference to completed tasks, including while a list stays open. Choose **Off** in Settings to bring completed tasks back to their original positions.
 Token rotation refreshes that list, and drawer mutations keep the shared result current.

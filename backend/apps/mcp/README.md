@@ -61,8 +61,8 @@ establish authorization.
 | `list_boards` | Discover accessible boards; optional name filter | read |
 | `list_visibility` | Page through all your boards, or all lists in one board, with their individual visibility preferences | read + settings |
 | `set_visibility` | Set visibility for one board or list in your account | read + settings |
-| `get_settings` | Read your completed-task auto-hide preference (default `off`) | read + settings |
-| `update_settings` | Save `off`, `immediate`, `5m`, or `24h` for your account | read + settings |
+| `get_settings` | Read account preferences. Auto-hide defaults to `off` and Descriptive Tasks defaults to `false`. | read + settings |
+| `update_settings` | Set `auto_hide_timing` (`off`, `immediate`, `5m`, `24h`), `descriptive_task_modal` (boolean), or both. | read + settings |
 | `list_lists` | Discover ordered lists in a selected board | read |
 | `get_tasks` | Read ordered tasks, IDs, descriptions, and statuses | read |
 | `add_task` | Add one task to a selected list | read + write |

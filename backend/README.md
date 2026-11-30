@@ -63,7 +63,7 @@ Production serves these routes from the subdomain root at `https://notoli.judean
 
 ### Authentication API
 
-Authenticated clients read their own preferences with `GET /api/settings/` and save a timing with `PATCH /api/settings/`. Both return `{"auto_hide_timing": "off"}` with the current value. Accepted values are `off` (default), `immediate`, `5m`, and `24h`.
+Authenticated clients read their own preferences with `GET /api/settings/` and change one or both with `PATCH /api/settings/`. Both return the current settings. The defaults are `{"auto_hide_timing": "off", "descriptive_task_modal": false}`. Auto-hide timing accepts `off`, `immediate`, `5m`, or `24h`. When the modal is off, tapping a task title toggles completion. When it is on, the title opens task details.
 
 `GET /api/settings/visibility/` returns all accessible boards and lists with their individual visibility flags. Patch the same URL with `{"kind":"list","item_id":42,"visible":false}` to change one preference. Board and list collections apply these preferences to discovery. Direct links retain their usual membership checks. Turning a board back on restores its previous list choices.
 

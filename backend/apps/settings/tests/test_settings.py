@@ -28,17 +28,28 @@ class AccountSettingsTests(APITestCase):
 
     def test_timings_round_trip_for_only_the_signed_in_account(self):
         self.client.force_authenticate(self.first)
-        self.assertEqual(self.client.get(self.url).data, {"auto_hide_timing": "off"})
+        defaults = {"auto_hide_timing": "off", "descriptive_task_modal": False}
+        self.assertEqual(self.client.get(self.url).data, defaults)
         self.assertFalse(Settings.objects.filter(user=self.first).exists())
+        enabled = self.client.patch(
+            self.url, {"descriptive_task_modal": True}, format="json"
+        )
+        self.assertEqual(enabled.data, {**defaults, "descriptive_task_modal": True})
         for timing in ("immediate", "5m", "off", "24h"):
             with self.subTest(timing=timing):
                 payload = {"auto_hide_timing": timing}
                 saved = self.client.patch(self.url, payload, format="json")
                 self.assertEqual(saved.status_code, 200)
-                self.assertEqual(saved.data, payload)
-                self.assertEqual(self.client.get(self.url).data, payload)
+                self.assertEqual(
+                    saved.data, {**payload, "descriptive_task_modal": True}
+                )
+                self.assertEqual(self.client.get(self.url).data, saved.data)
+        disabled = self.client.patch(
+            self.url, {"descriptive_task_modal": False}, format="json"
+        )
+        self.assertEqual(disabled.data, {**defaults, "auto_hide_timing": "24h"})
         self.client.force_authenticate(self.second)
-        self.assertEqual(self.client.get(self.url).data, {"auto_hide_timing": "off"})
+        self.assertEqual(self.client.get(self.url).data, defaults)
 
     def test_invalid_updates_preserve_existing_timing(self):
         self.client.force_authenticate(self.first)
@@ -47,6 +58,8 @@ class AccountSettingsTests(APITestCase):
             {},
             {"auto_hide_timing": "3d"},
             {"auto_hide_timing": None},
+            {"auto_hide_timing": "off", "descriptive_task_modal": "invalid"},
+            {"descriptive_task_modal": None},
             {"auto_hide_timing": "24h", "unknown_preference": True},
         ):
             self.assertEqual(

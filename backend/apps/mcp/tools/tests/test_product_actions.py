@@ -95,18 +95,23 @@ class ProductToolTests(TestCase):
         arguments = {"request_id": request_id, "auto_hide_timing": "5m"}
         self.call("update_settings", **arguments)
         self.assertEqual(
-            client.get("/api/settings/").json(), {"auto_hide_timing": "5m"}
+            client.get("/api/settings/").json(),
+            {"auto_hide_timing": "5m", "descriptive_task_modal": False},
         )
         response = client.patch(
             "/api/settings/",
-            {"auto_hide_timing": "24h"},
+            {"auto_hide_timing": "24h", "descriptive_task_modal": True},
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(self.call("update_settings", **arguments)["replayed"])
-        self.assertEqual(self.call("get_settings"), {"auto_hide_timing": "24h"})
         self.assertEqual(
-            self.call("get_settings", token="member"), {"auto_hide_timing": "off"}
+            self.call("get_settings"),
+            {"auto_hide_timing": "24h", "descriptive_task_modal": True},
+        )
+        self.assertEqual(
+            self.call("get_settings", token="member"),
+            {"auto_hide_timing": "off", "descriptive_task_modal": False},
         )
 
     def test_visibility_is_personal_and_shared_with_rest(self):

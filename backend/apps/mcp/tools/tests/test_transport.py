@@ -463,6 +463,18 @@ class MCPToolTransportTests(TransactionTestCase):
                         current["structuredContent"]["auto_hide_timing"], "off"
                     )
                     saved = await invoke("update_settings", {"auto_hide_timing": "5m"})
+                    self.assertFalse(
+                        saved["structuredContent"]["descriptive_task_modal"]
+                    )
+                    enabled = await invoke(
+                        "update_settings", {"descriptive_task_modal": True}
+                    )
+                    self.assertTrue(
+                        enabled["structuredContent"]["descriptive_task_modal"]
+                    )
+                    self.assertEqual(
+                        enabled["structuredContent"]["auto_hide_timing"], "5m"
+                    )
                     preference = {
                         "kind": "list",
                         "item_id": board_list.pk,

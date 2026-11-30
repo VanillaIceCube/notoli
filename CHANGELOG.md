@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Tap a checklist title to edit its title, description, status, assignee, and due date directly. **Ticket Record** expands and collapses smoothly, or instantly with reduced motion. It shows the ticket ID, board and lists paired beneath it, and who created, last updated, or closed the ticket and when. REST and MCP return the last editor.
+- Tapping a task title crosses it off by default. Tap it again to reopen the task. Turn on **Settings → Views → Descriptive Tasks** to edit the title, description, status, assignee, or due date. The checkbox toggles completion in either view. Expand **Ticket Record** to see the ticket ID, its board and lists, and who created, updated, or closed it and when. It expands smoothly, or instantly with reduced motion. REST and MCP return the last editor.
 - Search task text and descriptions, filter by creator or by creation, update, and completion dates, and sort by last update in REST and MCP task listings.
 - Hide boards and lists from their menus, or manage your personal visibility switches in Settings. Use the back arrow to return to Settings. The web app and MCP share these preferences.
 
@@ -23,6 +23,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Settings groups Views and Visibility in warm yellow panels with matching switches and menus. The auto-hide label stays on one line on phones.
 - REST and MCP task listings now show open tasks and tasks updated in the past 24 hours by default. Callers can also request only open tasks, only completed tasks, or the full history.
 
 ## 2026-11-28

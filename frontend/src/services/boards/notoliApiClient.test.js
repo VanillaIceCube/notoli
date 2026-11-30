@@ -2,7 +2,7 @@
 
 import {
   fetchSettings,
-  saveAutoHideTiming,
+  saveSettings,
   fetchBoards,
   fetchBoard,
   createBoard,
@@ -30,16 +30,20 @@ describe('notoliApiClient', () => {
     apiFetch.mockResolvedValue(Response.json({ id: 1 }));
   });
   test('loads and saves the account settings object', async () => {
-    const settings = { auto_hide_timing: '5m' };
+    const settings = { auto_hide_timing: '5m', descriptive_task_modal: true };
     apiFetch.mockResolvedValueOnce(Response.json(settings));
     await expect(fetchSettings()).resolves.toEqual(settings);
     apiFetch.mockResolvedValueOnce(Response.json(settings));
-    await expect(saveAutoHideTiming('5m')).resolves.toEqual(settings);
+    await expect(saveSettings({ descriptive_task_modal: true })).resolves.toEqual(settings);
+    expect(apiFetch).toHaveBeenLastCalledWith(
+      '/api/settings/',
+      expect.objectContaining({ method: 'PATCH', body: '{"descriptive_task_modal":true}' }),
+    );
   });
 
   test.each([
     ['loading', fetchSettings],
-    ['saving', () => saveAutoHideTiming('5m')],
+    ['saving', () => saveSettings({ auto_hide_timing: '5m' })],
   ])('%s settings rejects a successful response containing JSON null', async (_action, request) => {
     apiFetch.mockResolvedValueOnce(Response.json(null));
     await expect(request()).rejects.toThrow('Invalid settings response.');

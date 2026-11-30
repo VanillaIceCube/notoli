@@ -59,6 +59,11 @@ async function renderTaskPage(routeEntries = ['/board/1/list/5']) {
     setAppBarHeader,
   };
 }
+function renderWithTaskModal() {
+  fetchSettings.mockResolvedValue({ auto_hide_timing: 'off', descriptive_task_modal: true });
+  return renderTaskPage();
+}
+
 function setMobilePullViewport() {
   Object.defineProperty(window, 'innerWidth', {
     value: 390,
@@ -82,7 +87,7 @@ describe('ListTasksPage', () => {
       listId: '5',
     });
     fetchTasks.mockResolvedValue(taskFixtures);
-    fetchSettings.mockResolvedValue({ auto_hide_timing: 'off' });
+    fetchSettings.mockResolvedValue({ auto_hide_timing: 'off', descriptive_task_modal: false });
     fetchListApi.mockResolvedValue({
       name: 'List 5',
     });
@@ -173,6 +178,7 @@ describe('ListTasksPage', () => {
       }),
     );
     expect(screen.getByPlaceholderText(/new task/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
   });
   test('when a valid add is submitted, it creates and renders the new item', async () => {
     createTask.mockResolvedValueOnce({
@@ -296,8 +302,41 @@ describe('ListTasksPage', () => {
       expect(screen.queryByText('test_task_01')).not.toBeInTheDocument();
     });
   });
-  test('when an item is clicked, it keeps the current route', async () => {
+  test('with the modal off, tapping the title completes and reopens the task', async () => {
+    updateTask.mockImplementation(async (id, fields) => ({ id, ...fields }));
     await renderTaskPage();
+    const title = screen.getByText('test_task_01');
+    const checkbox = screen.getByRole('checkbox', { name: /mark test_task_01 complete/i });
+    await userEvent.click(title);
+    expect(updateTask).toHaveBeenCalledTimes(1);
+    expect(updateTask).toHaveBeenLastCalledWith(101, { status: 'Complete' });
+    expect(title).toHaveStyle('text-decoration: line-through');
+    expect(checkbox).toBeChecked();
+    await userEvent.click(title);
+    expect(updateTask).toHaveBeenCalledTimes(2);
+    expect(updateTask).toHaveBeenLastCalledWith(101, { status: 'Not Started' });
+    expect(checkbox).not.toBeChecked();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('a title tap uses the saved switch immediately while the checklist refreshes', async () => {
+    const setAppBarHeader = vi.fn();
+    const { rerender } = render(<ListTasksPage setAppBarHeader={setAppBarHeader} />, {
+      wrapper: MemoryRouter,
+    });
+    await screen.findByText('test_task_01');
+    const refreshing = createDeferred();
+    fetchSettings.mockReturnValueOnce(refreshing.promise);
+    const preferences = { auto_hide_timing: 'off', descriptive_task_modal: true };
+    rerender(<ListTasksPage setAppBarHeader={setAppBarHeader} settingsUpdate={{ preferences }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
+    expect(screen.getByRole('dialog', { name: 'Task details' })).toBeVisible();
+    expect(updateTask).not.toHaveBeenCalled();
+    await act(async () => refreshing.resolve(preferences));
+  });
+
+  test('enabling the modal opens task details in place without changing completion', async () => {
+    await renderWithTaskModal();
     const locationBefore = screen.getByTestId('location').textContent;
     await userEvent.click(await screen.findByText('test_task_01'));
     const detail = screen.getByRole('dialog', { name: 'Task details' });
@@ -310,6 +349,7 @@ describe('ListTasksPage', () => {
       'false',
     );
     expect(screen.getByTestId('location')).toHaveTextContent(locationBefore);
+    expect(updateTask).not.toHaveBeenCalled();
   });
   test('when reorder mode is opened, it shows drag handles and hides task actions and add', async () => {
     await renderTaskPage();
@@ -479,7 +519,7 @@ describe('ListTasksPage', () => {
         due_date: '2028-02-29',
       },
     ]);
-    await renderTaskPage();
+    await renderWithTaskModal();
     const titles = within(screen.getByTestId('task-list'))
       .getAllByRole('button', { name: /^view /i })
       .map((row) => row.getAttribute('aria-label'));
@@ -519,7 +559,7 @@ describe('ListTasksPage', () => {
       await userEvent.click(screen.getByRole('combobox', { name: label }));
       await userEvent.click(screen.getByRole('option', { name }));
     };
-    await renderTaskPage();
+    await renderWithTaskModal();
     await userEvent.click(screen.getByRole('button', { name: /add new/i }));
     await userEvent.type(screen.getByPlaceholderText(/new task/i), 'Review draft');
     await userEvent.click(screen.getByRole('button', { name: 'Details' }));
@@ -555,7 +595,7 @@ describe('ListTasksPage', () => {
     const first = createDeferred(),
       second = createDeferred();
     updateTask.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    await renderTaskPage();
+    await renderWithTaskModal();
     await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
     const select = screen.getByRole('combobox', { name: 'Status' });
     await userEvent.click(select);
@@ -579,7 +619,7 @@ describe('ListTasksPage', () => {
       eligible_assignees: [owner, { id: 8, display_name: 'Lee Mason' }],
     });
     fetchTasks.mockResolvedValue([{ ...taskFixtures[0], assignee: 8, assignee_name: 'Lee Mason' }]);
-    const { unmount } = await renderTaskPage();
+    const { unmount } = await renderWithTaskModal();
     await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
     expect(screen.getByRole('combobox', { name: 'Assignee' })).toHaveTextContent('Lee Mason');
     unmount();
@@ -595,7 +635,7 @@ describe('ListTasksPage', () => {
   });
 
   test('refreshes the roster on open and can discard a rejected assignment', async () => {
-    await renderTaskPage();
+    await renderWithTaskModal();
     fetchBoardApi.mockResolvedValue({
       ...boardFixtures[0],
       eligible_assignees: [{ id: 8, display_name: 'Lee Mason' }],
@@ -627,7 +667,7 @@ describe('ListTasksPage', () => {
     fetchTasks.mockResolvedValue([task]);
     const pending = createDeferred();
     updateTask.mockReturnValueOnce(pending.promise);
-    await renderTaskPage();
+    await renderWithTaskModal();
     await userEvent.click(screen.getByRole('checkbox', { name: /mark test_task_01 complete/i }));
     await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
     await act(async () => {
@@ -664,7 +704,7 @@ describe('ListTasksPage', () => {
     fetchTasks.mockResolvedValue([
       { ...taskFixtures[0], status: 'Complete', updated_by_name: null, completed_by_name: null },
     ]);
-    await renderTaskPage();
+    await renderWithTaskModal();
     await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ticket Record' }));
     for (const label of ['Updated by', 'Closed by']) {

@@ -17,6 +17,7 @@ class ResultMetadata(TypedDict, total=False):
 
 class AccountSettings(ResultMetadata):
     auto_hide_timing: Settings.AutoHideTiming
+    descriptive_task_modal: NotRequired[bool]
 
 
 class VisibilityItem(ResultMetadata):

@@ -35,7 +35,7 @@ NULLABLE_TASK_FIELDS = ("due_date", "assignee")
 TASK_FIELDS = ("text", "description", *NULLABLE_TASK_FIELDS)
 ROUTINE = {
     "set_visibility": ("kind", "item_id", "visible"),
-    "update_settings": ("auto_hide_timing",),
+    "update_settings": ("auto_hide_timing", "descriptive_task_modal"),
     "create_board": ("name", "description"),
     "update_board": ("board_id", "name", "description"),
     "create_list": ("board_id", "name", "description"),

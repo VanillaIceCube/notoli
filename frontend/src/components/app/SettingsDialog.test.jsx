@@ -1,23 +1,25 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createDeferred } from '../../test-helpers/utils';
 import SettingsDialog from './SettingsDialog';
 import {
   fetchSettings,
   fetchVisibility,
-  saveAutoHideTiming,
+  saveSettings,
 } from '../../services/boards/notoliApiClient';
 
 vi.mock('../../services/boards/notoliApiClient', () => ({
   fetchSettings: vi.fn(),
   fetchVisibility: vi.fn(),
-  saveAutoHideTiming: vi.fn(),
+  saveSettings: vi.fn(),
 }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   fetchVisibility.mockResolvedValue({ boards: [], lists: [] });
-  fetchSettings.mockResolvedValue({ auto_hide_timing: 'off' });
-  saveAutoHideTiming.mockImplementation(async (timing) => ({ auto_hide_timing: timing }));
+  const defaults = { auto_hide_timing: 'off', descriptive_task_modal: false };
+  fetchSettings.mockResolvedValue(defaults);
+  saveSettings.mockImplementation(async (changes) => ({ ...defaults, ...changes }));
 });
 
 test('loads the saved timing on open, saves a new choice, and reads it again on reopen', async () => {
@@ -40,7 +42,7 @@ test('loads the saved timing on open, saves a new choice, and reads it again on 
     '24 hr',
   ]);
   await user.click(screen.getByRole('option', { name: '24 hr' }));
-  expect(saveAutoHideTiming).toHaveBeenCalledWith('24h');
+  expect(saveSettings).toHaveBeenCalledWith({ auto_hide_timing: '24h' });
   await user.click(screen.getByRole('button', { name: 'Close settings' }));
   expect(onClose).toHaveBeenCalledOnce();
   rerender(<SettingsDialog open={false} onClose={onClose} />);
@@ -52,7 +54,7 @@ test('loads the saved timing on open, saves a new choice, and reads it again on 
 test('allows retry after load failure and restores the saved option after a failed change', async () => {
   const user = userEvent.setup();
   fetchSettings.mockRejectedValueOnce(new Error('offline'));
-  saveAutoHideTiming.mockRejectedValueOnce(new Error('offline'));
+  saveSettings.mockRejectedValueOnce(new Error('offline'));
   render(<SettingsDialog open onClose={vi.fn()} />);
   await user.click(await screen.findByRole('button', { name: 'Retry' }));
   const timing = screen.getByRole('combobox', { name: /Auto-hide/ });
@@ -61,6 +63,48 @@ test('allows retry after load failure and restores the saved option after a fail
   await user.click(screen.getByRole('option', { name: 'Immediately' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
   expect(timing).toHaveTextContent('Off');
+});
+
+test('the Views switch saves independently and restores its value after a failed save', async () => {
+  const user = userEvent.setup();
+  render(<SettingsDialog open />);
+  expect(
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+  ).toEqual(['Views', 'Visibility']);
+  const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle).not.toBeChecked();
+  await user.click(toggle);
+  expect(saveSettings).toHaveBeenCalledWith({ descriptive_task_modal: true });
+  expect(toggle).toBeChecked();
+  saveSettings.mockRejectedValueOnce(new Error('offline'));
+  await user.click(toggle);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
+  expect(toggle).toBeChecked();
+  await user.click(toggle);
+  expect(saveSettings).toHaveBeenLastCalledWith({ descriptive_task_modal: false });
+  expect(toggle).not.toBeChecked();
+});
+
+test('closing during a save returns the confirmed preference to the checklist', async () => {
+  const user = userEvent.setup();
+  const saving = createDeferred();
+  saveSettings.mockReturnValueOnce(saving.promise);
+  const onClose = vi.fn();
+  const onAfterClose = vi.fn();
+  const { rerender } = render(
+    <SettingsDialog open onClose={onClose} onAfterClose={onAfterClose} />,
+  );
+  const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  await user.click(toggle);
+  await user.click(screen.getByRole('button', { name: 'Close settings' }));
+  expect(onClose).not.toHaveBeenCalled();
+  const saved = { auto_hide_timing: 'off', descriptive_task_modal: true };
+  await act(async () => saving.resolve(saved));
+  expect(onClose).toHaveBeenCalledOnce();
+  rerender(<SettingsDialog open={false} onClose={onClose} onAfterClose={onAfterClose} />);
+  await waitFor(() => expect(onAfterClose).toHaveBeenCalledWith(saved));
 });
 
 test('keeps the dialog mounted and moves focus when switching settings views', async () => {

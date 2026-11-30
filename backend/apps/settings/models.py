@@ -15,3 +15,4 @@ class Settings(models.Model):
     auto_hide_timing = models.CharField(
         max_length=9, choices=AutoHideTiming.choices, default=AutoHideTiming.OFF
     )
+    descriptive_task_modal = models.BooleanField(default=False)

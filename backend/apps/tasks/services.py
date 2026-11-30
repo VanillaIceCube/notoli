@@ -166,11 +166,14 @@ def _date_bound(params, key):
         instant = datetime.fromisoformat(value)
         if instant.tzinfo is not None:
             return instant.astimezone(UTC)
-        if value == instant.date().isoformat():
-            return instant.replace(tzinfo=UTC)
-    except (ValueError, OverflowError):
-        pass
-    raise TaskFilterError(key, "Use YYYY-MM-DD or an ISO timestamp with a time zone.")
+    except (ValueError, OverflowError) as error:
+        raise TaskFilterError(
+            key, "Use YYYY-MM-DD or an ISO timestamp with a time zone."
+        ) from error
+
+    if value == instant.date().isoformat():
+        return instant.replace(tzinfo=UTC)
+    raise TaskFilterError(key, "Use YYYY-MM-DD or include a time zone.")
 
 
 def filter_task_listing(tasks, actor, params):

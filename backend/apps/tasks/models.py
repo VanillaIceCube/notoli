@@ -13,6 +13,9 @@ class BoardQuerySet(models.QuerySet):
 
 # Board: A container for lists and tasks.
 class Board(models.Model):
+    hidden_by = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, related_name="+", blank=True
+    )
     # Attributes
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
@@ -53,6 +56,9 @@ class Board(models.Model):
 
 # List: A singular List within the Board
 class List(models.Model):
+    hidden_by = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, related_name="+", blank=True
+    )
     # Attributes
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)

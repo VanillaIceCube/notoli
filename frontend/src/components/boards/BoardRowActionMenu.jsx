@@ -2,6 +2,7 @@
 import { Menu, MenuItem } from '@mui/material';
 import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import Reorder from '@mui/icons-material/Reorder';
 import Divider from '@mui/material/Divider';
 
@@ -21,6 +22,7 @@ export default function BoardRowActionMenu({
   onRename,
   onReorder,
   onRemove,
+  onHide,
   reorderDisabled = false,
 }) {
   return (
@@ -35,6 +37,13 @@ export default function BoardRowActionMenu({
         Reorder
       </MenuItem>
       <Divider variant="middle" sx={dividerSx} />
+      {onHide && (
+        <MenuItem sx={menuItemSx} onClick={onHide}>
+          <VisibilityOff sx={menuIconSx} />
+          Hide
+        </MenuItem>
+      )}
+      {onHide && <Divider variant="middle" sx={dividerSx} />}
       <MenuItem sx={menuItemSx} onClick={onRemove}>
         <Delete sx={menuIconSx} />
         Remove

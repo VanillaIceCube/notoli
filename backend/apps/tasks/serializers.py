@@ -26,7 +26,7 @@ class BoardSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Board
-        fields = "__all__"
+        exclude = ("hidden_by",)
         # Domain creation supplies the authenticated owner and creator.
         extra_kwargs = {"owner": {"required": False}, "created_by": {"required": False}}
 
@@ -40,7 +40,7 @@ class ListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = List
-        fields = "__all__"
+        exclude = ("hidden_by",)
         # Domain creation supplies the authenticated owner and creator.
         extra_kwargs = {
             "created_by": {"required": False},

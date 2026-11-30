@@ -3,6 +3,12 @@ from rest_framework import serializers
 from .models import Settings
 
 
+class VisibilitySerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=["board", "list"])
+    item_id = serializers.IntegerField(min_value=1)
+    visible = serializers.BooleanField(required=True)
+
+
 class SettingsSerializer(serializers.Serializer):
     auto_hide_timing = serializers.ChoiceField(choices=Settings.AutoHideTiming.choices)
 

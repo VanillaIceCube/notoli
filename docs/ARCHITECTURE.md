@@ -53,7 +53,7 @@ In `frontend/src/`, organize `components/`, `pages/`, `hooks/` and `services/` o
 
 Keep each API client in its feature's `src/services/<feature>/` folder. For example, board and task requests live in `src/services/boards/notoliApiClient.js`. Shared HTTP transport, token refresh, and response handling belong in `src/services/http/`. [Board API client](../frontend/src/services/boards/notoliApiClient.js) · [HTTP transport](../frontend/src/services/http/requestClient.js)
 
-Give application modules under `frontend/src/` a sibling `Name.test.js` or `Name.test.jsx`. The sibling-test rule excludes `src/theme.js` and everything in `src/test-helpers/`. Component and page suites exercise the theme and helpers through the UI. Use page suites for interactions that cross components, such as a server response updating an open task dialog. Vitest runs the listed DOM-independent suites in Node and the rest in jsdom. [Task details tests](../frontend/src/components/boards/TaskDetailsDialog.test.jsx) · [List tasks tests](../frontend/src/pages/boards/ListTasksPage.test.jsx) · [Vitest configuration](../frontend/vite.config.mjs)
+Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `Name.test.js` or `Name.test.jsx`, including entry points and domain modules. The startup and component suites cover `src/theme.js`. Exercise `src/test-helpers/` through its callers. Neither needs a dedicated test. Test stylesheet behavior through the component that imports it. Use page suites for interactions that cross components. Vitest runs the listed DOM-independent suites in Node and the rest in jsdom. [Startup test](../frontend/src/index.test.jsx) · [Vitest configuration](../frontend/vite.config.mjs)
 
 <a id="backend"></a>
 

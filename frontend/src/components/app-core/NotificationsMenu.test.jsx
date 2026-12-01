@@ -80,7 +80,9 @@ describe('NotificationsMenu', () => {
     expect(await screen.findByText('1')).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('notifications'));
     expect(screen.getByText('Notifications')).toBeInTheDocument();
-    expect(screen.getByText('collaborator created "Plan".')).toBeInTheDocument();
+    expect(getComputedStyle(screen.getByText('collaborator created "Plan".')).fontWeight).toBe(
+      '700',
+    );
     expect(screen.getByText('Shared Board · Ideas')).toBeInTheDocument();
     expect(screen.queryByText('collaborator created "Plan" in Ideas.')).toBeNull();
     expect(screen.queryByText('New note in Shared Board')).toBeNull();

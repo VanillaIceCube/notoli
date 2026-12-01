@@ -31,7 +31,7 @@ When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliA
 | `docker/` | Frontend production and hot-swap Dockerfiles, each with a matching `.dockerignore`, use `frontend/` as the build context. `nginx.conf` serves the built UI. Update its allowed browser paths when adding a route that users can open directly. |
 | `public/` | Public web assets, such as the manifest and the browser icon referenced by `index.html`. Put connector listing art in `backend/apps/mcp/chatgpt/assets/`. |
 | `src/` | `index.jsx` mounts React, `App.jsx` composes routes, providers and the shell, and `theme.js` defines Material UI settings and global styles through `CssBaseline`. Keep a page's layout with its component. |
-| `src/components/app-core/` | Cross-app UI such as the auth form, route guard, header, notifications menu and [date picker](../frontend/src/components/app-core/AppDatePicker.jsx). Task Details supplies its due-date label and save handler. |
+| `src/components/app-core/` | Cross-app UI such as the auth form, route guard, header, notifications menu and [date picker](../frontend/src/components/app-core/Calendar.jsx). Task Details supplies its due-date label and save handler. |
 | `src/components/app/` | Notoli's shell-level board redirect, navigation drawer, sharing and settings dialogs. `VisibilitySettings.jsx` manages personal board and list visibility inside the settings dialog. |
 | `src/components/boards/` | Reusable pieces inside board and list pages, including the page shell, inline editor, row menu, sortable rows and pull indicator. |
 | `src/pages/authentication/` | Route-level login, registration and recovery screens. Register new route paths in `App.jsx`. |

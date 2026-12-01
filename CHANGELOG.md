@@ -17,7 +17,7 @@ All notable changes to this project are documented in this file.
 
 - Ticket Record displays a plain dash (`-`) for missing values.
 - Settings uses a bold dialog title, semibold section headings, and medium-weight option labels.
-- The Task Details calendar uses Notoli’s colors on desktop and phone. Pick a month or browse years in a three-by-four grid, then choose a day to set the due date. Today and Clear date are available in the footer.
+- Task Details uses the shared `Calendar` component with Notoli’s colors on desktop and phone. Pick a month or browse years in a three-by-four grid, then choose a day to set the due date. Today and Clear date are available in the footer.
 - Shared board rows and form controls use the Material UI theme. Component-specific styles and tests live beside the components they cover.
 
 ## 2026-11-29

@@ -18,7 +18,7 @@ import {
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
-import AppDatePicker from '../app-core/AppDatePicker';
+import Calendar from '../app-core/Calendar';
 import styles from './TaskDetailsDialog.module.css';
 
 const defaults = {
@@ -297,7 +297,7 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
                 </MenuItem>
               ))}
             </Field>
-            <AppDatePicker
+            <Calendar
               label="Due date"
               value={values.due_date}
               disabled={isNew && saving}

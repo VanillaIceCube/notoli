@@ -79,6 +79,9 @@ function setMobilePullViewport() {
   });
 }
 describe('ListTasksPage', () => {
+  // Load the lazy dialog before timed assertions so each test can run in isolation.
+  beforeAll(() => import('../../components/boards/TaskDetailsDialog'));
+
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.setItem('accessToken', 'token');
@@ -575,18 +578,21 @@ describe('ListTasksPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Details' }));
     await userEvent.type(await screen.findByLabelText('Description'), 'Letter to the board');
     await userEvent.click(screen.getByRole('button', { name: 'Open due date calendar' }));
-    const year = screen.getByRole('spinbutton', { name: 'Calendar year' });
-    await userEvent.clear(year);
-    await userEvent.type(year, '2028{Enter}');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Calendar month' }), '1');
-    await userEvent.click(screen.getByRole('gridcell', { name: 'Tuesday, February 29, 2028' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Choose year/ }));
+    const year = new Date().getFullYear();
+    await userEvent.click(screen.getByRole('radio', { name: String(year) }));
+    await userEvent.click(screen.getByRole('button', { name: /^Choose month/ }));
+    await userEvent.click(screen.getByRole('radio', { name: 'February' }));
+    await userEvent.click(
+      screen.getByRole('gridcell', { name: new RegExp('February 1, ' + year + '$') }),
+    );
     await choose('Assignee', 'Lee Mason');
     await choose('Priority', 'High');
     expect(createTask).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
     expect(createTask).toHaveBeenCalledWith('5', 'Review draft', {
       description: 'Letter to the board',
-      due_date: '2028-02-29',
+      due_date: `${year}-02-01`,
       assignee: 8,
       priority: 'High',
     });

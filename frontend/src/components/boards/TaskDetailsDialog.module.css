@@ -66,6 +66,13 @@
   gap: 14px;
 }
 
+.paired :global(.task-field .MuiInputLabel-root) {
+  position: static;
+  transform: none;
+  max-width: none;
+  line-height: 1.4375em;
+}
+
 .record {
   border: 1px solid var(--rule);
   border-radius: 9px;

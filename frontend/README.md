@@ -87,7 +87,7 @@ Board management lives in the right sidebar. Open the Board list, use a board ro
 
 By default, tapping a task title toggles completion. Turn on **Settings → Views → Descriptive Tasks** to open the editable details when tapping a title. The checkbox toggles completion in either mode. **Add New** and **Rename** work inline. Enabling the modal also provides a **Details** button during quick add.
 
-In the modal, Title and Description each have their own row. Assignee and Priority share the next row, followed by Status and Due date. Priority starts unset and can be Low, Medium, or High. The due-date calendar lets you choose a day, jump to Today, or clear the date. On existing tasks, text saves when the field loses focus and selections save immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure.
+In the modal, Title and Description each have their own row. Assignee and Priority share the next row, followed by Status and Due date. Priority starts unset and can be Low, Medium, or High. In the due-date calendar, open the month or year menu to navigate, then choose a day to set the due date. The footer offers Today and Clear date. On existing tasks, text saves when the field loses focus and selections save immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure.
 
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The API also supports `In Progress`.
 

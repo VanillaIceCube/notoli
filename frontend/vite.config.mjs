@@ -9,7 +9,6 @@ const nodeTests = [
   'src/services/authentication/authApiClient.test.js',
   'src/services/notifications/notificationApiClient.test.js',
   'src/utils/navigation.test.js',
-  'src/test-helpers/fixtures.test.js',
 ];
 
 export default defineConfig({

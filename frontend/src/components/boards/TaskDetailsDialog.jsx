@@ -18,7 +18,7 @@ import {
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
-import TaskDueDateField from './TaskDueDateField';
+import AppDatePicker from '../app-core/AppDatePicker';
 import styles from './TaskDetailsDialog.module.css';
 
 const defaults = {
@@ -297,10 +297,15 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
                 </MenuItem>
               ))}
             </Field>
-            <TaskDueDateField
+            <AppDatePicker
+              label="Due date"
               value={values.due_date}
               disabled={isNew && saving}
               onChange={(date) => edit('due_date', date, true)}
+              textFieldProps={{
+                className: 'task-field',
+                slotProps: { inputLabel: { shrink: true }, input: { notched: false } },
+              }}
             />
           </div>
         </form>

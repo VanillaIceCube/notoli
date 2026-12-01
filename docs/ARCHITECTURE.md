@@ -31,7 +31,7 @@ When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliA
 | `docker/` | Frontend production and hot-swap Dockerfiles, each with a matching `.dockerignore`, use `frontend/` as the build context. `nginx.conf` serves the built UI. Update its allowed browser paths when adding a route that users can open directly. |
 | `public/` | Public web assets, such as the manifest and the browser icon referenced by `index.html`. Put connector listing art in `backend/apps/mcp/chatgpt/assets/`. |
 | `src/` | `index.jsx` mounts React, `App.jsx` composes routes, providers and the shell, and `theme.js` defines Material UI settings and global styles through `CssBaseline`. Keep a page's layout with its component. |
-| `src/components/app-core/` | Cross-app UI such as the auth form, route guard, header and notifications menu. |
+| `src/components/app-core/` | Cross-app UI such as the auth form, route guard, header, notifications menu and [date picker](../frontend/src/components/app-core/AppDatePicker.jsx). Task Details supplies its due-date label and save handler. |
 | `src/components/app/` | Notoli's shell-level board redirect, navigation drawer, sharing and settings dialogs. `VisibilitySettings.jsx` manages personal board and list visibility inside the settings dialog. |
 | `src/components/boards/` | Reusable pieces inside board and list pages, including the page shell, inline editor, row menu, sortable rows and pull indicator. |
 | `src/pages/authentication/` | Route-level login, registration and recovery screens. Register new route paths in `App.jsx`. |
@@ -51,7 +51,9 @@ When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliA
 
 In `frontend/src/`, organize `components/`, `pages/`, `hooks/` and `services/` one folder deep by purpose. Keep related modules and their tests together. Use lowercase folder names with hyphens between words. Use PascalCase `.jsx` for components and pages, `useName.js` for hooks, and `.js` for plain client or state logic. Shared styles belong in the Material UI theme. A component that needs its own stylesheet imports a sibling `Name.module.css` with the same basename. [Frontend style guide](../frontend/README.md#-style-guide)
 
-Give each JavaScript or JSX source module in `frontend/src/` a sibling `Name.test.js` or `Name.test.jsx`, including the theme and test helpers. Match the basename so a contributor can find coverage beside the implementation. Use page suites for interactions that cross components, such as a server response updating an open task dialog. Vitest runs the listed DOM-independent suites in Node and the rest in jsdom. [Task details tests](../frontend/src/components/boards/TaskDetailsDialog.test.jsx) · [List tasks tests](../frontend/src/pages/boards/ListTasksPage.test.jsx) · [Vitest configuration](../frontend/vite.config.mjs)
+Keep each API client in its feature's `src/services/<feature>/` folder. For example, board and task requests live in `src/services/boards/notoliApiClient.js`. Shared HTTP transport, token refresh, and response handling belong in `src/services/http/`. [Board API client](../frontend/src/services/boards/notoliApiClient.js) · [HTTP transport](../frontend/src/services/http/requestClient.js)
+
+Give application modules under `frontend/src/` a sibling `Name.test.js` or `Name.test.jsx`. The sibling-test rule excludes `src/theme.js` and everything in `src/test-helpers/`. Component and page suites exercise the theme and helpers through the UI. Use page suites for interactions that cross components, such as a server response updating an open task dialog. Vitest runs the listed DOM-independent suites in Node and the rest in jsdom. [Task details tests](../frontend/src/components/boards/TaskDetailsDialog.test.jsx) · [List tasks tests](../frontend/src/pages/boards/ListTasksPage.test.jsx) · [Vitest configuration](../frontend/vite.config.mjs)
 
 <a id="backend"></a>
 

@@ -309,6 +309,7 @@ describe('BoardListsPage', () => {
       }),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('list-list')).toHaveStyle('gap: 8px');
+    expect(screen.getByTestId('list-row-10')).toHaveStyle({ minHeight: '42px' });
     const normalRowStartPixels = collectRowStartPixels(screen.getByTestId('list-list'), [
       'list-row-10',
       'list-row-11',

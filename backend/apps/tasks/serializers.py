@@ -92,7 +92,10 @@ class TaskSerializer(serializers.ModelSerializer):
         model = Task
         fields = "__all__"
         read_only_fields = ("created_by",)
-        extra_kwargs = {"board": {"required": False}}
+        extra_kwargs = {
+            "board": {"required": False},
+            "priority": {"allow_blank": False},
+        }
 
     def get_assignee_name(self, obj):
         return display_name(obj.assignee) if obj.assignee_id else None

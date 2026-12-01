@@ -31,7 +31,7 @@ CHANGE_REJECTED = (
 
 
 # Closed transport policy: unknown fields cannot become ownership or membership edits.
-NULLABLE_TASK_FIELDS = ("due_date", "assignee")
+NULLABLE_TASK_FIELDS = ("due_date", "assignee", "priority")
 TASK_FIELDS = ("text", "description", *NULLABLE_TASK_FIELDS)
 ROUTINE = {
     "set_visibility": ("kind", "item_id", "visible"),

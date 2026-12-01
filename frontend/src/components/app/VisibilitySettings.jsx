@@ -4,7 +4,7 @@ import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
 import WebOutlined from '@mui/icons-material/WebOutlined';
 import { fetchVisibility, saveVisibility } from '../../services/boards/notoliApiClient';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
-import styles from './SettingsDialog.module.css';
+import styles from './VisibilitySettings.module.css';
 
 export default function VisibilitySettings({ active, onChange }) {
   const isCurrentSession = useSessionGuard();
@@ -78,13 +78,12 @@ export default function VisibilitySettings({ active, onChange }) {
     const isBoard = kind === 'board';
     const key = `${kind}-${item.id}`;
     return (
-      <label key={key} className={isBoard ? styles.row : `${styles.row} ${styles.listRow}`}>
+      <label key={key} className={isBoard ? 'settings-row' : `settings-row ${styles.listRow}`}>
         <span className={styles.itemName}>
           {isBoard ? <WebOutlined /> : <FormatListBulleted />}
           {item.name}
         </span>
         <input
-          className={styles.switchControl}
           type="checkbox"
           role="switch"
           aria-label={`Show ${kind} ${item.name}`}
@@ -105,7 +104,7 @@ export default function VisibilitySettings({ active, onChange }) {
     listsByBoard.get(list.board_id).push(list);
   }
   return (
-    <DialogContent className={styles.content}>
+    <DialogContent className="settings-content">
       {error && (
         <Alert
           severity="error"
@@ -117,7 +116,7 @@ export default function VisibilitySettings({ active, onChange }) {
       {!inventory && !error && <Typography role="status">Loading…</Typography>}
       {inventory?.boards.length === 0 && <Typography>No boards yet.</Typography>}
       {inventory?.boards.map((board) => (
-        <div key={board.id} className={styles.panel}>
+        <div key={board.id} className="settings-panel">
           {row('board', board)}
           {listsByBoard
             .get(board.id)

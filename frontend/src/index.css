@@ -1,5 +1,0 @@
-/* Platform font rendering; palette, typography and MUI defaults live in theme.js. */
-body {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}

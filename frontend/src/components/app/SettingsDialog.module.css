@@ -33,12 +33,7 @@
 .paper .title {
   flex: 1;
   padding: 0;
-  font: inherit;
-  font-size: 1.375rem;
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.035em;
-  color: var(--page-background);
 }
 
 .titleIcon {
@@ -67,65 +62,22 @@
   overflow: clip;
 }
 
-.paper .content {
-  display: grid;
-  gap: 16px;
-  padding: 16px var(--gutter) 20px;
-}
-
-.groupTitle,
-.itemName {
+.groupTitle {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-
-.groupTitle {
   margin: 0 0 7px;
   font-size: 0.8125rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
 }
 
-.groupTitle svg,
-.itemName svg {
+.groupTitle svg {
   flex: none;
   font-size: 16px;
 }
 
-.panel {
-  min-width: 0;
-  padding-inline: clamp(8px, 2.5vw, 13px);
-  border: 1px solid var(--rule);
-  border-radius: 11px;
-  background: var(--inset);
-}
-
-.panel .row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 0;
-  border-radius: 0;
-  color: inherit;
-  font: inherit;
-  font-size: 0.9375rem;
-  line-height: 1.35;
-  font-weight: 650;
-  letter-spacing: normal;
-  text-transform: none;
-  text-align: start;
-  cursor: pointer;
-}
-
-.row + .row {
-  border-top: 1px solid var(--rule);
-}
-
-.panel .timingRow {
+.paper .timingRow:global(.settings-row) {
   flex-wrap: wrap;
   gap: 4px 8px;
   cursor: default;
@@ -144,11 +96,11 @@
   color: inherit;
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: normal;
 }
 
-.paper .panel .timing :global(.MuiSelect-select) {
+.paper .timingRow .timing :global(.MuiSelect-select) {
   min-height: 0;
   padding: 7px 24px 7px 9px;
 }
@@ -178,74 +130,16 @@
   font-size: 0.875rem;
 }
 
-.switchControl {
-  appearance: none;
-  flex: none;
-  width: 39px;
-  height: 23px;
-  margin: 0;
-  padding: 2px;
-  border: 1px solid color-mix(in srgb, var(--surface-text) 70%, var(--inset));
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--surface-text) 23%, var(--inset));
-  cursor: pointer;
-}
-
-.switchControl::before {
-  content: '';
-  display: block;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: var(--surface-background);
-  box-shadow: inset 0 0 0 1px var(--surface-text);
-}
-
-.switchControl:checked {
-  border-color: var(--surface-text);
-  background: var(--surface-text);
-}
-
-.switchControl:checked::before {
-  transform: translateX(16px);
-}
-
-.switchControl:focus-visible {
-  outline: 2px solid var(--surface-text);
-  outline-offset: 2px;
-}
-
-.switchControl:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.itemName {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.panel .listRow {
-  padding-inline-start: 16px;
-  font-weight: 400;
-}
-
 @media (max-width: 400px) {
-  .panel .row {
-    font-size: 0.875rem;
-  }
-
-  .panel .timingRow {
+  .paper .timingRow:global(.settings-row) {
     column-gap: 4px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
   }
 
   .timingRow .timing {
     font-size: 0.8125rem;
   }
 
-  .paper .panel .timing :global(.MuiSelect-select) {
+  .paper .timingRow .timing :global(.MuiSelect-select) {
     padding-inline: 5px 18px;
   }
 
@@ -271,15 +165,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .switchControl::before {
-    transition: transform 140ms ease-out;
-  }
-
   .frame {
     transition: height 260ms cubic-bezier(0.2, 0, 0.2, 1);
   }
 
-  .frame .content {
+  .frame :global(.MuiDialogContent-root) {
     animation: settings-enter 180ms ease-out both;
   }
 }
@@ -290,14 +180,5 @@
   }
   to {
     opacity: 1;
-  }
-}
-
-@media (forced-colors: active) {
-  .switchControl {
-    appearance: auto;
-  }
-  .switchControl::before {
-    display: none;
   }
 }

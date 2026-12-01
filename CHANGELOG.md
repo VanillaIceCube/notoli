@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-11-30
+
+### Added
+
+- Tasks have an optional Low, Medium, or High priority in the app, REST API, and MCP. Task Details pairs Assignee with Priority and Status with Due date.
+
+### Fixed
+
+- Changing a preference in Settings now keeps the other controls steady and usable, including while earlier changes are saving.
+
+### Changed
+
+- Ticket Record displays a plain dash (`-`) for missing values.
+- Settings uses a bold dialog title, semibold section headings, and medium-weight option labels.
+- Task Details uses a themed due-date calendar on desktop and phone, with shortcuts for Today and Clear date.
+- Shared board rows and form controls use the Material UI theme. Component-specific styles live in matching CSS modules, and every JavaScript and JSX source module under `frontend/src/` has a matching test suite.
+
 ## 2026-11-29
 
 ### Added

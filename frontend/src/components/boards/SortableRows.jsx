@@ -16,12 +16,11 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Box, Collapse, Fade, Typography, useMediaQuery } from '@mui/material';
+import { Box, Collapse, Fade, Paper, Typography, useMediaQuery } from '@mui/material';
 import Divider from '@mui/material/Divider';
+import styles from './SortableRows.module.css';
 
 export const SORTABLE_ROW_VERTICAL_GAP = '8px';
-export const SORTABLE_ROW_ROW_MIN_HEIGHT = 42;
-export const SORTABLE_ROW_FOOTPRINT_HEIGHT = 52;
 const VERTICAL_REORDER_DRAG_MODIFIERS = [
   ({ transform }) => ({
     ...transform,
@@ -39,8 +38,6 @@ const listStyle = {
   flexDirection: 'column',
   gap: SORTABLE_ROW_VERTICAL_GAP,
 };
-
-const dividerSx = { borderBottomWidth: 2, bgcolor: 'var(--surface-text)' };
 
 const visibilityDuration = 220;
 
@@ -105,30 +102,15 @@ export default function SortableRows({
   );
 
   const emptyState = (
-    <Typography
+    <Paper
       data-testid={`${testIdPrefix}-empty-state`}
-      variant="body1"
-      align="center"
-      sx={{
-        fontWeight: 'bold',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-
-        // Match one rendered row: 42px row + 8px list gap + 2px divider.
-        minHeight: SORTABLE_ROW_FOOTPRINT_HEIGHT,
-
-        boxSizing: 'border-box',
-        px: 2,
-        borderRadius: 1,
-        borderBottom: '2px solid var(--surface-text)',
-        bgcolor: 'var(--surface-background)',
-        color: 'var(--surface-text)',
-        fontSize: '1.1rem',
-      }}
+      variant="boardRow"
+      className={styles.emptyState}
     >
-      {emptyMessage}
-    </Typography>
+      <Typography variant="boardRowTitle" align="center">
+        {emptyMessage}
+      </Typography>
+    </Paper>
   );
 
   if (allRows?.length && !isReordering && !reduceMotion) {
@@ -138,7 +120,7 @@ export default function SortableRows({
         {allRows.map((row) => (
           <VisibilityRow key={row.id} visible={visibleIds.has(row.id)}>
             {renderRow(row)}
-            <Divider sx={dividerSx} />
+            <Divider variant="strong" />
           </VisibilityRow>
         ))}
         <VisibilityRow visible={!rows.length}>{emptyState}</VisibilityRow>
@@ -166,7 +148,7 @@ export default function SortableRows({
                     style={listStyle}
                   >
                     {renderRow(row, handleProps)}
-                    <Divider sx={dividerSx} />
+                    <Divider variant="strong" />
                   </Box>
                 )}
               </SortableRow>
@@ -182,7 +164,7 @@ export default function SortableRows({
       {rows.map((row) => (
         <React.Fragment key={row.id}>
           {renderRow(row)}
-          <Divider sx={dividerSx} />
+          <Divider variant="strong" />
         </React.Fragment>
       ))}
     </Box>

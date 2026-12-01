@@ -107,6 +107,62 @@ test('closing during a save returns the confirmed preference to the checklist', 
   await waitFor(() => expect(onAfterClose).toHaveBeenCalledWith(saved));
 });
 
+test('keeps controls usable and shows the latest choices while earlier saves finish', async () => {
+  const user = userEvent.setup();
+  const first = Promise.withResolvers();
+  const second = Promise.withResolvers();
+  const last = Promise.withResolvers();
+  saveSettings
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise)
+    .mockReturnValueOnce(last.promise);
+  const onClose = vi.fn();
+  render(<SettingsDialog open onClose={onClose} />);
+  const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });
+  const timing = screen.getByRole('combobox', { name: /Auto-hide/ });
+  await waitFor(() => expect(toggle).toBeEnabled());
+
+  await user.click(toggle);
+  expect(timing).not.toHaveAttribute('aria-disabled', 'true');
+  await user.click(timing);
+  await user.click(screen.getByRole('option', { name: '5 min' }));
+  expect(toggle).toBeEnabled();
+  await user.click(toggle);
+  await user.click(screen.getByRole('button', { name: 'Close settings' }));
+  expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ descriptive_task_modal: true });
+  expect(toggle).not.toBeChecked();
+  expect(timing).toHaveTextContent('5 min');
+
+  await act(async () => first.resolve({ descriptive_task_modal: true, auto_hide_timing: 'off' }));
+  expect(saveSettings).toHaveBeenNthCalledWith(2, { auto_hide_timing: '5m' });
+  expect(toggle).not.toBeChecked();
+  expect(timing).toHaveTextContent('5 min');
+  await act(async () => second.reject(new Error('offline')));
+  expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t save');
+  expect(saveSettings).toHaveBeenNthCalledWith(3, { descriptive_task_modal: false });
+  expect(timing).toHaveTextContent('Off');
+  expect(toggle).not.toBeChecked();
+
+  await act(async () => last.resolve({ descriptive_task_modal: false, auto_hide_timing: 'off' }));
+  expect(onClose).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Close settings' }));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+test('does not send queued account preferences after the session unmounts', async () => {
+  const user = userEvent.setup();
+  const first = Promise.withResolvers();
+  saveSettings.mockReturnValueOnce(first.promise);
+  const { unmount } = render(<SettingsDialog open />);
+  const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  await user.click(toggle);
+  await user.click(toggle);
+  unmount();
+  await act(async () => first.resolve({ descriptive_task_modal: true, auto_hide_timing: 'off' }));
+  expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ descriptive_task_modal: true });
+});
+
 test('keeps the dialog mounted and moves focus when switching settings views', async () => {
   const { rerender } = render(<SettingsDialog open visibilityOpen={false} />);
   const dialog = screen.getByRole('dialog', { name: 'Settings' });

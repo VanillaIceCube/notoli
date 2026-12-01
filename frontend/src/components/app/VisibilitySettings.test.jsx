@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fetchVisibility, saveVisibility } from '../../services/boards/notoliApiClient';
 import SettingsDialog from './SettingsDialog';
+import VisibilitySettings from './VisibilitySettings';
 
 vi.mock('../../services/boards/notoliApiClient', () => ({
   fetchSettings: vi.fn(async () => ({ auto_hide_timing: 'off' })),
@@ -59,7 +60,7 @@ test('keeps other switches interactive while one visibility preference is saving
     .mockReturnValueOnce(slowSave.promise)
     .mockResolvedValueOnce({ ...second, visible: false });
   const onChange = vi.fn();
-  render(<SettingsDialog open visibilityOpen onClose={vi.fn()} onVisibilityChange={onChange} />);
+  render(<VisibilitySettings active onChange={onChange} />);
   const ideas = await screen.findByRole('switch', { name: 'Show list Ideas' });
   const notes = screen.getByRole('switch', { name: 'Show list Notes' });
   await user.click(ideas);
@@ -78,9 +79,7 @@ test('can restore a list hidden elsewhere after returning to Settings', async ()
   const list = { id: 2, name: 'Notes', board_id: 1, visible: true };
   fetchVisibility.mockImplementation(async () => ({ boards: [board], lists: [{ ...list }] }));
   saveVisibility.mockImplementation(async (_kind, _id, visible) => ({ ...list, visible }));
-  const settings = (active) => (
-    <SettingsDialog open visibilityOpen={active} onVisibilityChange={vi.fn()} />
-  );
+  const settings = (active) => <VisibilitySettings active={active} onChange={vi.fn()} />;
   const { rerender } = render(settings(true));
   const name = 'Show list Notes';
   expect(await screen.findByRole('switch', { name })).toBeChecked();
@@ -107,9 +106,7 @@ test('a delayed refresh cannot overwrite a newer switch save', async () => {
     .mockResolvedValueOnce({ boards: [hidden], lists: [] });
   saveVisibility.mockResolvedValueOnce(hidden);
   const onChange = vi.fn();
-  const settings = (active) => (
-    <SettingsDialog open visibilityOpen={active} onVisibilityChange={onChange} />
-  );
+  const settings = (active) => <VisibilitySettings active={active} onChange={onChange} />;
   const { rerender } = render(settings(true));
   const name = 'Show board Studio';
   expect(await screen.findByRole('switch', { name })).toBeChecked();

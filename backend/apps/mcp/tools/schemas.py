@@ -4,6 +4,7 @@ from pydantic import JsonValue
 from typing_extensions import NotRequired, TypedDict
 
 from apps.settings.models import Settings
+from apps.tasks.models import TaskPriority
 
 
 class ResultMetadata(TypedDict, total=False):
@@ -49,6 +50,7 @@ class Task(ResultMetadata):
     text: str
     description: str
     due_date: NotRequired[str | None]
+    priority: NotRequired[TaskPriority | None]
     assignee: NotRequired[int | None]
     assignee_name: NotRequired[str | None]
     created_by: NotRequired[int]

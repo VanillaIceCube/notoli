@@ -114,7 +114,7 @@ values matching multiple accounts, including username/email collisions and case
 variants; ask for an unambiguous alternative instead of selecting the first match.
 Normal sharing notifications are preserved.
 
-Both list and board task tools accept the title (`text`), `description`, `due_date` (`YYYY-MM-DD`), and `assignee` (a board member’s user ID). Task reads return the assignee name and the creator and last editor IDs, display names, and timestamps. The authenticated user supplies the last editor on a task write. Omit fields to preserve them on update. Send `""` to clear the description or `null` to clear a date or assignee.
+The create and update tools for list and board tasks accept the title (`text`), `description`, `due_date` (`YYYY-MM-DD`), `assignee` (a board member’s user ID), and `priority` (`Low`, `Medium`, or `High`). Task reads return the priority, assignee name, and the creator and last editor IDs, display names, and timestamps. The authenticated user supplies the last editor on a task write. Omit fields to preserve them on update. Send `""` to clear the description or `null` to clear the due date, assignee, or priority.
 
 Completing a task records the connected user. Task reads return `completed_by`, `completed_by_name`, and `completed_at`. Reopening the task clears all three. The closer is null for completions that predate attribution.
 

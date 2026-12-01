@@ -118,6 +118,12 @@ class List(models.Model):
         ordering = ["position", "created_at", "id"]
 
 
+class TaskPriority(models.TextChoices):
+    LOW = "Low"
+    MEDIUM = "Medium"
+    HIGH = "High"
+
+
 # A task can belong to multiple lists on its board.
 class Task(models.Model):
     STATUS_NOT_STARTED = "Not Started"
@@ -133,6 +139,9 @@ class Task(models.Model):
     text = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     due_date = models.DateField(blank=True, null=True)
+    priority = models.CharField(
+        max_length=6, choices=TaskPriority.choices, blank=True, null=True
+    )
     assignee = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

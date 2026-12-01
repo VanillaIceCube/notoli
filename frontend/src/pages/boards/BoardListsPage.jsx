@@ -2,7 +2,7 @@ import useSession, { useSessionGuard } from '../../hooks/authentication/useSessi
 // BoardListsPage loads one board's lists and plugs board-specific CRUD/navigation into board UI.
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
-import { Box, Button, IconButton, Typography } from '@mui/material';
+import { Button, IconButton, Paper, Typography } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
@@ -10,10 +10,7 @@ import { useNavigate, useParams } from 'react-router';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
-import SortableRows, {
-  SORTABLE_ROW_ROW_MIN_HEIGHT,
-  DRAG_HANDLE_TOUCH_STYLE,
-} from '../../components/boards/SortableRows';
+import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from '../../components/boards/SortableRows';
 import {
   createList,
   deleteList,
@@ -25,28 +22,6 @@ import {
 } from '../../services/boards/notoliApiClient';
 import { rememberLastBoard } from '../../services/boards/lastBoard';
 import { usePullToRefresh } from '../../hooks/boards/usePullToRefresh';
-
-const rowSx = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  background: 'var(--surface-background)',
-  color: 'var(--surface-text)',
-  borderRadius: 1,
-  width: '100%',
-  minHeight: SORTABLE_ROW_ROW_MIN_HEIGHT,
-  boxSizing: 'border-box',
-};
-
-const pageActionButtonSx = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'left',
-  background: 'var(--surface-background)',
-  color: 'var(--surface-text)',
-};
-
-const rowTitleSx = { fontSize: '1.1rem', textAlign: 'left' };
 
 export default function BoardListsPage({
   active = true,
@@ -261,34 +236,31 @@ export default function BoardListsPage({
 
     if (isReordering) {
       return (
-        <Box data-testid={`list-reorder-row-${list.id}`} sx={{ ...rowSx, px: 1, py: 0.5 }}>
-          <Typography
-            variant="body1"
-            sx={[
-              {
-                fontWeight: 'bold',
-              },
-              ...(Array.isArray(rowTitleSx) ? rowTitleSx : [rowTitleSx]),
-            ]}
-          >
+        <Paper
+          data-testid={`list-reorder-row-${list.id}`}
+          variant="boardRow"
+          sx={{ px: 1, py: 0.5 }}
+        >
+          <Typography variant="boardRowTitle" align="left">
             {list.name}
           </Typography>
           <IconButton
             size="small"
             aria-label={`Drag ${list.name}`}
             data-testid={`list-drag-handle-${list.id}`}
-            sx={{ color: 'var(--surface-text)', cursor: 'grab' }}
+            color="inherit"
+            sx={{ cursor: 'grab' }}
             style={DRAG_HANDLE_TOUCH_STYLE}
             {...handleProps}
           >
             <DragIndicator />
           </IconButton>
-        </Box>
+        </Paper>
       );
     }
 
     return (
-      <Box data-testid={`list-row-${list.id}`} sx={rowSx}>
+      <Paper data-testid={`list-row-${list.id}`} variant="boardRow">
         <Button
           variant="text"
           data-pull-refresh-start="true"
@@ -296,7 +268,6 @@ export default function BoardListsPage({
           sx={{
             flexGrow: 1,
             justifyContent: 'flex-start',
-            color: 'var(--surface-text)',
             textTransform: 'none',
           }}
           onClick={() =>
@@ -305,15 +276,7 @@ export default function BoardListsPage({
             })
           }
         >
-          <Typography
-            variant="body1"
-            sx={[
-              {
-                fontWeight: 'bold',
-              },
-              ...(Array.isArray(rowTitleSx) ? rowTitleSx : [rowTitleSx]),
-            ]}
-          >
+          <Typography variant="boardRowTitle" align="left">
             {list.name}
           </Typography>
         </Button>
@@ -321,11 +284,11 @@ export default function BoardListsPage({
           size="small"
           aria-label={`List actions for ${list.name}`}
           onClick={(event) => openActionMenu(event, list)}
-          sx={{ color: 'var(--surface-text)' }}
+          color="inherit"
         >
           <MoreVert />
         </IconButton>
-      </Box>
+      </Paper>
     );
   };
 
@@ -349,33 +312,14 @@ export default function BoardListsPage({
           testIdPrefix="list"
         />
         {isReordering ? (
-          <Button variant="text" sx={pageActionButtonSx} onClick={() => setIsReordering(false)}>
-            <Typography
-              variant="body1"
-              align="center"
-              sx={{
-                fontWeight: 'bold',
-                fontSize: '1.1rem',
-              }}
-            >
+          <Button variant="boardRowAction" onClick={() => setIsReordering(false)}>
+            <Typography variant="boardRowTitle" align="center">
               Done Reordering
             </Typography>
           </Button>
         ) : !isAdding ? (
-          <Button
-            variant="text"
-            sx={pageActionButtonSx}
-            startIcon={<Add />}
-            onClick={() => setIsAdding(true)}
-          >
-            <Typography
-              variant="body1"
-              align="center"
-              sx={{
-                fontWeight: 'bold',
-                fontSize: '1.1rem',
-              }}
-            >
+          <Button variant="boardRowAction" startIcon={<Add />} onClick={() => setIsAdding(true)}>
+            <Typography variant="boardRowTitle" align="center">
               Add New
             </Typography>
           </Button>

@@ -1,7 +1,6 @@
 .paper:global(.MuiDialog-paper) {
   --gutter: clamp(16px, 4vw, 25px);
   --rule: color-mix(in srgb, var(--surface-text) 32%, transparent);
-  --editable: color-mix(in srgb, var(--surface-background) 70%, var(--page-text));
   box-sizing: border-box;
   width: min(490px, calc(100% - 28px));
   max-width: calc(100% - 28px);
@@ -65,42 +64,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-}
-
-.form .field {
-  min-width: 0;
-}
-
-.form .label {
-  align-self: start;
-  margin-bottom: 5px;
-  color: var(--surface-text);
-  font-size: 0.85rem;
-  font-weight: 650;
-}
-
-.form .input {
-  min-height: 42px;
-  border-radius: 8px;
-  background: var(--editable);
-  color: var(--surface-text);
-  font-size: 1rem;
-}
-
-.form .input:not(:global(.Mui-disabled)) fieldset {
-  border-color: color-mix(in srgb, var(--surface-text) 70%, transparent);
-}
-
-.form .input:focus-within {
-  background: color-mix(in srgb, var(--surface-background) 50%, var(--page-text));
-}
-
-.form .input:focus-within fieldset {
-  border-color: var(--surface-text);
-}
-
-.form .input input {
-  min-width: 0;
 }
 
 .record {
@@ -193,11 +156,11 @@
     gap: 8px;
   }
 
-  .paired .input :global(.MuiSelect-select) {
+  .paired :global(.MuiOutlinedInput-root .MuiSelect-select) {
     padding-inline: 8px 26px;
   }
 
-  .paired .input :global(.MuiSelect-icon) {
+  .paired :global(.MuiOutlinedInput-root .MuiSelect-icon) {
     right: 3px;
   }
 }
@@ -208,12 +171,11 @@
     min-height: 44px;
   }
 
-  .form .input,
   .toggle {
     min-height: 44px;
   }
 
-  .form .input :global(.MuiSelect-select) {
+  .paired :global(.MuiOutlinedInput-root .MuiSelect-select) {
     box-sizing: border-box;
     min-height: 44px;
   }

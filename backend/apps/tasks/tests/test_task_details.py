@@ -16,6 +16,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
             "description": "Include the estimate.",
             "due_date": "2028-02-29",
             "assignee": self.owner.pk,
+            "priority": "High",
         }
         response = self.client.post(
             "/api/tasks/", {"list": self.list.pk, **details}, format="json"
@@ -38,14 +39,19 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         )
         self.assertEqual(response.data["assignee_name"], self.collaborator.username)
         self.assertEqual(response.data["due_date"], "2028-02-29")
+        self.assertEqual(response.data["priority"], "High")
         response = self.client.patch(
-            url, {"description": "", "assignee": None}, format="json"
+            url, {"description": "", "assignee": None, "priority": "Low"}, format="json"
         )
+        self.assertEqual(response.data["priority"], "Low")
         self.assertEqual(response.data["due_date"], "2028-02-29")
         self.assertIsNone(response.data["assignee_name"])
         self.assertEqual(response.data["description"], "")
-        response = self.client.patch(url, {"due_date": None}, format="json")
+        response = self.client.patch(
+            url, {"due_date": None, "priority": None}, format="json"
+        )
         self.assertIsNone(response.data["due_date"])
+        self.assertIsNone(self.client.get(url).data["priority"])
         self.assertEqual(response.data["text"], "Review proposal")
         self.assertTrue(self.list.tasks.filter(pk=ticket["id"]).exists())
 
@@ -110,7 +116,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         self.task.refresh_from_db()
         self.assertEqual(self.task.completed_at, previous_time)
 
-    def test_invalid_schedule_and_ineligible_assignees_leave_task_unchanged(self):
+    def test_invalid_detail_values_leave_task_unchanged(self):
         self.task_only_collaborator.is_active = False
         self.task_only_collaborator.save()
         self.board.collaborators.add(self.task_only_collaborator)
@@ -121,6 +127,8 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
             [user["id"] for user in options], [self.owner.pk, self.collaborator.pk]
         )
         for field, bad_value in (
+            ("priority", "Urgent"),
+            ("priority", ""),
             ("due_date", "2027-02-29"),
             ("due_date", "2028-02-29T23:00:00Z"),
             ("due_time", "09:00"),
@@ -143,6 +151,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         )
         self.task.refresh_from_db()
         self.assertIsNone(self.task.assignee_id)
+        self.assertIsNone(self.task.priority)
         self.assertEqual(self.task.text, "Owner Task")
 
     def test_removing_member_clears_only_assignments_on_boards_they_leave(self):

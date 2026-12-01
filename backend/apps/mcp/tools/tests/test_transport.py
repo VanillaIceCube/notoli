@@ -250,6 +250,7 @@ class MCPToolTransportTests(TransactionTestCase):
                         "add_task", {"list_id": board_list.pk, "text": "HTTP task"}
                     )
                     self.assertFalse(created.get("isError"), created)
+                    self.assertIsNone(created["structuredContent"]["priority"])
                     task_id = created["structuredContent"]["id"]
                     for add, edit, scope in (
                         ("add_task", "update_task", {"list_id": board_list.pk}),
@@ -262,6 +263,7 @@ class MCPToolTransportTests(TransactionTestCase):
                         details = {
                             "due_date": "2028-02-29",
                             "assignee": self.user.pk,
+                            "priority": "Medium",
                         }
                         added = await invoke(
                             add, {**scope, **details, "text": "Scheduled item"}
@@ -274,6 +276,9 @@ class MCPToolTransportTests(TransactionTestCase):
                             edit, {**target_task, "description": "New context"}
                         )
                         self.assertEqual(
+                            edited["structuredContent"]["priority"], "Medium"
+                        )
+                        self.assertEqual(
                             edited["structuredContent"]["assignee"], self.user.pk
                         )
                         self.assertEqual(
@@ -284,10 +289,17 @@ class MCPToolTransportTests(TransactionTestCase):
                         )
                         self.assertTrue(invalid["isError"], invalid)
                         cleared = await invoke(
-                            edit, {**target_task, "due_date": None, "assignee": None}
+                            edit,
+                            {
+                                **target_task,
+                                "due_date": None,
+                                "assignee": None,
+                                "priority": None,
+                            },
                         )
                         for field in (
                             "due_date",
+                            "priority",
                             "assignee",
                             "assignee_name",
                         ):

@@ -18,6 +18,7 @@ import {
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
+import TaskDueDateField from './TaskDueDateField';
 import styles from './TaskDetailsDialog.module.css';
 
 const defaults = {
@@ -25,13 +26,15 @@ const defaults = {
   description: '',
   status: 'Not Started',
   assignee: null,
+  priority: null,
   due_date: null,
 };
 const statuses = ['Not Started', 'In Progress', 'Complete'];
+const priorities = ['Low', 'Medium', 'High'];
 const calendar = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-function RecordDate({ value }) {
-  return value ? <time dateTime={value}>{calendar.format(new Date(value))}</time> : '—';
+function formatRecordDate(value) {
+  return value ? <time dateTime={value}>{calendar.format(new Date(value))}</time> : null;
 }
 
 function RecordField({ label, children }) {
@@ -39,7 +42,7 @@ function RecordField({ label, children }) {
   return (
     <div>
       <dt id={id}>{label}</dt>
-      <dd aria-labelledby={id}>{children}</dd>
+      <dd aria-labelledby={id}>{children ?? '-'}</dd>
     </div>
   );
 }
@@ -48,8 +51,9 @@ function TicketRecord({ task, boardName, listName }) {
   const [expanded, setExpanded] = useState(false);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const id = useId();
-  const lists = task.lists?.map((list) => list.name).join(', ') ?? listName;
-  const unknownActor = task.id ? 'Not recorded' : '—';
+  const lists = task.lists
+    ? task.lists.map((list) => list.name).join(', ') || 'No lists'
+    : listName;
   return (
     <section className={styles.record}>
       <button
@@ -65,23 +69,15 @@ function TicketRecord({ task, boardName, listName }) {
       <div id={id} aria-hidden={!expanded}>
         <Collapse in={expanded} timeout={reduceMotion ? 0 : 220} unmountOnExit>
           <dl className={styles.facts}>
-            <RecordField label="Ticket ID">{task.id ?? '—'}</RecordField>
-            <RecordField label="Board">{boardName || task.board || '—'}</RecordField>
-            <RecordField label="Lists">{lists || 'No lists'}</RecordField>
-            <RecordField label="Created by">{task.created_by_name || unknownActor}</RecordField>
-            <RecordField label="Created at">
-              <RecordDate value={task.created_at} />
-            </RecordField>
-            <RecordField label="Updated by">{task.updated_by_name || unknownActor}</RecordField>
-            <RecordField label="Updated at">
-              <RecordDate value={task.updated_at} />
-            </RecordField>
-            <RecordField label="Closed by">
-              {task.completed_by_name || (task.status === 'Complete' ? unknownActor : '—')}
-            </RecordField>
-            <RecordField label="Closed at">
-              <RecordDate value={task.completed_at} />
-            </RecordField>
+            <RecordField label="Ticket ID">{task.id}</RecordField>
+            <RecordField label="Board">{boardName || task.board}</RecordField>
+            <RecordField label="Lists">{lists}</RecordField>
+            <RecordField label="Created by">{task.created_by_name}</RecordField>
+            <RecordField label="Created at">{formatRecordDate(task.created_at)}</RecordField>
+            <RecordField label="Updated by">{task.updated_by_name}</RecordField>
+            <RecordField label="Updated at">{formatRecordDate(task.updated_at)}</RecordField>
+            <RecordField label="Closed by">{task.completed_by_name}</RecordField>
+            <RecordField label="Closed at">{formatRecordDate(task.completed_at)}</RecordField>
           </dl>
         </Collapse>
       </div>
@@ -93,21 +89,21 @@ function Field({ label, children, required, disabled, ...props }) {
   const id = useId();
   return (
     <FormControl
-      className={styles.field}
+      className="task-field"
       size="small"
       fullWidth
       required={required}
       disabled={disabled}
     >
-      <FormLabel className={styles.label} id={id + '-label'} htmlFor={id}>
+      <FormLabel id={id + '-label'} htmlFor={id}>
         {label}
       </FormLabel>
       {children ? (
-        <Select id={id} labelId={id + '-label'} className={styles.input} displayEmpty {...props}>
+        <Select id={id} labelId={id + '-label'} displayEmpty {...props}>
           {children}
         </Select>
       ) : (
-        <OutlinedInput id={id} className={styles.input} {...props} />
+        <OutlinedInput id={id} {...props} />
       )}
     </FormControl>
   );
@@ -224,7 +220,7 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
         </IconButton>
       </header>
       <DialogContent className={styles.content}>
-        <form id={formId} className={styles.form} onSubmit={submit}>
+        <form id={formId} onSubmit={submit}>
           <div className={styles.row}>
             <Field
               label="Title"
@@ -257,18 +253,6 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
           </div>
           <div className={styles.paired}>
             <Field
-              label="Status"
-              value={values.status}
-              disabled={isNew && saving}
-              onChange={(e) => edit('status', e.target.value, true)}
-            >
-              {statuses.map((status) => (
-                <MenuItem key={status} value={status}>
-                  {status}
-                </MenuItem>
-              ))}
-            </Field>
-            <Field
               label="Assignee"
               value={values.assignee ?? ''}
               disabled={roster.members === null || (isNew && saving)}
@@ -286,14 +270,37 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
                 </MenuItem>
               ))}
             </Field>
-          </div>
-          <div className={styles.row}>
             <Field
-              label="Due date"
-              type="date"
-              value={values.due_date ?? ''}
+              label="Priority"
+              value={values.priority ?? ''}
               disabled={isNew && saving}
-              onChange={(e) => edit('due_date', e.target.value || null, true)}
+              onChange={(e) => edit('priority', e.target.value || null, true)}
+            >
+              <MenuItem value="">No priority</MenuItem>
+              {priorities.map((priority) => (
+                <MenuItem key={priority} value={priority}>
+                  {priority}
+                </MenuItem>
+              ))}
+            </Field>
+          </div>
+          <div className={styles.paired}>
+            <Field
+              label="Status"
+              value={values.status}
+              disabled={isNew && saving}
+              onChange={(e) => edit('status', e.target.value, true)}
+            >
+              {statuses.map((status) => (
+                <MenuItem key={status} value={status}>
+                  {status}
+                </MenuItem>
+              ))}
+            </Field>
+            <TaskDueDateField
+              value={values.due_date}
+              disabled={isNew && saving}
+              onChange={(date) => edit('due_date', date, true)}
             />
           </div>
         </form>

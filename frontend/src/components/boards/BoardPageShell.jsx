@@ -47,7 +47,7 @@ export default function BoardPageShell({
               data-testid="board-page-title"
               sx={{
                 fontWeight: 'bold',
-                color: 'var(--surface-text)',
+                color: 'primary.main',
                 lineHeight: 1.235,
                 minHeight: '2.625rem',
               }}
@@ -65,7 +65,7 @@ export default function BoardPageShell({
             </Typography>
           )}
 
-          <Divider sx={{ borderBottomWidth: 2, marginBottom: 1, bgcolor: 'var(--surface-text)' }} />
+          <Divider variant="strong" sx={{ mb: 1 }} />
           {showContent && <Stack spacing={1}>{children}</Stack>}
         </Box>
       </Paper>

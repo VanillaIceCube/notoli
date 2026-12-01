@@ -21,6 +21,7 @@ import { useNavigate } from 'react-router';
 import useNotifications from '../../hooks/notifications/useNotifications';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
 import * as notificationApi from '../../services/notifications/notificationApiClient';
+import styles from './NotificationsMenu.module.css';
 
 function formatNotificationMessage(notification) {
   const listSuffix = notification.list_name ? ` in ${notification.list_name}.` : '';
@@ -98,14 +99,14 @@ export default function NotificationsMenu() {
               <Button
                 size="small"
                 disabled={actionPending || pendingIds.size > 0}
-                sx={{ color: 'var(--surface-text)', fontWeight: 'bold' }}
+                sx={{ fontWeight: 'bold' }}
                 onClick={unreadCount > 0 ? markAllRead : clearAll}
               >
                 {unreadCount > 0 ? 'Mark all read' : 'Clear all'}
               </Button>
             )}
           </Stack>
-          <Divider sx={{ my: 1, borderColor: 'rgba(0, 0, 0, 0.12)' }} />
+          <Divider sx={{ my: 1 }} />
           {notificationsLoading && (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
               <CircularProgress size={24} />
@@ -146,35 +147,17 @@ export default function NotificationsMenu() {
                     key={notification.id}
                     disablePadding
                     divider={index < notifications.length - 1}
-                    sx={{ borderColor: 'rgba(0, 0, 0, 0.12)' }}
                   >
                     <ListItemButton
                       disabled={actionPending || pendingIds.has(notification.id)}
                       dense
                       onClick={() => openNotification(notification)}
-                      sx={{
-                        alignItems: 'flex-start',
-                        borderRadius: 1,
-                        px: 1.5,
-                        py: 0.75,
-                        my: 0.125,
-                        bgcolor: notification.is_read ? 'transparent' : 'rgba(0, 0, 0, 0.06)',
-                      }}
+                      className={styles.row}
+                      data-unread={!notification.is_read || undefined}
                     >
                       <ListItemText
                         primary={notificationMessage}
                         secondary={notificationLocation || null}
-                        slotProps={{
-                          primary: {
-                            sx: {
-                              color: 'var(--surface-text)',
-                              fontWeight: notification.is_read ? 500 : 'bold',
-                            },
-                          },
-                          secondary: {
-                            sx: { color: 'var(--surface-text)', opacity: 0.8 },
-                          },
-                        }}
                       />
                       <Tooltip title="Clear notification">
                         <IconButton
@@ -185,14 +168,7 @@ export default function NotificationsMenu() {
                             event.stopPropagation();
                             clearNotification(notification.id);
                           }}
-                          sx={{
-                            width: 40,
-                            height: 40,
-                            ml: 1,
-                            alignSelf: 'center',
-                            flexShrink: 0,
-                            color: 'var(--surface-text)',
-                          }}
+                          className={styles.clear}
                         >
                           <ClearIcon fontSize="small" />
                         </IconButton>

@@ -110,7 +110,7 @@ and save the task and its ordered list membership in one transaction. The
 
 ### Task details
 
-Create tasks with a board or list ID and a required title (`text`, up to 255 characters). `description` accepts longer text and clears with an empty string. `due_date` is a calendar date (`YYYY-MM-DD`) and clears with `null`. Send a member’s user ID as `assignee`, or `null` to unassign. Board details include `eligible_assignees` with IDs and display names. Task reads include the assigned ID, `assignee_name`, and list memberships with IDs and names.
+Create tasks with a board or list ID and a required title (`text`, up to 255 characters). `description` accepts longer text and clears with an empty string. `priority` accepts `Low`, `Medium`, or `High` and defaults to `null`. Send `null` to clear it. `due_date` is a calendar date (`YYYY-MM-DD`) and clears with `null`. Send a member’s user ID as `assignee`, or `null` to unassign. Board details include `eligible_assignees` with IDs and display names. Task reads include the assigned ID, `assignee_name`, and list memberships with IDs and names.
 
 On a task PATCH, omitted fields keep their values. Each authenticated task save records its actor in read-only `updated_by` and `updated_by_name`, independently of the creator and closer. Historical updates and automatic changes without an identifiable actor have a null editor. Removing a member from a board clears their assignments there.
 

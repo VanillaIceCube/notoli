@@ -16,6 +16,7 @@ def task_result(task, list_id):
         "text": task.text,
         "description": task.description,
         "due_date": task.due_date.isoformat() if task.due_date else None,
+        "priority": task.priority,
         "assignee": task.assignee_id,
         "assignee_name": display_name(task.assignee) if task.assignee_id else None,
         "status": task.status,

@@ -17,6 +17,7 @@ import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import TuneRounded from '@mui/icons-material/TuneRounded';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import WebOutlined from '@mui/icons-material/WebOutlined';
+import { useSessionGuard } from '../../hooks/authentication/useSession';
 import { fetchSettings, saveSettings } from '../../services/boards/notoliApiClient';
 import styles from './SettingsDialog.module.css';
 import VisibilitySettings from './VisibilitySettings';
@@ -44,14 +45,16 @@ export default function SettingsDialog({
   onOpenVisibility,
   onVisibilityChange,
 }) {
-  const [settings, setSettings] = useState(null);
+  const isCurrentSession = useSessionGuard();
+  const [savedSettings, setSavedSettings] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [pendingChanges, setPendingChanges] = useState([]);
   const [error, setError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const pendingSaveRef = useRef(null);
-  const timing = settings?.auto_hide_timing ?? '';
-  const controlsDisabled = loading || saving || !settings;
+  const pendingSavesRef = useRef([]);
+  const settings = Object.assign({}, savedSettings, ...pendingChanges);
+  const timing = settings.auto_hide_timing ?? '';
+  const controlsDisabled = loading || !savedSettings;
 
   const headerButtonRef = useRef(null);
   const visibilityButtonRef = useRef(null);
@@ -73,11 +76,11 @@ export default function SettingsDialog({
     let active = true;
     async function load() {
       setLoading(true);
-      setSettings(null);
+      setSavedSettings(null);
       setError('');
       try {
         const saved = await fetchSettings();
-        if (active) setSettings(saved);
+        if (active) setSavedSettings(saved);
       } catch {
         if (active) setError('Couldn’t load settings.');
       } finally {
@@ -91,27 +94,30 @@ export default function SettingsDialog({
   }, [open, loadAttempt]);
 
   async function changeSettings(changes) {
-    const previous = settings;
+    setPendingChanges((pending) => [...pending, changes]);
     setError('');
-    setSettings({ ...previous, ...changes });
-    setSaving(true);
-    const request = saveSettings(changes);
-    pendingSaveRef.current = request;
+    // Each PATCH returns the whole record. Send edits in order and keep newer choices visible.
+    const pendingSaves = pendingSavesRef.current;
+    const previousSave = pendingSaves.at(-1);
+    const save = async () => {
+      if (isCurrentSession()) setSavedSettings(await saveSettings(changes));
+    };
+    const request = previousSave ? previousSave.then(save, save) : save();
+    pendingSaves.push(request);
     try {
-      setSettings(await request);
+      await request;
     } catch {
-      setSettings(previous);
       setError('Couldn’t save. Try again.');
     } finally {
-      pendingSaveRef.current = null;
-      setSaving(false);
+      pendingSaves.shift();
+      setPendingChanges((pending) => pending.slice(1));
     }
   }
 
   async function closeSettings() {
     // The checklist needs the saved tap behavior as soon as the dialog closes.
     try {
-      if (pendingSaveRef.current) await pendingSaveRef.current;
+      while (pendingSavesRef.current.length) await Promise.all(pendingSavesRef.current);
     } catch {
       return; // Keep the save error visible so the user can retry.
     }
@@ -122,7 +128,7 @@ export default function SettingsDialog({
     <Dialog
       open={open}
       onClose={closeSettings}
-      onTransitionExited={() => onAfterClose?.(settings)}
+      onTransitionExited={() => onAfterClose?.(savedSettings)}
       maxWidth={false}
       aria-labelledby="settings-title"
       slotProps={{ paper: { className: styles.paper } }}
@@ -159,20 +165,19 @@ export default function SettingsDialog({
         <div className={styles.frame}>
           <div ref={observeSettingsContent}>
             {!visibilityOpen && (
-              <DialogContent className={styles.content}>
+              <DialogContent className="settings-content">
                 <section aria-labelledby="settings-views">
                   <h3 id="settings-views" className={styles.groupTitle}>
                     <WebOutlined />
                     Views
                   </h3>
-                  <div className={styles.panel}>
-                    <label className={styles.row}>
+                  <div className="settings-panel">
+                    <label className="settings-row">
                       Descriptive Tasks
                       <input
-                        className={styles.switchControl}
                         type="checkbox"
                         role="switch"
-                        checked={settings?.descriptive_task_modal ?? false}
+                        checked={settings.descriptive_task_modal ?? false}
                         disabled={controlsDisabled}
                         onChange={(event) =>
                           changeSettings({ descriptive_task_modal: event.target.checked })
@@ -186,8 +191,8 @@ export default function SettingsDialog({
                     <VisibilityOutlined />
                     Visibility
                   </h3>
-                  <div className={styles.panel}>
-                    <div className={`${styles.row} ${styles.timingRow}`}>
+                  <div className="settings-panel">
+                    <div className={`settings-row ${styles.timingRow}`}>
                       <span id="auto-hide-label">Auto-hide completed tasks</span>
                       <Select
                         className={styles.timing}
@@ -221,7 +226,7 @@ export default function SettingsDialog({
                     <Button
                       ref={visibilityButtonRef}
                       onClick={onOpenVisibility}
-                      className={styles.row}
+                      className="settings-row"
                       endIcon={<ChevronRight />}
                     >
                       Board/List Visibility
@@ -233,7 +238,7 @@ export default function SettingsDialog({
                     <Typography component="span" variant="body2" color="error">
                       {error}
                     </Typography>
-                    {!settings && (
+                    {!savedSettings && (
                       <Button size="small" onClick={() => setLoadAttempt((count) => count + 1)}>
                         Retry
                       </Button>

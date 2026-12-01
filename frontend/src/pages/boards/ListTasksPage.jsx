@@ -1,20 +1,17 @@
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 // ListTasksPage loads one list's tasks and adds task-specific completion behavior to board UI.
-import { useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
-import { Box, Button, Checkbox, IconButton, Typography } from '@mui/material';
+import { Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { useLocation, useParams } from 'react-router';
-import TaskDetailsDialog from '../../components/boards/TaskDetailsDialog';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
-import SortableRows, {
-  SORTABLE_ROW_ROW_MIN_HEIGHT,
-  DRAG_HANDLE_TOUCH_STYLE,
-} from '../../components/boards/SortableRows';
+import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from '../../components/boards/SortableRows';
+import styles from './ListTasksPage.module.css';
 import {
   createTask,
   deleteTask,
@@ -29,31 +26,12 @@ import { rememberLastBoard } from '../../services/boards/lastBoard';
 import { usePullToRefresh } from '../../hooks/boards/usePullToRefresh';
 import useVisibleTasks from '../../hooks/boards/useVisibleTasks';
 
+const TaskDetailsDialog = lazy(() => import('../../components/boards/TaskDetailsDialog'));
 const TASK_STATUS_NOT_STARTED = 'Not Started';
 const TASK_STATUS_COMPLETE = 'Complete';
 const isTaskComplete = (task) => task.status === TASK_STATUS_COMPLETE;
 const formatDocumentTitle = (boardName, listName) =>
   boardName && listName ? `Notoli - ${boardName} - ${listName}` : 'Notoli';
-
-const rowSx = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  background: 'var(--surface-background)',
-  color: 'var(--surface-text)',
-  borderRadius: 1,
-  width: '100%',
-  minHeight: SORTABLE_ROW_ROW_MIN_HEIGHT,
-  boxSizing: 'border-box',
-};
-
-const pageActionButtonSx = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'left',
-  background: 'var(--surface-background)',
-  color: 'var(--surface-text)',
-};
 
 export default function ListTasksPage({
   active = true,
@@ -379,12 +357,14 @@ export default function ListTasksPage({
           'aria-label': `View ${task.text}`,
         }
       : { component: 'label', htmlFor: checkboxId };
-    const taskRowSx = { ...rowSx, px: 1, py: 0.5, opacity: complete ? 0.72 : 1 };
 
     return (
-      <Box
+      <Paper
         data-testid={`${isReordering ? 'task-reorder-row' : 'task-row'}-${task.id}`}
-        sx={taskRowSx}
+        variant="boardRow"
+        className={styles.row}
+        data-complete={complete || undefined}
+        sx={{ px: 1, py: 0.5 }}
       >
         <Checkbox
           id={checkboxId}
@@ -392,11 +372,10 @@ export default function ListTasksPage({
           onClick={(event) => event.stopPropagation()}
           onChange={isReordering ? undefined : (event) => toggleTaskCompletion(event, task)}
           sx={{
-            color: 'var(--surface-text)',
+            color: 'primary.main',
             p: 0.5,
             mr: 1,
             pointerEvents: isReordering ? 'none' : 'auto',
-            '&.Mui-checked': { color: 'var(--surface-text)' },
           }}
           slotProps={{
             input: { 'aria-label': `Mark ${task.text} complete` },
@@ -404,24 +383,8 @@ export default function ListTasksPage({
         />
         <Typography
           {...(titleInteractive ? titleProps : { component: 'span' })}
-          variant="body1"
-          sx={{
-            p: 0,
-            border: 0,
-            color: 'inherit',
-            bgcolor: 'transparent',
-            minWidth: 0,
-            display: 'flex',
-            alignItems: 'center',
-            alignSelf: 'stretch',
-            cursor: titleInteractive ? 'pointer' : 'inherit',
-            overflowWrap: 'anywhere',
-            fontWeight: 'bold',
-            flexGrow: 1,
-            fontSize: '1.1rem',
-            textAlign: 'left',
-            textDecoration: complete ? 'line-through' : 'none',
-          }}
+          variant="boardRowTitle"
+          className={styles.taskTitle}
         >
           {task.text}
         </Typography>
@@ -430,7 +393,8 @@ export default function ListTasksPage({
             size="small"
             aria-label={`Drag ${task.text}`}
             data-testid={`task-drag-handle-${task.id}`}
-            sx={{ color: 'var(--surface-text)', cursor: 'grab' }}
+            color="inherit"
+            sx={{ cursor: 'grab' }}
             style={DRAG_HANDLE_TOUCH_STYLE}
             {...handleProps}
           >
@@ -444,12 +408,12 @@ export default function ListTasksPage({
               event.stopPropagation();
               openActionMenu(event, task);
             }}
-            sx={{ color: 'var(--surface-text)' }}
+            color="inherit"
           >
             <MoreVert />
           </IconButton>
         )}
-      </Box>
+      </Paper>
     );
   };
 
@@ -474,33 +438,14 @@ export default function ListTasksPage({
           testIdPrefix="task"
         />
         {isReordering ? (
-          <Button variant="text" sx={pageActionButtonSx} onClick={() => setIsReordering(false)}>
-            <Typography
-              variant="body1"
-              align="center"
-              sx={{
-                fontWeight: 'bold',
-                fontSize: '1.1rem',
-              }}
-            >
+          <Button variant="boardRowAction" onClick={() => setIsReordering(false)}>
+            <Typography variant="boardRowTitle" align="center">
               Done Reordering
             </Typography>
           </Button>
         ) : !isAdding ? (
-          <Button
-            variant="text"
-            sx={pageActionButtonSx}
-            startIcon={<Add />}
-            onClick={() => setIsAdding(true)}
-          >
-            <Typography
-              variant="body1"
-              align="center"
-              sx={{
-                fontWeight: 'bold',
-                fontSize: '1.1rem',
-              }}
-            >
+          <Button variant="boardRowAction" startIcon={<Add />} onClick={() => setIsAdding(true)}>
+            <Typography variant="boardRowTitle" align="center">
               Add New
             </Typography>
           </Button>
@@ -528,15 +473,17 @@ export default function ListTasksPage({
         reorderDisabled={visibleTasks.length < 2}
       />
       {detailTask && (
-        <TaskDetailsDialog
-          key={detailTask.id ?? 'new'}
-          task={tasks.find((task) => task.id === detailTask.id) ?? detailTask}
-          boardName={boardName || location.state?.boardName}
-          listName={listName || location.state?.listName}
-          roster={roster}
-          onClose={() => setDetailTask(null)}
-          onSave={saveDetails}
-        />
+        <Suspense fallback={null}>
+          <TaskDetailsDialog
+            key={detailTask.id ?? 'new'}
+            task={tasks.find((task) => task.id === detailTask.id) ?? detailTask}
+            boardName={boardName || location.state?.boardName}
+            listName={listName || location.state?.listName}
+            roster={roster}
+            onClose={() => setDetailTask(null)}
+            onSave={saveDetails}
+          />
+        </Suspense>
       )}
     </>
   );

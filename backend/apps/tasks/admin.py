@@ -148,9 +148,10 @@ class TaskAdmin(admin.ModelAdmin):
                 "fields": (
                     "text",
                     "description",
+                    "assignee",
+                    "priority",
                     "status",
                     "due_date",
-                    "assignee",
                 )
             },
         ),

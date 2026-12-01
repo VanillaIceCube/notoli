@@ -87,7 +87,7 @@ Board management lives in the right sidebar. Open the Board list, use a board ro
 
 By default, tapping a task title toggles completion. Turn on **Settings → Views → Descriptive Tasks** to open the editable details when tapping a title. The checkbox toggles completion in either mode. **Add New** and **Rename** work inline. Enabling the modal also provides a **Details** button during quick add.
 
-In the modal, text saves when the field loses focus. Selecting a status, assignee, or due date saves that change immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure.
+In the modal, Title and Description each have their own row. Assignee and Priority share the next row, followed by Status and Due date. Priority starts unset and can be Low, Medium, or High. The due-date calendar lets you choose a day, jump to Today, or clear the date. On existing tasks, text saves when the field loses focus and selections save immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure.
 
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The API also supports `In Progress`.
 
@@ -147,11 +147,13 @@ The client requires a JSON object before following a consent callback or confirm
 
 Use the page and surface variables from `src/theme.js` for the dark document, pale-yellow panels and gray controls. Keep outlined fields white and inline editors transparent. The document uses the system font and content-box sizing, while Material UI controls use Roboto. Keep keyboard traversal in visual order. [Notoli theme](src/theme.js) · [Shared theme conventions](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#foundations)
 
+Put styles used by multiple components in the Material UI theme. For example, board lists and tasks both use the `boardRow` Paper variant. When a component needs its own layout, responsive rules, or animations, keep them in a sibling `Name.module.css` imported by that component. Use Material UI props for small spacing adjustments and inline styles for values calculated during a gesture. [Theme](src/theme.js) · [List task styles](src/pages/boards/ListTasksPage.module.css)
+
 ### Dividers
 
 - Dialog and modal dividers should be inset to align with the content padding.
 - Avoid full-bleed divider lines inside dialogs unless the surrounding surface also uses full-bleed sectioning.
-- Use the app divider color (`var(--surface-text)`) and a visible weight (`borderBottomWidth: 2`) for consistency with sidebar and list surfaces.
+- Use `<Divider variant="strong" />` for the heavier lines in board navigation, lists, and action menus. Use `<MenuItem dense>` for their compact actions.
 
 ### Dialog density
 
@@ -185,9 +187,9 @@ Use `package.json` for supported dependency ranges and `package-lock.json` for i
 The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#minimatch-override)
 
 Keep Material UI and icons on compatible versions and regenerate the lockfile
-together. Prefer `sx` and `slotProps`; preserve accessible control labels. For
-jsdom CSS assertions, check computed transition/animation longhands; inspect
-responsive geometry in a browser. Follow the Node range in `package.json`,
+together. Preserve accessible control labels. Vitest loads component stylesheets in jsdom
+so tests can check computed styles and animation timing. Inspect responsive geometry
+in a browser. Follow the Node range in `package.json`,
 and verify clean installs, strict lint, formatting, tests and production builds.
 See [Docker dependency maintenance](../deploy/README.md#development-dependency-reproducibility).
 

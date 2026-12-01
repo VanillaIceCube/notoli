@@ -14,6 +14,7 @@ from pydantic import MISSING, Field
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 from apps.mcp.framework.server import create_server as create_framework_server
 from apps.settings.models import Settings
+from apps.tasks.models import TaskPriority
 
 from .operations import OperationError
 from .permissions import required_scopes
@@ -314,6 +315,7 @@ def create_server():
         description: Description = "",
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
+        priority: TaskPriority | None | MISSING = MISSING,
     ) -> Task:
         """Add one to-do task to the selected list. Requires notoli:write; not safe to retry blindly."""
         return await call(
@@ -324,6 +326,7 @@ def create_server():
             description=description,
             due_date=due_date,
             assignee=assignee,
+            priority=priority,
         )
 
     @server.tool(
@@ -340,6 +343,7 @@ def create_server():
         status: Literal["Not Started", "In Progress", "Complete"] | None = None,
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
+        priority: TaskPriority | None | MISSING = MISSING,
     ) -> Task:
         """Update a task from get_tasks; set status to Complete to finish it. Requires notoli:write.
 
@@ -355,6 +359,7 @@ def create_server():
             status=status,
             due_date=due_date,
             assignee=assignee,
+            priority=priority,
         )
 
     @server.tool(
@@ -606,6 +611,7 @@ def create_server():
         description: Description = "",
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
+        priority: TaskPriority | None | MISSING = MISSING,
     ) -> Task:
         """Create a task in a board without attaching it to a list. Requires notoli:write. Use add_task for normal list tasks."""
         return await call(
@@ -616,6 +622,7 @@ def create_server():
             description=description,
             due_date=due_date,
             assignee=assignee,
+            priority=priority,
         )
 
     @server.tool(
@@ -632,6 +639,7 @@ def create_server():
         status: Literal["Not Started", "In Progress", "Complete"] | None = None,
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
+        priority: TaskPriority | None | MISSING = MISSING,
     ) -> Task:
         """Edit an accessible board task, including one in no list. Requires notoli:write. Edits affect every occurrence."""
         return await call(
@@ -644,6 +652,7 @@ def create_server():
             status=status,
             due_date=due_date,
             assignee=assignee,
+            priority=priority,
         )
 
     @server.tool(

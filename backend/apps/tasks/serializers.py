@@ -9,15 +9,17 @@ from .models import Board, List, Task
 User = get_user_model()
 
 
+class UserDisplayNameField(serializers.ReadOnlyField):
+    def to_representation(self, user):
+        return display_name(user)
+
+
 class UserSummarySerializer(serializers.ModelSerializer):
-    display_name = serializers.SerializerMethodField()
+    display_name = UserDisplayNameField(source="*")
 
     class Meta:
         model = User
         fields = ("id", "username", "email", "display_name")
-
-    def get_display_name(self, obj):
-        return display_name(obj)
 
 
 class BoardSerializer(serializers.ModelSerializer):
@@ -77,10 +79,10 @@ class TaskSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
-    assignee_name = serializers.SerializerMethodField()
-    created_by_name = serializers.SerializerMethodField()
-    updated_by_name = serializers.SerializerMethodField()
-    completed_by_name = serializers.SerializerMethodField()
+    assignee_name = UserDisplayNameField(source="assignee")
+    created_by_name = UserDisplayNameField(source="created_by")
+    updated_by_name = UserDisplayNameField(source="updated_by")
+    completed_by_name = UserDisplayNameField(source="completed_by")
     lists = TaskListSummarySerializer(many=True, read_only=True)
     list = serializers.PrimaryKeyRelatedField(
         queryset=List.objects.all(),
@@ -96,18 +98,6 @@ class TaskSerializer(serializers.ModelSerializer):
             "board": {"required": False},
             "priority": {"allow_blank": False},
         }
-
-    def get_assignee_name(self, obj):
-        return display_name(obj.assignee) if obj.assignee_id else None
-
-    def get_created_by_name(self, obj):
-        return display_name(obj.created_by)
-
-    def get_updated_by_name(self, obj):
-        return display_name(obj.updated_by) if obj.updated_by_id else None
-
-    def get_completed_by_name(self, obj):
-        return display_name(obj.completed_by) if obj.completed_by_id else None
 
     def validate(self, attrs):
         request = self.context.get("request")

@@ -140,10 +140,8 @@ def set_visibility(actor, kind, item_id, visible):
 
 
 def tasks_for(actor, *, board_id=None, list_id=None):
-    tasks = (
-        Task.objects.filter(board__in=boards_for(actor))
-        .select_related("assignee", "created_by", "updated_by", "completed_by")
-        .prefetch_related("lists")
+    tasks = Task.objects.filter(board__in=boards_for(actor)).select_related(
+        "assignee", "created_by", "updated_by", "completed_by"
     )
     if board_id:
         require_board_access(actor, board_id)

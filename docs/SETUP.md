@@ -8,7 +8,7 @@ Start the Docker development profile, migrate the local database and open `http:
 
 ## 🧪 Verify locally
 
-After pulling the task-details and settings migrations, run the usual database migration for your local profile. Open a list and tap a title twice to complete and reopen it. Enable **Settings → Views → Descriptive Tasks**, then tap the title to select a due date or assignee. Expand **Ticket Record** to check the last editor. Complete the task with a different account and reload to verify the closer and the displayed dates.
+Enable **Settings → Views → Descriptive Tasks** to open **Ticket Record**. Edit a shared task with one account and complete it with another. Verify the editor and closer after each change. [Task Details](../frontend/README.md#tasks)
 
 Sign in with a local test account and open the notifications menu. A successful list request checks both the frontend and the authenticated API. [Frontend checks](../frontend/README.md#-checks) · [Backend checks](../backend/README.md#-checks)
 

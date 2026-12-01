@@ -235,38 +235,6 @@ const appTheme = createTheme({
     MuiInputLabel: {
       styleOverrides: { root: { '&.Mui-focused': { color: themeTokens.surfaceText } } },
     },
-    MuiFormControl: {
-      styleOverrides: {
-        root: {
-          '&.task-field': {
-            minWidth: 0,
-            '& .MuiFormLabel-root': {
-              alignSelf: 'start',
-              marginBottom: 5,
-              color: themeTokens.surfaceText,
-              fontSize: '0.85rem',
-              fontWeight: 650,
-            },
-            '& :is(.MuiOutlinedInput-root, .MuiPickersOutlinedInput-root)': {
-              minHeight: 42,
-              borderRadius: 8,
-              background: 'color-mix(in srgb, var(--surface-background) 70%, var(--page-text))',
-              color: themeTokens.surfaceText,
-              fontSize: '1rem',
-              '&:not(.Mui-disabled) fieldset': {
-                borderColor: 'color-mix(in srgb, var(--surface-text) 70%, transparent)',
-              },
-              '&:focus-within': {
-                background: 'color-mix(in srgb, var(--surface-background) 50%, var(--page-text))',
-                '&:not(.Mui-disabled) fieldset': { borderColor: themeTokens.surfaceText },
-              },
-              '& input': { minWidth: 0 },
-              '@media (pointer: coarse)': { minHeight: 44 },
-            },
-          },
-        },
-      },
-    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: {

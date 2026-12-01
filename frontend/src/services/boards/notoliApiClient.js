@@ -99,12 +99,8 @@ export const fetchTasks = (listId) => requestData(`/api/tasks/?list=${listId}&st
 
 const taskWriteError = (response) => getResponseErrorMessage(response, `HTTP ${response.status}`);
 
-export const createTask = (listId, text, details) =>
-  requestData(
-    '/api/tasks/',
-    jsonRequest('POST', { text, ...details, list: listId }),
-    taskWriteError,
-  );
+export const createTask = (listId, fields) =>
+  requestData('/api/tasks/', jsonRequest('POST', { ...fields, list: listId }), taskWriteError);
 
 export const updateTask = (taskId, fields) =>
   requestData(`/api/tasks/${taskId}/`, jsonRequest('PATCH', fields), taskWriteError);

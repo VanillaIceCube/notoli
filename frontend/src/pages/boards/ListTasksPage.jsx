@@ -196,16 +196,31 @@ export default function ListTasksPage({
     setSelectedTask(task);
   };
 
+  async function createListTask(fields) {
+    const created = await createTask(listId, fields);
+    if (isCurrentSession()) {
+      setTasks((tasks) => [...tasks, created]);
+      setIsAdding(false);
+      setNewTaskText('');
+    }
+    return created;
+  }
+
+  async function updateListTask(id, fields) {
+    const updated = await updateTask(id, fields);
+    if (isCurrentSession()) {
+      setTasks((tasks) => tasks.map((task) => (task.id === id ? { ...task, ...updated } : task)));
+    }
+    return updated;
+  }
+
   const addTask = async () => {
     if (!token || !isCurrentSession()) return;
     if (!newTaskText.trim()) return;
     setError(null);
 
     try {
-      const created = await createTask(listId, newTaskText);
-      setTasks((prev) => [...prev, created]);
-      setIsAdding(false);
-      setNewTaskText('');
+      await createListTask({ text: newTaskText });
     } catch (err) {
       setError(err.toString());
     }
@@ -223,33 +238,16 @@ export default function ListTasksPage({
     setError(null);
 
     try {
-      const updated = await updateTask(editingTaskId, { text: editedTaskText });
-      setTasks((prev) =>
-        prev.map((task) => (task.id === updated.id ? { ...task, ...updated } : task)),
-      );
+      await updateListTask(editingTaskId, { text: editedTaskText });
       closeEdit();
     } catch (err) {
       setError(err.toString());
     }
   };
 
-  const saveDetails = async (fields) => {
+  const saveDetails = (fields) => {
     if (!token || !isCurrentSession()) throw new Error('Sign in again to save this task.');
-    if (detailTask.id) {
-      const updated = await updateTask(detailTask.id, fields);
-      if (isCurrentSession()) {
-        setTasks((prev) => prev.map((task) => (task.id === updated.id ? updated : task)));
-      }
-      return updated;
-    }
-    const { text, ...details } = fields;
-    const created = await createTask(listId, text, details);
-    if (isCurrentSession()) {
-      setTasks((prev) => [...prev, created]);
-      setIsAdding(false);
-      setNewTaskText('');
-    }
-    return created;
+    return detailTask.id ? updateListTask(detailTask.id, fields) : createListTask(fields);
   };
 
   const toggleTaskCompletion = async (event, taskToToggle) => {
@@ -262,10 +260,7 @@ export default function ListTasksPage({
     );
 
     try {
-      const updated = await updateTask(taskToToggle.id, { status });
-      setTasks((prev) =>
-        prev.map((task) => (task.id === updated.id ? { ...task, ...updated } : task)),
-      );
+      await updateListTask(taskToToggle.id, { status });
     } catch (err) {
       setTasks((prev) =>
         prev.map((task) =>

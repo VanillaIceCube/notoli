@@ -33,6 +33,7 @@ CHANGE_REJECTED = (
 # Closed transport policy: unknown fields cannot become ownership or membership edits.
 NULLABLE_TASK_FIELDS = ("due_date", "assignee", "priority")
 TASK_FIELDS = ("text", "description", *NULLABLE_TASK_FIELDS)
+TASK_UPDATE_FIELDS = (*TASK_FIELDS, "status")
 ROUTINE = {
     "set_visibility": ("kind", "item_id", "visible"),
     "update_settings": ("auto_hide_timing", "descriptive_task_modal"),
@@ -41,9 +42,9 @@ ROUTINE = {
     "create_list": ("board_id", "name", "description"),
     "update_list": ("list_id", "name", "description"),
     "add_task": ("list_id", *TASK_FIELDS),
-    "update_task": ("list_id", "task_id", *TASK_FIELDS, "status"),
+    "update_task": ("list_id", "task_id", *TASK_UPDATE_FIELDS),
     "add_board_task": ("board_id", *TASK_FIELDS),
-    "update_board_task": ("board_id", "task_id", *TASK_FIELDS, "status"),
+    "update_board_task": ("board_id", "task_id", *TASK_UPDATE_FIELDS),
     "attach_task": ("list_id", "task_id"),
     "reorder_lists": ("board_id", "ordered_ids"),
     "reorder_tasks": ("list_id", "ordered_ids"),
@@ -169,15 +170,21 @@ def _reorder_lists(actor, *, board_id, ordered_ids):
     return {"id": board.pk, "ordered_ids": ordered_ids}
 
 
+def _create_task_record(actor, fields):
+    validated = _validated_fields(TaskSerializer, actor, fields)
+    return tasks.create_task(actor, validated)
+
+
+def _edit_task_record(actor, task, arguments):
+    fields = _changed_fields(arguments, TASK_UPDATE_FIELDS, NULLABLE_TASK_FIELDS)
+    validated = _validated_fields(TaskSerializer, actor, fields, task)
+    return tasks.update_task(actor, validated, task)
+
+
 def _add_task(actor, *, list_id, **arguments):
     board_list = accessible_list(actor, list_id)
     try:
-        fields = _validated_fields(
-            TaskSerializer,
-            actor,
-            {"list": board_list.pk, **arguments},
-        )
-        task = tasks.create_task(actor, fields)
+        task = _create_task_record(actor, {"list": board_list.pk, **arguments})
     except APIException:
         raise OperationError(CHANGE_REJECTED) from None
     return task_result(task, board_list.pk)
@@ -192,10 +199,8 @@ def _update_task(actor, *, list_id, task_id, **arguments):
     )
     if task is None:
         raise PermissionDenied("Task not found in this list or no longer accessible.")
-    fields = _changed_fields(arguments, (*TASK_FIELDS, "status"), NULLABLE_TASK_FIELDS)
     try:
-        fields = _validated_fields(TaskSerializer, actor, fields, task)
-        task = tasks.update_task(actor, fields, task)
+        task = _edit_task_record(actor, task, arguments)
     except APIException:
         raise OperationError(CHANGE_REJECTED) from None
     return task_result(task, board_list.pk)
@@ -203,20 +208,14 @@ def _update_task(actor, *, list_id, task_id, **arguments):
 
 def _add_board_task(actor, *, board_id, **arguments):
     board = board_for(actor, board_id)
-    fields = _validated_fields(
-        TaskSerializer,
-        actor,
-        {"board": board.pk, **arguments},
-    )
-    return task_result(tasks.create_task(actor, fields), None)
+    task = _create_task_record(actor, {"board": board.pk, **arguments})
+    return task_result(task, None)
 
 
 def _update_board_task(actor, *, board_id, task_id, **arguments):
     board = board_for(actor, board_id)
     task = task_for(actor, board.pk, task_id)
-    fields = _changed_fields(arguments, (*TASK_FIELDS, "status"), NULLABLE_TASK_FIELDS)
-    fields = _validated_fields(TaskSerializer, actor, fields, task)
-    return task_result(tasks.update_task(actor, fields, task), None)
+    return task_result(_edit_task_record(actor, task, arguments), None)
 
 
 def _delete_task(actor, *, board_id, task_id):

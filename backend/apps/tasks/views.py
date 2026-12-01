@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 
+from django.db.models import prefetch_related_objects
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -129,7 +130,7 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         if self.action == "list":
             return services.filter_task_listing(
                 tasks, self.request.user, self.request.query_params
-            )
+            ).prefetch_related("lists")
         return tasks
 
     def perform_create(self, serializer):
@@ -150,4 +151,5 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         rows = services.reorder_tasks(
             request.user, request.data.get("list"), request.data.get("ordered_ids")
         )
+        prefetch_related_objects(rows, "lists")
         return Response(self.get_serializer(rows, many=True).data)

@@ -64,9 +64,9 @@ class Board(models.Model):
         assigned = self.tasks.filter(assignee__isnull=False)
         if member_ids is not None:
             assigned = assigned.filter(assignee_id__in=member_ids)
-        assigned.exclude(assignee__in=self.eligible_assignees(collaborator_ids)).update(
-            assignee=None, updated_by=actor, updated_at=timezone.now()
-        )
+        assigned.exclude(
+            assignee__in=self.eligible_assignees(collaborator_ids)
+        ).unassign(actor=actor)
 
     def save(self, *args, **kwargs):
         if self.owner_id is None and self.created_by_id is not None:
@@ -124,6 +124,11 @@ class TaskPriority(models.TextChoices):
     HIGH = "High"
 
 
+class TaskQuerySet(models.QuerySet):
+    def unassign(self, *, actor=None):
+        return self.update(assignee=None, updated_by=actor, updated_at=timezone.now())
+
+
 # A task can belong to multiple lists on its board.
 class Task(models.Model):
     STATUS_NOT_STARTED = "Not Started"
@@ -179,6 +184,8 @@ class Task(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TaskQuerySet.as_manager()
 
     def clean(self):
         if self.assignee_id and self.board_id:

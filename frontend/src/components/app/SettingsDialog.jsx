@@ -51,7 +51,8 @@ export default function SettingsDialog({
   const [pendingChanges, setPendingChanges] = useState([]);
   const [error, setError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const pendingSavesRef = useRef([]);
+  const pendingCloseRef = useRef(null);
+  const nextChange = pendingChanges[0];
   const settings = Object.assign({}, savedSettings, ...pendingChanges);
   const timing = settings.auto_hide_timing ?? '';
   const controlsDisabled = loading || !savedSettings;
@@ -93,35 +94,30 @@ export default function SettingsDialog({
     };
   }, [open, loadAttempt]);
 
-  async function changeSettings(changes) {
+  function changeSettings(changes) {
     setPendingChanges((pending) => [...pending, changes]);
     setError('');
-    // Each PATCH returns the whole record. Send edits in order and keep newer choices visible.
-    const pendingSaves = pendingSavesRef.current;
-    const previousSave = pendingSaves.at(-1);
-    const save = async () => {
-      if (isCurrentSession()) setSavedSettings(await saveSettings(changes));
-    };
-    const request = previousSave ? previousSave.then(save, save) : save();
-    pendingSaves.push(request);
-    try {
-      await request;
-    } catch {
-      setError('Couldn’t save. Try again.');
-    } finally {
-      pendingSaves.shift();
-      setPendingChanges((pending) => pending.slice(1));
-    }
   }
 
-  async function closeSettings() {
-    // The checklist needs the saved tap behavior as soon as the dialog closes.
-    try {
-      while (pendingSavesRef.current.length) await Promise.all(pendingSavesRef.current);
-    } catch {
-      return; // Keep the save error visible so the user can retry.
+  // Each PATCH returns the whole record. Apply edits in order while showing every pending choice.
+  useEffect(() => {
+    if (!isCurrentSession()) return;
+    if (!nextChange) {
+      pendingCloseRef.current?.();
+      pendingCloseRef.current = null;
+      return;
     }
-    onClose?.();
+    saveSettings(nextChange)
+      .then(setSavedSettings, () => {
+        setError('Couldn’t save. Try again.');
+        pendingCloseRef.current = null;
+      })
+      .finally(() => setPendingChanges((pending) => pending.slice(1)));
+  }, [nextChange, isCurrentSession]);
+
+  function closeSettings() {
+    if (nextChange) pendingCloseRef.current = onClose;
+    else onClose?.();
   }
 
   return (

@@ -31,10 +31,10 @@ const defaults = {
 };
 const statuses = ['Not Started', 'In Progress', 'Complete'];
 const priorities = ['Low', 'Medium', 'High'];
-const calendar = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const recordDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 function formatRecordDate(value) {
-  return value ? <time dateTime={value}>{calendar.format(new Date(value))}</time> : null;
+  return value ? <time dateTime={value}>{recordDate.format(new Date(value))}</time> : null;
 }
 
 function RecordField({ label, children }) {
@@ -89,7 +89,7 @@ function Field({ label, children, required, disabled, ...props }) {
   const id = useId();
   return (
     <FormControl
-      className="task-field"
+      className={styles.field}
       size="small"
       fullWidth
       required={required}
@@ -126,8 +126,9 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
   const [draft, setDraft] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const isCreating = isNew && saving;
   const confirmedRef = useRef(task);
-  const queueRef = useRef(Promise.resolve(true));
+  const pendingSaveRef = useRef(null);
   const values = { ...defaults, ...task, ...draft };
 
   useEffect(() => {
@@ -135,10 +136,10 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
   }, [task]);
 
   function save(snapshot) {
-    if (!Object.keys(snapshot).length) return queueRef.current;
+    if (!Object.keys(snapshot).length) return pendingSaveRef.current ?? true;
     setSaving(true);
     // A blur, a selection, and a close can arrive before the first PATCH returns.
-    const request = queueRef.current.then(async () => {
+    const request = (pendingSaveRef.current ?? Promise.resolve()).then(async () => {
       try {
         const changes = changedFields(snapshot, confirmedRef.current);
         if (Object.keys(changes).length) confirmedRef.current = await onSave(changes);
@@ -156,9 +157,12 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
         return false;
       }
     });
-    queueRef.current = request;
+    pendingSaveRef.current = request;
     request.then(() => {
-      if (queueRef.current === request) setSaving(false);
+      if (pendingSaveRef.current === request) {
+        pendingSaveRef.current = null;
+        setSaving(false);
+      }
     });
     return request;
   }
@@ -170,11 +174,8 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
   }
 
   async function close() {
-    if (isNew) {
-      if (!saving) onClose();
-    } else if ((!saving && !Object.keys(draft).length) || (await save(draft))) {
-      onClose();
-    }
+    if (isCreating) return;
+    if (isNew || (await save(draft))) onClose();
   }
 
   async function submit(event) {
@@ -214,7 +215,7 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
           className={styles.close}
           aria-label="Close"
           onClick={close}
-          disabled={isNew && saving}
+          disabled={isCreating}
         >
           <CloseRounded fontSize="small" />
         </IconButton>
@@ -227,7 +228,7 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
               value={values.text}
               required
               autoFocus={isNew}
-              disabled={isNew && saving}
+              disabled={isCreating}
               onChange={(e) => edit('text', e.target.value)}
               onBlur={finishText}
               onKeyDown={(e) => {
@@ -246,7 +247,7 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
               multiline
               minRows={2}
               maxRows={6}
-              disabled={isNew && saving}
+              disabled={isCreating}
               onChange={(e) => edit('description', e.target.value)}
               onBlur={finishText}
             />
@@ -255,7 +256,7 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
             <Field
               label="Assignee"
               value={values.assignee ?? ''}
-              disabled={roster.members === null || (isNew && saving)}
+              disabled={roster.members === null || isCreating}
               onChange={(e) => edit('assignee', e.target.value || null, true)}
             >
               <MenuItem value="">Unassigned</MenuItem>
@@ -273,7 +274,7 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
             <Field
               label="Priority"
               value={values.priority ?? ''}
-              disabled={isNew && saving}
+              disabled={isCreating}
               onChange={(e) => edit('priority', e.target.value || null, true)}
             >
               <MenuItem value="">No priority</MenuItem>
@@ -288,7 +289,7 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
             <Field
               label="Status"
               value={values.status}
-              disabled={isNew && saving}
+              disabled={isCreating}
               onChange={(e) => edit('status', e.target.value, true)}
             >
               {statuses.map((status) => (
@@ -300,10 +301,10 @@ export default function TaskDetailsDialog({ task, boardName, listName, roster, o
             <Calendar
               label="Due date"
               value={values.due_date}
-              disabled={isNew && saving}
+              disabled={isCreating}
               onChange={(date) => edit('due_date', date, true)}
               textFieldProps={{
-                className: 'task-field',
+                className: styles.field,
                 slotProps: { inputLabel: { shrink: true }, input: { notched: false } },
               }}
             />

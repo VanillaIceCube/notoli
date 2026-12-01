@@ -197,7 +197,7 @@ describe('ListTasksPage', () => {
     const input = screen.getByPlaceholderText(/new task/i);
     await userEvent.type(input, 'test_task_03{enter}');
     await waitFor(() => {
-      expect(createTask).toHaveBeenCalledWith('5', 'test_task_03');
+      expect(createTask).toHaveBeenCalledWith('5', { text: 'test_task_03' });
     });
     expect(await screen.findByText('test_task_03')).toBeInTheDocument();
   });
@@ -566,7 +566,7 @@ describe('ListTasksPage', () => {
         assignee_name: members.find((m) => m.id === saved.assignee)?.display_name ?? null,
       });
     }
-    createTask.mockImplementationOnce((_list, text, details) => persist({ text, ...details }));
+    createTask.mockImplementationOnce((_list, fields) => persist(fields));
     updateTask.mockImplementation((_id, fields) => persist(fields));
     const choose = async (label, name) => {
       await userEvent.click(screen.getByRole('combobox', { name: label }));
@@ -590,7 +590,8 @@ describe('ListTasksPage', () => {
     await choose('Priority', 'High');
     expect(createTask).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
-    expect(createTask).toHaveBeenCalledWith('5', 'Review draft', {
+    expect(createTask).toHaveBeenCalledWith('5', {
+      text: 'Review draft',
       description: 'Letter to the board',
       due_date: `${year}-02-01`,
       assignee: 8,

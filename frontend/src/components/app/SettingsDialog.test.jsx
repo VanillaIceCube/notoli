@@ -100,9 +100,14 @@ test('closing during a save returns the confirmed preference to the checklist', 
   await user.click(toggle);
   await user.click(screen.getByRole('button', { name: 'Close settings' }));
   expect(onClose).not.toHaveBeenCalled();
+  const backToSettings = vi.fn();
+  rerender(
+    <SettingsDialog open visibilityOpen onClose={backToSettings} onAfterClose={onAfterClose} />,
+  );
   const saved = { auto_hide_timing: 'off', descriptive_task_modal: true };
   await act(async () => saving.resolve(saved));
   expect(onClose).toHaveBeenCalledOnce();
+  expect(backToSettings).not.toHaveBeenCalled();
   rerender(<SettingsDialog open={false} onClose={onClose} onAfterClose={onAfterClose} />);
   await waitFor(() => expect(onAfterClose).toHaveBeenCalledWith(saved));
 });
@@ -127,8 +132,8 @@ test('keeps controls usable and shows the latest choices while earlier saves fin
   await user.click(timing);
   await user.click(screen.getByRole('option', { name: '5 min' }));
   expect(toggle).toBeEnabled();
-  await user.click(toggle);
   await user.click(screen.getByRole('button', { name: 'Close settings' }));
+  await user.click(toggle);
   expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ descriptive_task_modal: true });
   expect(toggle).not.toBeChecked();
   expect(timing).toHaveTextContent('5 min');
@@ -151,7 +156,7 @@ test('keeps controls usable and shows the latest choices while earlier saves fin
 
 test('does not send queued account preferences after the session unmounts', async () => {
   const user = userEvent.setup();
-  const first = Promise.withResolvers();
+  const first = createDeferred();
   saveSettings.mockReturnValueOnce(first.promise);
   const { unmount } = render(<SettingsDialog open />);
   const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });

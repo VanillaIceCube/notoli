@@ -66,7 +66,47 @@
   gap: 14px;
 }
 
-.paired :global(.task-field .MuiInputLabel-root) {
+.content .field {
+  min-width: 0;
+}
+
+.content .field :global(.MuiFormLabel-root) {
+  align-self: start;
+  margin-bottom: 5px;
+  color: var(--surface-text);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.content .field :global(:is(.MuiOutlinedInput-root, .MuiPickersOutlinedInput-root)) {
+  min-height: 42px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-background) 70%, var(--page-text));
+  color: var(--surface-text);
+  font-size: 1rem;
+
+  &:not(:global(.Mui-disabled)) fieldset {
+    border-color: color-mix(in srgb, var(--surface-text) 70%, transparent);
+  }
+
+  &:focus-within {
+    background: color-mix(in srgb, var(--surface-background) 50%, var(--page-text));
+  }
+
+  &:focus-within:not(:global(.Mui-disabled)) fieldset {
+    border-color: var(--surface-text);
+  }
+
+  & input {
+    min-width: 0;
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
+.paired .field :global(.MuiInputLabel-root) {
   position: static;
   transform: none;
   max-width: none;

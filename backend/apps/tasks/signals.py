@@ -2,7 +2,6 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db.models.signals import m2m_changed, post_save
 from django.dispatch import receiver
-from django.utils import timezone
 
 from .models import Board, List, Task
 
@@ -14,7 +13,7 @@ def unassign_removed_members(sender, instance, action, reverse, pk_set, **kwargs
     if reverse:
         Task.objects.filter(assignee=instance).exclude(
             board__in=Board.objects.accessible_to(instance)
-        ).update(assignee=None, updated_by=None, updated_at=timezone.now())
+        ).unassign()
     else:
         instance.clear_ineligible_assignments(pk_set)
 
@@ -26,9 +25,7 @@ def unassign_deactivated_user(sender, instance, created, update_fields, **kwargs
         and not instance.is_active
         and (update_fields is None or "is_active" in update_fields)
     ):
-        Task.objects.filter(assignee=instance).update(
-            assignee=None, updated_by=None, updated_at=timezone.now()
-        )
+        Task.objects.filter(assignee=instance).unassign()
 
 
 @receiver(m2m_changed, sender=List.tasks.through)

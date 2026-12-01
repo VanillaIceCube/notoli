@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createDeferred } from '../../test-helpers/utils';
-import SettingsDialog from './SettingsDialog';
+import AppSettings from './AppSettings';
 import {
   fetchSettings,
   fetchVisibility,
@@ -27,7 +27,7 @@ test('loads the saved timing on open, saves a new choice, and reads it again on 
   const onClose = vi.fn();
   const onOpenVisibility = vi.fn();
   const { rerender } = render(
-    <SettingsDialog open onClose={onClose} onOpenVisibility={onOpenVisibility} />,
+    <AppSettings open onClose={onClose} onOpenVisibility={onOpenVisibility} />,
   );
   await user.click(screen.getByRole('button', { name: 'Board/List Visibility' }));
   expect(onOpenVisibility).toHaveBeenCalledOnce();
@@ -45,9 +45,9 @@ test('loads the saved timing on open, saves a new choice, and reads it again on 
   expect(saveSettings).toHaveBeenCalledWith({ auto_hide_timing: '24h' });
   await user.click(screen.getByRole('button', { name: 'Close settings' }));
   expect(onClose).toHaveBeenCalledOnce();
-  rerender(<SettingsDialog open={false} onClose={onClose} />);
+  rerender(<AppSettings open={false} onClose={onClose} />);
   fetchSettings.mockResolvedValue({ auto_hide_timing: '5m' });
-  rerender(<SettingsDialog open onClose={onClose} />);
+  rerender(<AppSettings open onClose={onClose} />);
   await waitFor(() => expect(timing).toHaveTextContent('5 min'));
 });
 
@@ -55,8 +55,9 @@ test('allows retry after load failure and restores the saved option after a fail
   const user = userEvent.setup();
   fetchSettings.mockRejectedValueOnce(new Error('offline'));
   saveSettings.mockRejectedValueOnce(new Error('offline'));
-  render(<SettingsDialog open onClose={vi.fn()} />);
+  render(<AppSettings open onClose={vi.fn()} />);
   await user.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(screen.getByRole('heading', { name: 'Views' })).toHaveFocus();
   const timing = screen.getByRole('combobox', { name: /Auto-hide/ });
   await waitFor(() => expect(timing).toBeEnabled());
   await user.click(timing);
@@ -67,7 +68,7 @@ test('allows retry after load failure and restores the saved option after a fail
 
 test('the Views switch saves independently and restores its value after a failed save', async () => {
   const user = userEvent.setup();
-  render(<SettingsDialog open />);
+  render(<AppSettings open />);
   expect(
     screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
   ).toEqual(['Views', 'Visibility']);
@@ -92,9 +93,7 @@ test('closing during a save returns the confirmed preference to the checklist', 
   saveSettings.mockReturnValueOnce(saving.promise);
   const onClose = vi.fn();
   const onAfterClose = vi.fn();
-  const { rerender } = render(
-    <SettingsDialog open onClose={onClose} onAfterClose={onAfterClose} />,
-  );
+  const { rerender } = render(<AppSettings open onClose={onClose} onAfterClose={onAfterClose} />);
   const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });
   await waitFor(() => expect(toggle).toBeEnabled());
   await user.click(toggle);
@@ -102,13 +101,13 @@ test('closing during a save returns the confirmed preference to the checklist', 
   expect(onClose).not.toHaveBeenCalled();
   const backToSettings = vi.fn();
   rerender(
-    <SettingsDialog open visibilityOpen onClose={backToSettings} onAfterClose={onAfterClose} />,
+    <AppSettings open visibilityOpen onClose={backToSettings} onAfterClose={onAfterClose} />,
   );
   const saved = { auto_hide_timing: 'off', descriptive_task_modal: true };
   await act(async () => saving.resolve(saved));
   expect(onClose).toHaveBeenCalledOnce();
   expect(backToSettings).not.toHaveBeenCalled();
-  rerender(<SettingsDialog open={false} onClose={onClose} onAfterClose={onAfterClose} />);
+  rerender(<AppSettings open={false} onClose={onClose} onAfterClose={onAfterClose} />);
   await waitFor(() => expect(onAfterClose).toHaveBeenCalledWith(saved));
 });
 
@@ -122,7 +121,7 @@ test('keeps controls usable and shows the latest choices while earlier saves fin
     .mockReturnValueOnce(second.promise)
     .mockReturnValueOnce(last.promise);
   const onClose = vi.fn();
-  render(<SettingsDialog open onClose={onClose} />);
+  render(<AppSettings open onClose={onClose} />);
   const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });
   const timing = screen.getByRole('combobox', { name: /Auto-hide/ });
   await waitFor(() => expect(toggle).toBeEnabled());
@@ -158,7 +157,7 @@ test('does not send queued account preferences after the session unmounts', asyn
   const user = userEvent.setup();
   const first = createDeferred();
   saveSettings.mockReturnValueOnce(first.promise);
-  const { unmount } = render(<SettingsDialog open />);
+  const { unmount } = render(<AppSettings open />);
   const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });
   await waitFor(() => expect(toggle).toBeEnabled());
   await user.click(toggle);
@@ -169,13 +168,13 @@ test('does not send queued account preferences after the session unmounts', asyn
 });
 
 test('keeps the dialog mounted and moves focus when switching settings views', async () => {
-  const { rerender } = render(<SettingsDialog open visibilityOpen={false} />);
+  const { rerender } = render(<AppSettings open visibilityOpen={false} />);
   const dialog = screen.getByRole('dialog', { name: 'Settings' });
   await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Off'));
-  rerender(<SettingsDialog open visibilityOpen />);
+  rerender(<AppSettings open visibilityOpen />);
   expect(screen.getByRole('dialog', { name: 'Board/List Visibility' })).toBe(dialog);
   expect(screen.getByRole('button', { name: 'Back to Settings' })).toHaveFocus();
-  rerender(<SettingsDialog open visibilityOpen={false} />);
+  rerender(<AppSettings open visibilityOpen={false} />);
   expect(screen.getByRole('dialog', { name: 'Settings' })).toBe(dialog);
   expect(screen.getByRole('button', { name: 'Board/List Visibility' })).toHaveFocus();
   expect(fetchVisibility).toHaveBeenCalledTimes(2);

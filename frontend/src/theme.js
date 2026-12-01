@@ -63,10 +63,9 @@ const appTheme = createTheme({
     MuiDialogContent: {
       styleOverrides: {
         root: {
-          '&.settings-content': {
+          '& .settings-content': {
             display: 'grid',
             gap: 16,
-            padding: '16px var(--gutter) 20px',
             '& :where(.settings-panel)': {
               minWidth: 0,
               paddingInline: 'clamp(8px, 2.5vw, 13px)',

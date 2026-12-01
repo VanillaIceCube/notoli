@@ -17,7 +17,7 @@ import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
 import AppHeader from './components/app-core/AppHeader';
 import AppSnackbar from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
-import SettingsDialog from './components/app/SettingsDialog';
+import AppSettings from './components/app/AppSettings';
 import NavigationBridge from './components/app-core/NavigationBridge';
 import { boardRoute, listRoute, matchBoardPath } from './utils/navigation';
 import BoardHomeRedirect from './components/app/BoardHomeRedirect';
@@ -136,7 +136,7 @@ function ApplicationSession({ showSnackbar }) {
         }}
         showSnackbar={showSessionSnackbar}
       />
-      <SettingsDialog
+      <AppSettings
         open={settingsView !== null}
         visibilityOpen={settingsView === 'visibility'}
         onOpenVisibility={() => setSettingsView('visibility')}

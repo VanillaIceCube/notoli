@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-01
+
+### Changed
+
+- Settings now uses the shared dialog. Notoli’s task preferences and board and list visibility controls live in `components/app/AppSettings.jsx` and `VisibilitySettings.jsx`.
+
 ## 2026-11-30
 
 ### Added

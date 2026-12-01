@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, DialogContent, Typography } from '@mui/material';
+import { Alert, Button, Typography } from '@mui/material';
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
 import WebOutlined from '@mui/icons-material/WebOutlined';
 import { fetchVisibility, saveVisibility } from '../../services/boards/notoliApiClient';
@@ -104,7 +104,7 @@ export default function VisibilitySettings({ active, onChange }) {
     listsByBoard.get(list.board_id).push(list);
   }
   return (
-    <DialogContent className="settings-content">
+    <div className="settings-content">
       {error && (
         <Alert
           severity="error"
@@ -123,6 +123,6 @@ export default function VisibilitySettings({ active, onChange }) {
             ?.map((list) => row('list', list, pending[`board-${board.id}`] ?? board.visible))}
         </div>
       ))}
-    </DialogContent>
+    </div>
   );
 }

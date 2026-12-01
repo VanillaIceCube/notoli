@@ -313,6 +313,7 @@ export default function BoardListsPage({ active = true, onPageReady = () => {}, 
     <>
       <BoardPageShell
         title={isReordering ? 'Reorder Lists' : boardName}
+        fallbackTitle="Board lists"
         loading={loading}
         error={error}
         hasContent={lists.length > 0}

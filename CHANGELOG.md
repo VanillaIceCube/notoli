@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-01
+
+### Changed
+
+- Screen reader users can navigate to the page title on authentication, board and list screens using the level-one heading.
+
 ## 2026-11-29
 
 ### Added

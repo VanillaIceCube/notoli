@@ -9,6 +9,7 @@ Start with the entry points below. The architecture guide covers folder ownershi
 | To change                                       | Start here                                                                                                                         |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Routes and layout                               | [App](src/App.jsx)                                                                                                                 |
+| Account settings                                | [Shared dialog](src/components/app-core/SettingsDialog.jsx), [Notoli preferences](src/components/app/AppSettings.jsx)              |
 | Header and notifications                        | [AppHeader](src/components/app-core/AppHeader.jsx), [NotificationsMenu](src/components/app-core/NotificationsMenu.jsx)             |
 | Sign-in, registration, and password reset       | [AuthForm](src/components/app-core/AuthForm.jsx) and [route pages](src/pages/authentication/)                                      |
 | Shared colors, typography, and component styles | [Theme](src/theme.js)                                                                                                              |

@@ -4,8 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## 2026-12-01
 
+### Added
+
+- A phone browser test checks that tapping outside the Calendar keeps the editor open and preserves its date.
+
 ### Changed
 
+- Each notification has a separate action to mark it as read. Once read, its trash button deletes it from the panel.
 - The frontend test guide clarifies coverage for theme, stylesheet, and test-helper code.
 - Settings now uses the shared dialog. Notoli’s task preferences and board and list visibility controls live in `components/app/AppSettings.jsx` and `VisibilitySettings.jsx`.
 

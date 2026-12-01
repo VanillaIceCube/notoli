@@ -62,6 +62,39 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  test('marks one notification as read in place before offering to delete it', async () => {
+    sessionStorage.setItem('accessToken', 'access');
+    const user = userEvent.setup();
+    const notice = {
+      id: 7,
+      title: 'Print proofs',
+      message: 'Print proofs',
+      is_read: false,
+      target_path: '/proofs',
+    };
+    fetchNotifications.mockResolvedValue(jsonResponse([notice]));
+    markNotificationRead
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce(jsonResponse({ ...notice, is_read: true }));
+    renderWithProviders(<NotificationsMenu />);
+    const bell = screen.getByLabelText('notifications');
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
+    await user.click(bell);
+
+    const mark = await screen.findByRole('button', { name: 'Mark as read: Print proofs' });
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
+    await user.click(mark);
+    expect(await screen.findByText('Could not update that notification.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Delete notification:/ })).not.toBeInTheDocument();
+    await user.click(mark);
+    const trash = await screen.findByRole('button', { name: 'Delete notification: Print proofs' });
+    expect(markNotificationRead).toHaveBeenCalledWith(7);
+    expect(clearNotification).not.toHaveBeenCalled();
+    await user.click(trash);
+    expect(clearNotification).toHaveBeenCalledWith(7);
+    expect(await screen.findByText('No notifications yet.')).toBeVisible();
+  });
+
   test('when notifications are unread, it shows a badge and notification panel', async () => {
     sessionStorage.setItem('accessToken', 'ACCESS');
     fetchNotifications.mockResolvedValue(
@@ -88,7 +121,7 @@ describe('NotificationsMenu', () => {
     expect(screen.queryByText('New note in Shared Board')).toBeNull();
     expect(
       screen.getByRole('button', {
-        name: /clear notification/i,
+        name: /^Mark as read:/,
       }),
     ).toBeInTheDocument();
   });
@@ -98,36 +131,6 @@ describe('NotificationsMenu', () => {
     await waitFor(() => expect(fetchNotifications).toHaveBeenCalledWith());
     await userEvent.click(screen.getByLabelText('notifications'));
     expect(screen.getByText('No notifications yet.')).toBeInTheDocument();
-  });
-  test('when a notification is cleared, it removes the notification from the panel', async () => {
-    sessionStorage.setItem('accessToken', 'ACCESS');
-    fetchNotifications.mockResolvedValue(
-      jsonResponse([
-        {
-          id: 1,
-          title: 'New note in Shared Board',
-          message: 'collaborator created "Plan".',
-          is_read: false,
-          board_name: 'Shared Board',
-        },
-      ]),
-    );
-    renderWithProviders(<NotificationsMenu />);
-    await screen.findByText('1');
-    await userEvent.click(screen.getByLabelText('notifications'));
-    await userEvent.click(
-      screen.getByRole('button', {
-        name: /clear notification/i,
-      }),
-    );
-    expect(clearNotification).toHaveBeenCalledWith(1);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', {
-          name: /clear notification/i,
-        }),
-      ).toBeNull(),
-    );
   });
   test('when a notification row is clicked, it marks read and navigates to the target path', async () => {
     sessionStorage.setItem('accessToken', 'ACCESS');
@@ -255,7 +258,7 @@ describe('NotificationsMenu', () => {
           id: 1,
           title: 'Parity notice',
           message: 'Parity message',
-          is_read: false,
+          is_read: true,
         },
       ]),
     );
@@ -269,10 +272,10 @@ describe('NotificationsMenu', () => {
     renderWithProviders(<NotificationsMenu />);
     await userEvent.click(screen.getByLabelText('notifications'));
     await screen.findByText('Parity message');
-    await userEvent.click(screen.getByLabelText('Clear notification'));
+    await userEvent.click(screen.getByRole('button', { name: /^Delete notification:/ }));
     expect(await screen.findByText('Could not clear that notification.')).toBeInTheDocument();
     expect(screen.getByText('Parity message')).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText('Clear notification'));
+    await userEvent.click(screen.getByRole('button', { name: /^Delete notification:/ }));
     await waitFor(() => expect(screen.queryByText('Parity message')).not.toBeInTheDocument());
   });
   test.each(['http', 'json', 'wrong-id'])(
@@ -338,13 +341,13 @@ describe('NotificationsMenu', () => {
     renderWithProviders(<NotificationsMenu />);
     await userEvent.click(screen.getByLabelText('notifications'));
     await userEvent.click(await screen.findByText('Parity message'));
-    expect(screen.getByLabelText('Clear notification')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Mark as read:/ })).toBeDisabled();
     expect(
       screen.getByRole('button', {
         name: 'Mark all read',
       }),
     ).toBeDisabled();
-    fireEvent.click(screen.getByLabelText('Clear notification'));
+    fireEvent.click(screen.getByRole('button', { name: /^Mark as read:/ }));
     expect(clearNotification).not.toHaveBeenCalled();
     resolveJson({
       ...notification,
@@ -383,7 +386,7 @@ describe('NotificationsMenu', () => {
         name: 'Clear all',
       }),
     );
-    expect(screen.getByLabelText('Clear notification')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Delete notification:/ })).toBeDisabled();
     resolveClear({
       ok: false,
     });
@@ -466,7 +469,7 @@ describe('NotificationsMenu response and navigation', () => {
       expect(
         screen.queryByRole('heading', { name: 'Notification destination' }),
       ).not.toBeInTheDocument();
-      expect(screen.getByLabelText('Clear notification')).toBeEnabled();
+      expect(screen.getByRole('button', { name: /^Mark as read:/ })).toBeEnabled();
       await user.click(screen.getByText(notification.message));
       expect(
         await screen.findByRole('heading', { name: 'Notification destination' }),

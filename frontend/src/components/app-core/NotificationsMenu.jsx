@@ -1,4 +1,5 @@
-import ClearIcon from '@mui/icons-material/Clear';
+import MarkEmailReadOutlined from '@mui/icons-material/MarkEmailReadOutlined';
+import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import {
   Badge,
@@ -16,7 +17,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import useNotifications from '../../hooks/notifications/useNotifications';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
@@ -34,6 +35,7 @@ function formatNotificationMessage(notification) {
 export default function NotificationsMenu() {
   const navigate = useNavigate();
   const isCurrentSession = useSessionGuard();
+  const panelId = useId();
   const [notificationAnchorEl, setNotificationAnchorEl] = useState(null);
   const {
     notifications,
@@ -62,6 +64,8 @@ export default function NotificationsMenu() {
         size="large"
         color="inherit"
         aria-label="notifications"
+        aria-expanded={Boolean(notificationAnchorEl)}
+        aria-controls={notificationAnchorEl ? panelId : undefined}
         onClick={(event) => setNotificationAnchorEl(event.currentTarget)}
       >
         <Badge badgeContent={unreadCount} color="error">
@@ -69,6 +73,7 @@ export default function NotificationsMenu() {
         </Badge>
       </IconButton>
       <Popover
+        id={panelId}
         anchorEl={notificationAnchorEl}
         open={Boolean(notificationAnchorEl)}
         onClose={() => setNotificationAnchorEl(null)}
@@ -159,21 +164,30 @@ export default function NotificationsMenu() {
                         primary={notificationMessage}
                         secondary={notificationLocation || null}
                       />
-                      <Tooltip title="Clear notification">
-                        <IconButton
-                          aria-label="Clear notification"
-                          disabled={actionPending || pendingIds.has(notification.id)}
-                          size="small"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            clearNotification(notification.id);
-                          }}
-                          className={styles.clear}
-                        >
-                          <ClearIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
                     </ListItemButton>
+                    <Tooltip title={notification.is_read ? 'Delete notification' : 'Mark as read'}>
+                      <IconButton
+                        aria-label={
+                          notification.is_read
+                            ? `Delete notification: ${notificationMessage}`
+                            : `Mark as read: ${notificationMessage}`
+                        }
+                        disabled={actionPending || pendingIds.has(notification.id)}
+                        size="small"
+                        onClick={() =>
+                          notification.is_read
+                            ? clearNotification(notification.id)
+                            : markRead(notification)
+                        }
+                        className={styles.action}
+                      >
+                        {notification.is_read ? (
+                          <DeleteOutlined fontSize="small" />
+                        ) : (
+                          <MarkEmailReadOutlined fontSize="small" />
+                        )}
+                      </IconButton>
+                    </Tooltip>
                   </ListItem>
                 );
               })}

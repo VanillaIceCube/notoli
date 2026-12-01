@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Clicking outside the due date calendar keeps Task Details open.
 - Changing a preference in Settings now keeps the other controls steady and usable, including while earlier changes are saving.
 
 ### Changed

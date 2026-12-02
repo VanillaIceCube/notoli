@@ -1,3 +1,4 @@
+import styles from './NotificationsMenu.module.css';
 import ClearIcon from '@mui/icons-material/Clear';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import {
@@ -152,29 +153,12 @@ export default function NotificationsMenu() {
                       disabled={actionPending || pendingIds.has(notification.id)}
                       dense
                       onClick={() => openNotification(notification)}
-                      sx={{
-                        alignItems: 'flex-start',
-                        borderRadius: 1,
-                        px: 1.5,
-                        py: 0.75,
-                        my: 0.125,
-                        bgcolor: notification.is_read ? 'transparent' : 'rgba(0, 0, 0, 0.06)',
-                      }}
+                      className={styles.row}
+                      data-unread={!notification.is_read || undefined}
                     >
                       <ListItemText
                         primary={notificationMessage}
                         secondary={notificationLocation || null}
-                        slotProps={{
-                          primary: {
-                            sx: {
-                              color: 'var(--surface-text)',
-                              fontWeight: notification.is_read ? 500 : 'bold',
-                            },
-                          },
-                          secondary: {
-                            sx: { color: 'var(--surface-text)', opacity: 0.8 },
-                          },
-                        }}
                       />
                       <Tooltip title="Clear notification">
                         <IconButton
@@ -185,14 +169,7 @@ export default function NotificationsMenu() {
                             event.stopPropagation();
                             clearNotification(notification.id);
                           }}
-                          sx={{
-                            width: 40,
-                            height: 40,
-                            ml: 1,
-                            alignSelf: 'center',
-                            flexShrink: 0,
-                            color: 'var(--surface-text)',
-                          }}
+                          className={styles.clear}
                         >
                           <ClearIcon fontSize="small" />
                         </IconButton>

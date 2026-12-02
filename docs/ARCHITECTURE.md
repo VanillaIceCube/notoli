@@ -51,13 +51,7 @@ When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliA
 
 In `frontend/src/`, organize `components/`, `pages/`, `hooks/` and `services/` one folder deep by purpose. Keep related modules and their tests together. Use lowercase folder names with hyphens between words. Use PascalCase `.jsx` for components and pages, `useName.js` for hooks, and `.js` for plain client or state logic. [Frontend guide](../frontend/README.md)
 
-**Frontend test placement.** Add a sibling `Name.test.js` or `Name.test.jsx` for each new `frontend/src/` JavaScript or JSX source module by default, including executable test helpers. Match the basename. For example, the pull-to-refresh hook uses `.js` and its test uses `.jsx` to render a gesture harness. Vitest runs an explicitly listed set of DOM-independent suites in Node and the rest in jsdom. [usePullToRefresh.js](../frontend/src/hooks/boards/usePullToRefresh.js) · [usePullToRefresh.test.jsx](../frontend/src/hooks/boards/usePullToRefresh.test.jsx) · [Vitest configuration](../frontend/vite.config.mjs)
-
-| Source without a sibling test | How to handle it |
-| --- | --- |
-| `src/theme.js` | Exception for the configured theme. The real startup test asserts rendered CSS variables, control styling and document fonts. Extend it for changes to those settings. [Startup test](../frontend/src/index.test.jsx) |
-| `src/test-helpers/fixtures.js` | Exception for literal sample boards, lists and tasks. The board page and navigation suites consume these values as test inputs. [Fixtures](../frontend/src/test-helpers/fixtures.js) · [Board drawer test](../frontend/src/components/app/BoardNavigationDrawer.test.jsx) |
-| `src/test-helpers/layout.js` | Direct test gap. Both board page suites compare positions this helper calculates before and after entering reorder mode. Cover its recursion and gap handling in a sibling `layout.test.js` when changing that logic. [Helper](../frontend/src/test-helpers/layout.js) · [Board lists test](../frontend/src/pages/boards/BoardListsPage.test.jsx) · [List tasks test](../frontend/src/pages/boards/ListTasksPage.test.jsx) |
+Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `Name.test.js` or `Name.test.jsx`, including entry points and domain modules. The startup and component suites cover `src/theme.js`. Exercise `src/test-helpers/` through its callers. Neither needs a dedicated test. Test stylesheet behavior through the component that imports it. Use page suites for interactions that cross components. Vitest runs the listed DOM-independent suites in Node and the rest in jsdom. [Startup test](../frontend/src/index.test.jsx) · [Vitest configuration](../frontend/vite.config.mjs)
 
 <a id="backend"></a>
 

@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Frontend tests check unread notification styling through the rendered menu.
 - Screen reader users can navigate to the page title on authentication, board and list screens using the level-one heading.
 
 ## 2026-11-29

@@ -30,6 +30,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'dom',
+          css: { include: [/\.module\.css$/] },
           pool: 'vmForks',
           vmMemoryLimit: '384MB',
           include: ['src/**/*.test.{js,jsx}'],

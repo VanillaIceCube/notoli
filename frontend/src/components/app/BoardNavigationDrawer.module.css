@@ -1,0 +1,20 @@
+.paper:global(.MuiDrawer-paper) {
+  border-radius: 15px 0 0 15px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  will-change: width;
+}
+
+.body :global(.MuiListItemText-primary) {
+  font-weight: 500;
+}
+
+.body [role='navigation'] :global(.MuiListItemText-primary) {
+  font-weight: bold;
+}

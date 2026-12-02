@@ -15,7 +15,7 @@ import {
 function ConnectionSurface({ title, children }) {
   return (
     <Stack spacing={2} sx={{ p: 3, mx: 'auto', maxWidth: 560, mt: 8 }}>
-      <Typography variant="h4" sx={{ color: 'white', fontWeight: 'bold' }}>
+      <Typography variant="h4" sx={{ color: 'var(--page-text)', fontWeight: 'bold' }}>
         {title}
       </Typography>
       <Paper sx={{ p: 3 }}>

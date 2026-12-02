@@ -8,6 +8,8 @@ Start the Docker development profile, migrate the local database and open `http:
 
 ## 🧪 Verify locally
 
+Enable **Settings → Views → Descriptive Tasks** to open **Ticket Record**. Edit a shared task with one account and complete it with another. Verify the editor and closer after each change. [Task Details](../frontend/README.md#tasks)
+
 Sign in with a local test account and open the notifications menu. A successful list request checks both the frontend and the authenticated API. [Frontend checks](../frontend/README.md#-checks) · [Backend checks](../backend/README.md#-checks)
 
 From the repository root, run `python deploy/production/build_bundle.py --check-parity` to check the generated release files. The template lists the shared CI validator commands for an app checkout. [Shared validator commands](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#shared-validator-commands)

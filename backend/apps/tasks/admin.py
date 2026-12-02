@@ -65,6 +65,16 @@ class BoardAdmin(admin.ModelAdmin):
     def collaborators_display(self, obj):
         return _summarize_users(obj.collaborators.all())
 
+    def save_related(self, request, form, formsets, change):
+        if {"owner", "created_by", "collaborators"}.intersection(form.changed_data):
+            form.instance.clear_ineligible_assignments(
+                actor=request.user,
+                collaborator_ids=form.cleaned_data["collaborators"].values_list(
+                    "pk", flat=True
+                ),
+            )
+        super().save_related(request, form, formsets, change)
+
 
 @admin.register(List)
 class ListAdmin(admin.ModelAdmin):
@@ -124,12 +134,45 @@ class TaskAdmin(admin.ModelAdmin):
         "lists__name",
     )
     autocomplete_fields = ("board", "created_by")
-    readonly_fields = ("created_at", "updated_at")
-    fieldsets = (
-        (None, {"fields": ("text", "description", "status")}),
-        ("Scope", {"fields": ("board",)}),
-        ("Metadata", {"fields": ("created_by", "created_at", "updated_at")}),
+    readonly_fields = (
+        "created_at",
+        "updated_at",
+        "updated_by",
+        "completed_at",
+        "completed_by",
     )
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": (
+                    "text",
+                    "description",
+                    "assignee",
+                    "priority",
+                    "status",
+                    "due_date",
+                )
+            },
+        ),
+        ("Scope", {"fields": ("board",)}),
+        (
+            "Metadata",
+            {
+                "fields": (
+                    "created_by",
+                    "created_at",
+                    "updated_by",
+                    "updated_at",
+                    "completed_at",
+                    "completed_by",
+                )
+            },
+        ),
+    )
+
+    def save_model(self, request, obj, form, change):
+        obj.save(actor=request.user)
 
     def get_queryset(self, request):
         return (

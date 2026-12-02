@@ -2,7 +2,7 @@
 
 import {
   fetchSettings,
-  saveAutoHideTiming,
+  saveSettings,
   fetchBoards,
   fetchBoard,
   createBoard,
@@ -30,16 +30,20 @@ describe('notoliApiClient', () => {
     apiFetch.mockResolvedValue(Response.json({ id: 1 }));
   });
   test('loads and saves the account settings object', async () => {
-    const settings = { auto_hide_timing: '5m' };
+    const settings = { auto_hide_timing: '5m', descriptive_task_modal: true };
     apiFetch.mockResolvedValueOnce(Response.json(settings));
     await expect(fetchSettings()).resolves.toEqual(settings);
     apiFetch.mockResolvedValueOnce(Response.json(settings));
-    await expect(saveAutoHideTiming('5m')).resolves.toEqual(settings);
+    await expect(saveSettings({ descriptive_task_modal: true })).resolves.toEqual(settings);
+    expect(apiFetch).toHaveBeenLastCalledWith(
+      '/api/settings/',
+      expect.objectContaining({ method: 'PATCH', body: '{"descriptive_task_modal":true}' }),
+    );
   });
 
   test.each([
     ['loading', fetchSettings],
-    ['saving', () => saveAutoHideTiming('5m')],
+    ['saving', () => saveSettings({ auto_hide_timing: '5m' })],
   ])('%s settings rejects a successful response containing JSON null', async (_action, request) => {
     apiFetch.mockResolvedValueOnce(Response.json(null));
     await expect(request()).rejects.toThrow('Invalid settings response.');
@@ -172,30 +176,37 @@ describe('notoliApiClient', () => {
     expect(apiFetch).toHaveBeenCalledWith('/api/tasks/?list=7&status=all', undefined);
   });
 
-  test('createTask sends text as the text field and returns a task', async () => {
+  test('createTask sends the task fields and list and returns the created task', async () => {
     apiFetch.mockResolvedValueOnce(Response.json({ id: 2, text: 'Hello' }));
 
-    await expect(createTask(7, 'Hello')).resolves.toEqual({ id: 2, text: 'Hello' });
+    const fields = {
+      text: 'Hello',
+      description: 'Context',
+      due_date: '2028-02-29',
+      assignee: 12,
+    };
+    await expect(createTask(7, fields)).resolves.toEqual({ id: 2, text: 'Hello' });
     expect(apiFetch).toHaveBeenCalledWith('/api/tasks/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Hello', list: 7 }),
+      body: JSON.stringify({ ...fields, list: 7 }),
     });
   });
 
-  test.each([
-    [{ text: 'Updated' }, { text: 'Updated' }, 'Updated', 'Not Started'],
-    [{ status: 'Complete' }, { status: 'Complete' }, 'Original', 'Complete'],
-  ])('updateTask patches only the supplied fields %o', async (changes, payload, text, status) => {
-    apiFetch.mockResolvedValueOnce(Response.json({ id: 2, text: text, status }));
+  test.each([{ text: 'Updated' }, { status: 'Complete' }, { due_date: null, assignee: null }])(
+    'updateTask patches only the supplied fields %o',
+    async (changes) => {
+      const updated = { id: 2, text: 'Original', status: 'Not Started', ...changes };
+      apiFetch.mockResolvedValueOnce(Response.json(updated));
 
-    await expect(updateTask(2, changes)).resolves.toEqual({ id: 2, text, status });
-    expect(apiFetch).toHaveBeenCalledWith('/api/tasks/2/', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-  });
+      await expect(updateTask(2, changes)).resolves.toEqual(updated);
+      expect(apiFetch).toHaveBeenCalledWith('/api/tasks/2/', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changes),
+      });
+    },
+  );
 
   test('deleteTask deletes through the tasks endpoint', async () => {
     apiFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));

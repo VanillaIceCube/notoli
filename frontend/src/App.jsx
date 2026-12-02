@@ -17,7 +17,7 @@ import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
 import AppHeader from './components/app-core/AppHeader';
 import AppSnackbar from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
-import SettingsDialog from './components/app/SettingsDialog';
+import AppSettings from './components/app/AppSettings';
 import NavigationBridge from './components/app-core/NavigationBridge';
 import { boardRoute, listRoute, matchBoardPath } from './utils/navigation';
 import BoardHomeRedirect from './components/app/BoardHomeRedirect';
@@ -33,7 +33,7 @@ const OAuthConsent = lazy(() =>
   import('./pages/connections/Connections').then((module) => ({ default: module.OAuthConsent })),
 );
 
-function BoardRoutes({ setAppBarHeader, settingsRevision }) {
+function BoardRoutes({ setAppBarHeader, settingsUpdate }) {
   const location = useLocation();
   const currentSignature = `${location.pathname}${location.search}${location.hash}`;
   // The first page stays visible while the next board or list loads behind it.
@@ -77,7 +77,7 @@ function BoardRoutes({ setAppBarHeader, settingsRevision }) {
             element={
               <AuthenticatedRoute>
                 <BoardListsPage
-                  settingsRevision={settingsRevision}
+                  settingsRevision={settingsUpdate}
                   active={index === 0}
                   onPageReady={() => handlePageReady(slot.signature)}
                   setAppBarHeader={setAppBarHeader}
@@ -91,7 +91,7 @@ function BoardRoutes({ setAppBarHeader, settingsRevision }) {
             element={
               <AuthenticatedRoute>
                 <ListTasksPage
-                  settingsRevision={settingsRevision}
+                  settingsUpdate={settingsUpdate}
                   active={index === 0}
                   onPageReady={() => handlePageReady(slot.signature)}
                   setAppBarHeader={setAppBarHeader}
@@ -116,7 +116,7 @@ function ApplicationSession({ showSnackbar }) {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsView, setSettingsView] = useState(null);
-  const [settingsRevision, setSettingsRevision] = useState(0);
+  const [settingsUpdate, setSettingsUpdate] = useState(null);
 
   const showSessionSnackbar = (severity, message) => {
     if (isCurrentSession()) showSnackbar(severity, message);
@@ -136,12 +136,12 @@ function ApplicationSession({ showSnackbar }) {
         }}
         showSnackbar={showSessionSnackbar}
       />
-      <SettingsDialog
+      <AppSettings
         open={settingsView !== null}
         visibilityOpen={settingsView === 'visibility'}
         onOpenVisibility={() => setSettingsView('visibility')}
         onClose={() => setSettingsView(settingsView === 'visibility' ? 'settings' : null)}
-        onAfterClose={() => setSettingsRevision((revision) => revision + 1)}
+        onAfterClose={(preferences) => setSettingsUpdate({ preferences })}
         onVisibilityChange={(kind, item) => {
           if (!isCurrentSession()) return;
           const current = matchBoardPath(location.pathname)?.params;
@@ -150,7 +150,7 @@ function ApplicationSession({ showSnackbar }) {
             if (!item.visible && String(item.id) === current?.boardId)
               navigate('/', { replace: true });
           } else {
-            setSettingsRevision((revision) => revision + 1);
+            setSettingsUpdate({});
             if (!item.visible && String(item.id) === current?.listId)
               navigate(`/board/${item.board_id}`, { replace: true });
           }
@@ -201,7 +201,7 @@ function ApplicationSession({ showSnackbar }) {
           <Route
             path="*"
             element={
-              <BoardRoutes setAppBarHeader={setAppBarHeader} settingsRevision={settingsRevision} />
+              <BoardRoutes setAppBarHeader={setAppBarHeader} settingsUpdate={settingsUpdate} />
             }
           />
         </Routes>

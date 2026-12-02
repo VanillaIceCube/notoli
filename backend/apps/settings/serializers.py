@@ -11,6 +11,12 @@ class VisibilitySerializer(serializers.Serializer):
 
 class SettingsSerializer(serializers.Serializer):
     auto_hide_timing = serializers.ChoiceField(choices=Settings.AutoHideTiming.choices)
+    descriptive_task_modal = serializers.BooleanField()
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("Provide at least one setting.")
+        return attrs
 
     def to_internal_value(self, data):
         if isinstance(data, dict):

@@ -9,6 +9,7 @@ Start with the entry points below. The architecture guide covers folder ownershi
 | To change                                       | Start here                                                                                                                         |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Routes and layout                               | [App](src/App.jsx)                                                                                                                 |
+| Account settings                                | [Shared dialog](src/components/app-core/SettingsDialog.jsx), [Notoli preferences](src/components/app/AppSettings.jsx)              |
 | Header and notifications                        | [AppHeader](src/components/app-core/AppHeader.jsx), [NotificationsMenu](src/components/app-core/NotificationsMenu.jsx)             |
 | Sign-in, registration, and password reset       | [AuthForm](src/components/app-core/AuthForm.jsx) and [route pages](src/pages/authentication/)                                      |
 | Shared colors, typography, and component styles | [Theme](src/theme.js)                                                                                                              |
@@ -85,6 +86,10 @@ Board management lives in the right sidebar. Open the Board list, use a board ro
 
 #### Tasks
 
+By default, tapping a task title toggles completion. Turn on **Settings → Views → Descriptive Tasks** to open the editable details when tapping a title. The checkbox toggles completion in either mode. **Add New** and **Rename** work inline. Enabling the modal also provides a **Details** button during quick add.
+
+In the modal, Title and Description each have their own row. Assignee and Priority share the next row, followed by Status and Due date. Priority starts unset and can be Low, Medium, or High. In the due-date calendar, open the month or year menu to navigate, then choose a day to set the due date. The footer offers Today and Clear date. On existing tasks, text saves when the field loses focus and selections save immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure.
+
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The API also supports `In Progress`.
 
 Authentication and notification requests live in `src/services/authentication/authApiClient.js` and `src/services/notifications/notificationApiClient.js`. The board, list and task client `src/services/boards/notoliApiClient.js` uses `/api/tasks/` with the `text` field.
@@ -123,7 +128,7 @@ The session store owns tokens and account identity in `sessionStorage`. Protecte
 
 Ordinary login goes to the home route, which chooses the preferred board.
 The session layout loads the board list for both the home redirect and drawer.
-Settings loads the signed-in account’s auto-hide timing each time the dialog opens. Selecting a timing saves it immediately. A failed save restores the previous selection and displays a retry message.
+Settings loads the signed-in account’s preferences each time the dialog opens. Changing the auto-hide timing or the Descriptive Tasks switch saves that preference immediately. A failed save restores the previous value and displays a retry message.
 
 Task lists apply this account preference to completed tasks, including while a list stays open. Choose **Off** in Settings to bring completed tasks back to their original positions.
 Token rotation refreshes that list, and drawer mutations keep the shared result current.
@@ -143,11 +148,13 @@ The client requires a JSON object before following a consent callback or confirm
 
 Use the page and surface variables from `src/theme.js` for the dark document, pale-yellow panels and gray controls. Keep outlined fields white and inline editors transparent. The document uses the system font and content-box sizing, while Material UI controls use Roboto. Keep keyboard traversal in visual order. [Notoli theme](src/theme.js) · [Shared theme conventions](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#foundations)
 
+Put styles used by multiple components in the Material UI theme. For example, board lists and tasks both use the `boardRow` Paper variant. When a component needs its own layout, responsive rules, or animations, keep them in a sibling `Name.module.css` imported by that component. Use Material UI props for small spacing adjustments and inline styles for values calculated during a gesture. [Theme](src/theme.js) · [List task styles](src/pages/boards/ListTasksPage.module.css)
+
 ### Dividers
 
 - Dialog and modal dividers should be inset to align with the content padding.
 - Avoid full-bleed divider lines inside dialogs unless the surrounding surface also uses full-bleed sectioning.
-- Use the app divider color (`var(--surface-text)`) and a visible weight (`borderBottomWidth: 2`) for consistency with sidebar and list surfaces.
+- Use `<Divider variant="strong" />` for the heavier lines in board navigation, lists, and action menus. Use `<MenuItem dense>` for their compact actions.
 
 ### Dialog density
 
@@ -173,6 +180,10 @@ npm run lint:strict
 npm run format:check
 npm run build
 ```
+
+The phone dismissal regression lives in `Calendar.test.jsx` and runs with `npm test`.
+To run the same case in touch-enabled Chromium, install it once with
+`npx playwright install chromium` and run `npm run test:browser`.
 
 ## 🛠️ Maintenance
 

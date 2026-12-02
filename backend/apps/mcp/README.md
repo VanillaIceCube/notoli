@@ -61,12 +61,12 @@ establish authorization.
 | `list_boards` | Discover accessible boards; optional name filter | read |
 | `list_visibility` | Page through all your boards, or all lists in one board, with their individual visibility preferences | read + settings |
 | `set_visibility` | Set visibility for one board or list in your account | read + settings |
-| `get_settings` | Read your completed-task auto-hide preference (default `off`) | read + settings |
-| `update_settings` | Save `off`, `immediate`, `5m`, or `24h` for your account | read + settings |
+| `get_settings` | Read account preferences. Auto-hide defaults to `off` and Descriptive Tasks defaults to `false`. | read + settings |
+| `update_settings` | Set `auto_hide_timing` (`off`, `immediate`, `5m`, `24h`), `descriptive_task_modal` (boolean), or both. | read + settings |
 | `list_lists` | Discover ordered lists in a selected board | read |
 | `get_tasks` | Read ordered tasks, IDs, descriptions, and statuses | read |
 | `add_task` | Add one task to a selected list | read + write |
-| `update_task` | Change text/description/status; `Complete` finishes it | read + write |
+| `update_task` | Edit task details or status. `Complete` finishes the task. | read + write |
 | `get_board_collaborators` | Read a board's owner and paginated collaborators, including IDs and usernames/emails | read |
 | `add_board_collaborator` | Directly add an existing user by exact username/email to a board you own | read + share |
 | `remove_board_collaborator` | Prepare for signed-in approval: Remove a collaborator by their discovered user ID from a board you own | read + share |
@@ -113,6 +113,8 @@ and collaborator IDs, usernames, and email addresses. Adding a collaborator reje
 values matching multiple accounts, including username/email collisions and case
 variants; ask for an unambiguous alternative instead of selecting the first match.
 Normal sharing notifications are preserved.
+
+List and board task tools accept the same `text`, `description`, `due_date`, `assignee`, and `priority` fields as REST. Omit a field on update to keep its value. The backend records the connected user as the editor and, on completion, the closer. [Task field formats, clearing values, and attribution](../../README.md#task-details)
 
 Task tools use `text`, `task_id`, and `task_ids` for task content and
 identifiers. Public calls require the current tool and argument names. Clients with a cached tool list must refresh discovery after the rename.

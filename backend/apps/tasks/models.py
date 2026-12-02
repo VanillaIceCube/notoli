@@ -1,4 +1,6 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Max, Q
 from django.utils import timezone
@@ -40,6 +42,31 @@ class Board(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = BoardQuerySet.as_manager()
+
+    def eligible_assignees(self, collaborator_ids=None):
+        members = (
+            Q(collaborating_boards=self)
+            if collaborator_ids is None
+            else Q(pk__in=collaborator_ids)
+        )
+        return (
+            get_user_model()
+            .objects.filter(
+                Q(pk=self.owner_id) | Q(pk=self.created_by_id) | members,
+                is_active=True,
+            )
+            .distinct()
+        )
+
+    def clear_ineligible_assignments(
+        self, member_ids=None, *, actor=None, collaborator_ids=None
+    ):
+        assigned = self.tasks.filter(assignee__isnull=False)
+        if member_ids is not None:
+            assigned = assigned.filter(assignee_id__in=member_ids)
+        assigned.exclude(
+            assignee__in=self.eligible_assignees(collaborator_ids)
+        ).unassign(actor=actor)
 
     def save(self, *args, **kwargs):
         if self.owner_id is None and self.created_by_id is not None:
@@ -91,6 +118,17 @@ class List(models.Model):
         ordering = ["position", "created_at", "id"]
 
 
+class TaskPriority(models.TextChoices):
+    LOW = "Low"
+    MEDIUM = "Medium"
+    HIGH = "High"
+
+
+class TaskQuerySet(models.QuerySet):
+    def unassign(self, *, actor=None):
+        return self.update(assignee=None, updated_by=actor, updated_at=timezone.now())
+
+
 # A task can belong to multiple lists on its board.
 class Task(models.Model):
     STATUS_NOT_STARTED = "Not Started"
@@ -105,6 +143,17 @@ class Task(models.Model):
     # Attributes
     text = models.CharField(max_length=255)
     description = models.TextField(blank=True)
+    due_date = models.DateField(blank=True, null=True)
+    priority = models.CharField(
+        max_length=6, choices=TaskPriority.choices, blank=True, null=True
+    )
+    assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="assigned_tasks",
+    )
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
@@ -114,24 +163,52 @@ class Task(models.Model):
     # Scope
     board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="tasks")
     completed_at = models.DateTimeField(null=True, editable=False)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="completed_tasks",
+    )
 
     # Metadata
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="created_tasks"
     )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="updated_tasks",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    def save(self, *args, **kwargs):
+    objects = TaskQuerySet.as_manager()
+
+    def clean(self):
+        if self.assignee_id and self.board_id:
+            if not self.board.eligible_assignees().filter(pk=self.assignee_id).exists():
+                raise ValidationError({"assignee": "Choose a member of this board."})
+
+    def save(self, *args, actor=None, **kwargs):
         fields = kwargs.get("update_fields")
+        if fields is not None and not fields:
+            return super().save(*args, **kwargs)
+        self.updated_by = actor
+        if fields is not None:
+            fields = kwargs["update_fields"] = {*fields, "updated_by", "updated_at"}
         if fields is None or "status" in fields:
-            if self.status == self.STATUS_COMPLETE:
-                self.completed_at = self.completed_at or timezone.now()
-            else:
+            if self.status != self.STATUS_COMPLETE:
                 self.completed_at = None
+                self.completed_by = None
+            elif self.completed_at is None:
+                self.completed_at = timezone.now()
+                self.completed_by = actor
             if fields is not None:
-                kwargs["update_fields"] = {*fields, "completed_at"}
-        super().save(*args, **kwargs)
+                fields.update(("completed_at", "completed_by"))
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.text

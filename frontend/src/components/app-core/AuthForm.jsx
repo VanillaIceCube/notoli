@@ -23,7 +23,11 @@ export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, f
         minHeight: '85vh',
       }}
     >
-      <Typography component="div" variant="h3" sx={{ mt: 2, fontWeight: 'bold', color: 'white' }}>
+      <Typography
+        component="div"
+        variant="h3"
+        sx={{ mt: 2, fontWeight: 'bold', color: 'var(--page-text)' }}
+      >
         notoli
       </Typography>
       <Paper elevation={3} sx={{ p: 4, pb: 2, width: '100%' }}>

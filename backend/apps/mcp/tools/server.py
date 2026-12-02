@@ -9,11 +9,12 @@ from django.core.exceptions import PermissionDenied
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
-from pydantic import Field
+from pydantic import MISSING, Field
 
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 from apps.mcp.framework.server import create_server as create_framework_server
 from apps.settings.models import Settings
+from apps.tasks.models import TaskPriority
 
 from .operations import OperationError
 from .permissions import required_scopes
@@ -65,6 +66,16 @@ TaskStatusFilter = Annotated[
 ]
 Title = Annotated[str, Field(min_length=1, max_length=255)]
 Description = Annotated[str, Field(max_length=10000)]
+DueDate = Annotated[
+    str,
+    Field(
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="Calendar date (YYYY-MM-DD).",
+    ),
+]
+Assignee = Annotated[
+    int, Field(gt=0, description="Board member's user ID. Use null to unassign.")
+]
 IDs = Annotated[list[ID], Field(max_length=1000)]
 Order = Annotated[list[ID], Field(min_length=1, max_length=1000)]
 RequestID = Annotated[
@@ -89,6 +100,7 @@ UPDATE = ToolAnnotations(
 
 
 async def call(operation, **arguments):
+    arguments = {key: value for key, value in arguments.items() if value is not MISSING}
     token = get_access_token()
     try:
         return await sync_to_async(execute, thread_sensitive=True)(
@@ -166,7 +178,7 @@ def create_server():
         meta={"securitySchemes": security_schemes("get_settings")},
     )
     async def get_settings() -> AccountSettings:
-        """Read your completed-task auto-hide preference. The default is off."""
+        """Read your completed-task auto-hide timing and Descriptive Tasks preference. Both default to off."""
         return await call("get_settings")
 
     @server.tool(
@@ -175,11 +187,16 @@ def create_server():
         meta={"securitySchemes": security_schemes("update_settings")},
     )
     async def update_settings(
-        request_id: RequestID, auto_hide_timing: Settings.AutoHideTiming
+        request_id: RequestID,
+        auto_hide_timing: Settings.AutoHideTiming | MISSING = MISSING,
+        descriptive_task_modal: bool | MISSING = MISSING,
     ) -> AccountSettings:
-        """Save your completed-task auto-hide preference: off, immediately (immediate), after 5 minutes (5m), or after 24 hours (24h)."""
+        """Set one or both account preferences. Auto-hide timing accepts off, immediate, 5m, or 24h. Enabling Descriptive Tasks lets you open task details from the checklist."""
         return await call(
-            "update_settings", request_id=request_id, auto_hide_timing=auto_hide_timing
+            "update_settings",
+            request_id=request_id,
+            auto_hide_timing=auto_hide_timing,
+            descriptive_task_modal=descriptive_task_modal,
         )
 
     @server.tool(
@@ -292,7 +309,13 @@ def create_server():
         meta={"securitySchemes": security_schemes("add_task")},
     )
     async def add_task(
-        request_id: RequestID, list_id: ID, text: Title, description: Description = ""
+        request_id: RequestID,
+        list_id: ID,
+        text: Title,
+        description: Description = "",
+        due_date: DueDate | None | MISSING = MISSING,
+        assignee: Assignee | None | MISSING = MISSING,
+        priority: TaskPriority | None | MISSING = MISSING,
     ) -> Task:
         """Add one to-do task to the selected list. Requires notoli:write; not safe to retry blindly."""
         return await call(
@@ -301,6 +324,9 @@ def create_server():
             list_id=list_id,
             text=text,
             description=description,
+            due_date=due_date,
+            assignee=assignee,
+            priority=priority,
         )
 
     @server.tool(
@@ -315,6 +341,9 @@ def create_server():
         text: Title | None = None,
         description: Description | None = None,
         status: Literal["Not Started", "In Progress", "Complete"] | None = None,
+        due_date: DueDate | None | MISSING = MISSING,
+        assignee: Assignee | None | MISSING = MISSING,
+        priority: TaskPriority | None | MISSING = MISSING,
     ) -> Task:
         """Update a task from get_tasks; set status to Complete to finish it. Requires notoli:write.
 
@@ -328,6 +357,9 @@ def create_server():
             text=text,
             description=description,
             status=status,
+            due_date=due_date,
+            assignee=assignee,
+            priority=priority,
         )
 
     @server.tool(
@@ -379,8 +411,8 @@ def create_server():
     ) -> ExecutionResult:
         """Prepare only; no change occurs until signed-in approval and confirm_change. Remove a collaborator's access to an entire board using their ID from get_board_collaborators.
 
-        Requires board ownership and notoli:share. Removes access to EVERY list/task in the board;
-        the owner cannot be removed. Confirm the board/person before calling. Preserves sharing notifications.
+        Requires board ownership and notoli:share. When the member loses board access, their tasks
+        in this board become unassigned. Confirm the board/person before calling.
         """
         return await call(
             "remove_board_collaborator",
@@ -573,7 +605,13 @@ def create_server():
         meta={"securitySchemes": security_schemes("add_board_task")},
     )
     async def add_board_task(
-        request_id: RequestID, board_id: ID, text: Title, description: Description = ""
+        request_id: RequestID,
+        board_id: ID,
+        text: Title,
+        description: Description = "",
+        due_date: DueDate | None | MISSING = MISSING,
+        assignee: Assignee | None | MISSING = MISSING,
+        priority: TaskPriority | None | MISSING = MISSING,
     ) -> Task:
         """Create a task in a board without attaching it to a list. Requires notoli:write. Use add_task for normal list tasks."""
         return await call(
@@ -582,6 +620,9 @@ def create_server():
             board_id=board_id,
             text=text,
             description=description,
+            due_date=due_date,
+            assignee=assignee,
+            priority=priority,
         )
 
     @server.tool(
@@ -596,6 +637,9 @@ def create_server():
         text: Title | None = None,
         description: Description | None = None,
         status: Literal["Not Started", "In Progress", "Complete"] | None = None,
+        due_date: DueDate | None | MISSING = MISSING,
+        assignee: Assignee | None | MISSING = MISSING,
+        priority: TaskPriority | None | MISSING = MISSING,
     ) -> Task:
         """Edit an accessible board task, including one in no list. Requires notoli:write. Edits affect every occurrence."""
         return await call(
@@ -606,6 +650,9 @@ def create_server():
             text=text,
             description=description,
             status=status,
+            due_date=due_date,
+            assignee=assignee,
+            priority=priority,
         )
 
     @server.tool(

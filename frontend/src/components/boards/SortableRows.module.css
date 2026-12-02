@@ -1,0 +1,7 @@
+.emptyState:global(.MuiPaper-root) {
+  justify-content: center;
+  /* Match a row, its gap, and its divider. */
+  min-height: 52px;
+  padding: 0 16px;
+  border-bottom: 2px solid var(--surface-text);
+}

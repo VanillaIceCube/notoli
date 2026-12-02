@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { playwright } from '@vitest/browser-playwright';
 
 // These tests run without a DOM. The two projects must partition the suite.
 const nodeTests = [
@@ -11,10 +12,26 @@ const nodeTests = [
   'src/utils/navigation.test.js',
 ];
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  optimizeDeps:
+    mode === 'phone'
+      ? { include: ['@testing-library/react', '@testing-library/user-event'] }
+      : undefined,
   test: {
     globals: true,
+    browser: {
+      enabled: mode === 'phone',
+      headless: true,
+      instances: [{ browser: 'chromium' }],
+      provider: playwright({ contextOptions: { hasTouch: true, isMobile: true } }),
+      viewport: { width: 390, height: 844 },
+      commands: {
+        async tapBackdrop({ iframe }, target) {
+          await iframe.locator(target.selector).tap({ position: { x: 2, y: 2 } });
+        },
+      },
+    },
     environment: 'jsdom',
     projects: [
       {
@@ -51,7 +68,12 @@ export default defineConfig({
         },
       },
     ],
-    setupFiles: '@testing-library/jest-dom/vitest',
+    ...(mode === 'phone' && {
+      projects: undefined,
+      include: ['src/components/app-core/Calendar.test.jsx'],
+    }),
+    // Browser Mode registers DOM matchers itself. Only jsdom needs jest-dom.
+    ...(mode !== 'phone' && { setupFiles: ['@testing-library/jest-dom/vitest'] }),
     clearMocks: true,
     testTimeout: 15000,
     unstubEnvs: true,
@@ -60,7 +82,7 @@ export default defineConfig({
   server: {
     host: process.env.HOST || 'localhost',
     port: 3000,
-    strictPort: true,
+    strictPort: mode !== 'phone',
     allowedHosts: ['notoli.localhost'],
     watch: { usePolling: process.env.CHOKIDAR_USEPOLLING === 'true' },
   },
@@ -68,4 +90,4 @@ export default defineConfig({
     outDir: 'dist',
     target: ['chrome117', 'edge121', 'firefox121', 'safari17'],
   },
-});
+}));

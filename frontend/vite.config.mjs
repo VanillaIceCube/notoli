@@ -72,7 +72,8 @@ export default defineConfig(({ mode }) => ({
       projects: undefined,
       include: ['src/components/app-core/Calendar.test.jsx'],
     }),
-    setupFiles: mode === 'phone' ? [] : ['@testing-library/jest-dom/vitest'],
+    // Browser Mode registers DOM matchers itself. Only jsdom needs jest-dom.
+    ...(mode !== 'phone' && { setupFiles: ['@testing-library/jest-dom/vitest'] }),
     clearMocks: true,
     testTimeout: 15000,
     unstubEnvs: true,

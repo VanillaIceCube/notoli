@@ -598,6 +598,11 @@ describe('ListTasksPage', () => {
       priority: 'High',
     });
     await userEvent.click(screen.getByRole('button', { name: 'View Review draft' }));
+    const savedDueDate = screen.getByRole('group', { name: 'Due date' });
+    expect(within(savedDueDate).getByRole('spinbutton', { name: 'Day' })).toHaveAttribute(
+      'aria-valuenow',
+      '1',
+    );
     expect(screen.getByRole('combobox', { name: 'Priority' })).toHaveTextContent('High');
     await choose('Priority', 'Medium');
     expect(updateTask).toHaveBeenLastCalledWith(110, { priority: 'Medium' });

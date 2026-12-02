@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fetchVisibility, saveVisibility } from '../../services/boards/notoliApiClient';
 import SettingsDialog from './SettingsDialog';
+import VisibilitySettings from './VisibilitySettings';
 
 vi.mock('../../services/boards/notoliApiClient', () => ({
   fetchSettings: vi.fn(async () => ({ auto_hide_timing: 'off' })),
@@ -59,7 +60,7 @@ test('keeps other switches interactive while one visibility preference is saving
     .mockReturnValueOnce(slowSave.promise)
     .mockResolvedValueOnce({ ...second, visible: false });
   const onChange = vi.fn();
-  render(<SettingsDialog open visibilityOpen onClose={vi.fn()} onVisibilityChange={onChange} />);
+  render(<VisibilitySettings active onChange={onChange} />);
   const ideas = await screen.findByRole('switch', { name: 'Show list Ideas' });
   const notes = screen.getByRole('switch', { name: 'Show list Notes' });
   await user.click(ideas);

@@ -8,11 +8,19 @@ All notable changes to this project are documented in this file.
 
 - A phone browser test checks that tapping outside the Calendar keeps the editor open and preserves its date.
 
+### Fixed
+
+- The notification action sits beside the button that opens the message, giving each control its own keyboard focus target.
+
 ### Changed
 
 - Each notification has a separate action to mark it as read. Once read, its trash button deletes it from the panel.
 - The frontend test guide clarifies coverage for theme, stylesheet, and test-helper code.
 - Settings now uses the shared dialog. Notoli’s task preferences and board and list visibility controls live in `components/app/AppSettings.jsx` and `VisibilitySettings.jsx`.
+
+### Removed
+
+- Removed the × button that dismissed an unread notification in one click.
 
 ## 2026-11-30
 
@@ -31,6 +39,11 @@ All notable changes to this project are documented in this file.
 - Settings uses a bold dialog title, semibold section headings, and medium-weight option labels.
 - Task Details uses the shared `Calendar` component with Notoli’s colors on desktop and phone. Pick a month or browse years in a three-by-four grid, then choose a day to set the due date. Today and Clear date are available in the footer.
 - Shared board rows and form controls use the Material UI theme. Component-specific styles and tests live beside the components they cover.
+
+### Removed
+
+- Removed `frontend/src/index.css`. The theme owns global styles, and components own their local styles.
+- Removed dedicated test-helper and theme suites. The component and startup suites exercise those modules.
 
 ## 2026-11-29
 

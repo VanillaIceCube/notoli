@@ -208,7 +208,7 @@ class Task(models.Model):
                 self.completed_by = actor
             if fields is not None:
                 fields.update(("completed_at", "completed_by"))
-        super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.text

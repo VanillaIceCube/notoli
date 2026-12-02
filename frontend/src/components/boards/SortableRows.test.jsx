@@ -1,10 +1,5 @@
 import { screen } from '@testing-library/react';
-import SortableRows, {
-  DRAG_HANDLE_TOUCH_STYLE,
-  SORTABLE_ROW_ROW_MIN_HEIGHT,
-  SORTABLE_ROW_FOOTPRINT_HEIGHT,
-  SORTABLE_ROW_VERTICAL_GAP,
-} from './SortableRows';
+import SortableRows, { DRAG_HANDLE_TOUCH_STYLE, SORTABLE_ROW_VERTICAL_GAP } from './SortableRows';
 import { renderWithProviders } from '../../test-helpers/utils';
 const rows = [
   {
@@ -72,7 +67,5 @@ describe('SortableRows', () => {
     expect(screen.getByTestId('row-reorder-list')).toHaveStyle(`gap: ${SORTABLE_ROW_VERTICAL_GAP}`);
     expect(screen.getByTestId('row-sortable-row-1')).toBeInTheDocument();
     expect(screen.getByTestId('drag-1').style.touchAction).toBe('none');
-    expect(SORTABLE_ROW_ROW_MIN_HEIGHT).toBe(42);
-    expect(SORTABLE_ROW_FOOTPRINT_HEIGHT).toBe(52);
   });
 });

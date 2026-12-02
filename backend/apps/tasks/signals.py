@@ -1,8 +1,31 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db.models.signals import m2m_changed
+from django.db.models.signals import m2m_changed, post_save
 from django.dispatch import receiver
 
-from .models import List, Task
+from .models import Board, List, Task
+
+
+@receiver(m2m_changed, sender=Board.collaborators.through)
+def unassign_removed_members(sender, instance, action, reverse, pk_set, **kwargs):
+    if action not in {"post_remove", "post_clear"}:
+        return
+    if reverse:
+        Task.objects.filter(assignee=instance).exclude(
+            board__in=Board.objects.accessible_to(instance)
+        ).unassign()
+    else:
+        instance.clear_ineligible_assignments(pk_set)
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def unassign_deactivated_user(sender, instance, created, update_fields, **kwargs):
+    if (
+        not created
+        and not instance.is_active
+        and (update_fields is None or "is_active" in update_fields)
+    ):
+        Task.objects.filter(assignee=instance).unassign()
 
 
 @receiver(m2m_changed, sender=List.tasks.through)

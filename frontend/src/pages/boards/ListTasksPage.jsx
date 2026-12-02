@@ -1,8 +1,8 @@
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 // ListTasksPage loads one list's tasks and adds task-specific completion behavior to board UI.
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
-import { Box, Button, Checkbox, IconButton, Typography } from '@mui/material';
+import { Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
@@ -10,10 +10,8 @@ import { useLocation, useParams } from 'react-router';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
-import SortableRows, {
-  SORTABLE_ROW_ROW_MIN_HEIGHT,
-  DRAG_HANDLE_TOUCH_STYLE,
-} from '../../components/boards/SortableRows';
+import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from '../../components/boards/SortableRows';
+import styles from './ListTasksPage.module.css';
 import {
   createTask,
   deleteTask,
@@ -28,47 +26,30 @@ import { rememberLastBoard } from '../../services/boards/lastBoard';
 import { usePullToRefresh } from '../../hooks/boards/usePullToRefresh';
 import useVisibleTasks from '../../hooks/boards/useVisibleTasks';
 
+const TaskDetailsDialog = lazy(() => import('../../components/boards/TaskDetailsDialog'));
 const TASK_STATUS_NOT_STARTED = 'Not Started';
 const TASK_STATUS_COMPLETE = 'Complete';
 const isTaskComplete = (task) => task.status === TASK_STATUS_COMPLETE;
 const formatDocumentTitle = (boardName, listName) =>
   boardName && listName ? `Notoli - ${boardName} - ${listName}` : 'Notoli';
 
-const rowSx = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  background: 'var(--surface-background)',
-  color: 'var(--surface-text)',
-  borderRadius: 1,
-  width: '100%',
-  minHeight: SORTABLE_ROW_ROW_MIN_HEIGHT,
-  boxSizing: 'border-box',
-};
-
-const pageActionButtonSx = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'left',
-  background: 'var(--surface-background)',
-  color: 'var(--surface-text)',
-};
-
 export default function ListTasksPage({
   active = true,
   onPageReady = () => {},
   setAppBarHeader,
-  settingsRevision = 0,
+  settingsUpdate,
 }) {
   const { boardId, listId } = useParams();
+  const checklistId = useId();
   const location = useLocation();
   const { accessToken: token } = useSession();
   const isCurrentSession = useSessionGuard();
   const [boardName, setBoardName] = useState('');
   const [listName, setListName] = useState('');
   const [tasks, setTasks] = useState([]);
-  const [autoHideTiming, setAutoHideTiming] = useState('off');
-  const visibleTasks = useVisibleTasks(tasks, autoHideTiming);
+  const [settings, setSettings] = useState(settingsUpdate?.preferences ?? null);
+  const descriptiveTaskModal = settings?.descriptive_task_modal === true;
+  const visibleTasks = useVisibleTasks(tasks, settings?.auto_hide_timing ?? 'off');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isReordering, setIsReordering] = useState(false);
@@ -78,27 +59,47 @@ export default function ListTasksPage({
   const [newTaskText, setNewTaskText] = useState('');
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editedTaskText, setEditedTaskText] = useState('');
+  const [detailTask, setDetailTask] = useState(null);
+  const [roster, setRoster] = useState({ members: null, error: '' });
   const actionMenuOpen = Boolean(actionMenuAnchorEl);
+
+  useEffect(() => {
+    if (!detailTask) return;
+    let active = true;
+    setRoster({ members: null, error: '' });
+    fetchBoardApi(boardId).then(
+      (board) => {
+        if (active) setRoster({ members: board.eligible_assignees ?? [], error: '' });
+      },
+      (err) => {
+        if (active) setRoster({ members: null, error: err.message });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [boardId, detailTask]);
 
   useEffect(() => {
     if (!token) return;
     let latest = 0;
-    async function refreshTiming() {
+    if (settingsUpdate?.preferences) setSettings(settingsUpdate.preferences);
+    async function refreshSettings() {
       const request = ++latest;
       try {
-        const settings = await fetchSettings();
-        if (request === latest) setAutoHideTiming(settings.auto_hide_timing);
+        const saved = await fetchSettings();
+        if (request === latest) setSettings(saved);
       } catch {
         // Keep tasks accessible with the last known preference when offline.
       }
     }
-    refreshTiming();
-    window.addEventListener('focus', refreshTiming);
+    refreshSettings();
+    window.addEventListener('focus', refreshSettings);
     return () => {
       latest++;
-      window.removeEventListener('focus', refreshTiming);
+      window.removeEventListener('focus', refreshSettings);
     };
-  }, [token, settingsRevision]);
+  }, [token, settingsUpdate]);
 
   // Preserve the AppBar's existing board-only behavior; its title is unrelated to the browser tab.
   useLayoutEffect(() => {
@@ -195,16 +196,31 @@ export default function ListTasksPage({
     setSelectedTask(task);
   };
 
+  async function createListTask(fields) {
+    const created = await createTask(listId, fields);
+    if (isCurrentSession()) {
+      setTasks((tasks) => [...tasks, created]);
+      setIsAdding(false);
+      setNewTaskText('');
+    }
+    return created;
+  }
+
+  async function updateListTask(id, fields) {
+    const updated = await updateTask(id, fields);
+    if (isCurrentSession()) {
+      setTasks((tasks) => tasks.map((task) => (task.id === id ? { ...task, ...updated } : task)));
+    }
+    return updated;
+  }
+
   const addTask = async () => {
     if (!token || !isCurrentSession()) return;
     if (!newTaskText.trim()) return;
     setError(null);
 
     try {
-      const created = await createTask(listId, newTaskText);
-      setTasks((prev) => [...prev, created]);
-      setIsAdding(false);
-      setNewTaskText('');
+      await createListTask({ text: newTaskText });
     } catch (err) {
       setError(err.toString());
     }
@@ -222,14 +238,16 @@ export default function ListTasksPage({
     setError(null);
 
     try {
-      const updated = await updateTask(editingTaskId, { text: editedTaskText });
-      setTasks((prev) =>
-        prev.map((task) => (task.id === updated.id ? { ...task, ...updated } : task)),
-      );
+      await updateListTask(editingTaskId, { text: editedTaskText });
       closeEdit();
     } catch (err) {
       setError(err.toString());
     }
+  };
+
+  const saveDetails = (fields) => {
+    if (!token || !isCurrentSession()) throw new Error('Sign in again to save this task.');
+    return detailTask.id ? updateListTask(detailTask.id, fields) : createListTask(fields);
   };
 
   const toggleTaskCompletion = async (event, taskToToggle) => {
@@ -242,10 +260,7 @@ export default function ListTasksPage({
     );
 
     try {
-      const updated = await updateTask(taskToToggle.id, { status });
-      setTasks((prev) =>
-        prev.map((task) => (task.id === updated.id ? { ...task, ...updated } : task)),
-      );
+      await updateListTask(taskToToggle.id, { status });
     } catch (err) {
       setTasks((prev) =>
         prev.map((task) =>
@@ -257,7 +272,12 @@ export default function ListTasksPage({
   };
 
   const pullToRefreshDisabled =
-    loading || isReordering || isAdding || Boolean(editingTaskId) || actionMenuOpen;
+    loading ||
+    isReordering ||
+    isAdding ||
+    Boolean(editingTaskId) ||
+    Boolean(detailTask) ||
+    actionMenuOpen;
   const { isRefreshing, pullDistance, refreshReady } = usePullToRefresh({
     enabled: !pullToRefreshDisabled,
     active,
@@ -321,37 +341,45 @@ export default function ListTasksPage({
     }
 
     const complete = isTaskComplete(task);
-    const taskRowSx = { ...rowSx, px: 1, py: 0.5, opacity: complete ? 0.72 : 1 };
+    const checkboxId = `${checklistId}-${task.id}`;
+    const titleInteractive = settings !== null && !isReordering;
+    const titleProps = descriptiveTaskModal
+      ? {
+          component: 'button',
+          type: 'button',
+          onClick: () => setDetailTask(task),
+          'aria-haspopup': 'dialog',
+          'aria-label': `View ${task.text}`,
+        }
+      : { component: 'label', htmlFor: checkboxId };
 
     return (
-      <Box
+      <Paper
         data-testid={`${isReordering ? 'task-reorder-row' : 'task-row'}-${task.id}`}
-        sx={taskRowSx}
+        variant="boardRow"
+        className={styles.row}
+        data-complete={complete || undefined}
+        sx={{ px: 1, py: 0.5 }}
       >
         <Checkbox
+          id={checkboxId}
           checked={complete}
           onClick={(event) => event.stopPropagation()}
           onChange={isReordering ? undefined : (event) => toggleTaskCompletion(event, task)}
           sx={{
-            color: 'var(--surface-text)',
+            color: 'primary.main',
             p: 0.5,
             mr: 1,
             pointerEvents: isReordering ? 'none' : 'auto',
-            '&.Mui-checked': { color: 'var(--surface-text)' },
           }}
           slotProps={{
             input: { 'aria-label': `Mark ${task.text} complete` },
           }}
         />
         <Typography
-          variant="body1"
-          sx={{
-            fontWeight: 'bold',
-            flexGrow: 1,
-            fontSize: '1.1rem',
-            textAlign: 'left',
-            textDecoration: complete ? 'line-through' : 'none',
-          }}
+          {...(titleInteractive ? titleProps : { component: 'span' })}
+          variant="boardRowTitle"
+          className={styles.taskTitle}
         >
           {task.text}
         </Typography>
@@ -360,7 +388,8 @@ export default function ListTasksPage({
             size="small"
             aria-label={`Drag ${task.text}`}
             data-testid={`task-drag-handle-${task.id}`}
-            sx={{ color: 'var(--surface-text)', cursor: 'grab' }}
+            color="inherit"
+            sx={{ cursor: 'grab' }}
             style={DRAG_HANDLE_TOUCH_STYLE}
             {...handleProps}
           >
@@ -374,12 +403,12 @@ export default function ListTasksPage({
               event.stopPropagation();
               openActionMenu(event, task);
             }}
-            sx={{ color: 'var(--surface-text)' }}
+            color="inherit"
           >
             <MoreVert />
           </IconButton>
         )}
-      </Box>
+      </Paper>
     );
   };
 
@@ -405,38 +434,22 @@ export default function ListTasksPage({
           testIdPrefix="task"
         />
         {isReordering ? (
-          <Button variant="text" sx={pageActionButtonSx} onClick={() => setIsReordering(false)}>
-            <Typography
-              variant="body1"
-              align="center"
-              sx={{
-                fontWeight: 'bold',
-                fontSize: '1.1rem',
-              }}
-            >
+          <Button variant="boardRowAction" onClick={() => setIsReordering(false)}>
+            <Typography variant="boardRowTitle" align="center">
               Done Reordering
             </Typography>
           </Button>
         ) : !isAdding ? (
-          <Button
-            variant="text"
-            sx={pageActionButtonSx}
-            startIcon={<Add />}
-            onClick={() => setIsAdding(true)}
-          >
-            <Typography
-              variant="body1"
-              align="center"
-              sx={{
-                fontWeight: 'bold',
-                fontSize: '1.1rem',
-              }}
-            >
+          <Button variant="boardRowAction" startIcon={<Add />} onClick={() => setIsAdding(true)}>
+            <Typography variant="boardRowTitle" align="center">
               Add New
             </Typography>
           </Button>
         ) : (
           <InlineTextEditor
+            onDetails={
+              descriptiveTaskModal ? () => setDetailTask({ text: newTaskText }) : undefined
+            }
             placeholder="New Task…"
             value={newTaskText}
             onChange={setNewTaskText}
@@ -455,6 +468,19 @@ export default function ListTasksPage({
         onRemove={() => removeTask(selectedTask.id)}
         reorderDisabled={visibleTasks.length < 2}
       />
+      {detailTask && (
+        <Suspense fallback={null}>
+          <TaskDetailsDialog
+            key={detailTask.id ?? 'new'}
+            task={tasks.find((task) => task.id === detailTask.id) ?? detailTask}
+            boardName={boardName || location.state?.boardName}
+            listName={listName || location.state?.listName}
+            roster={roster}
+            onClose={() => setDetailTask(null)}
+            onSave={saveDetails}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

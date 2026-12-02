@@ -89,18 +89,16 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
                 primary={profilePrimary}
                 secondary={profileSecondary}
                 slotProps={{
-                  primary: { sx: { fontWeight: 'bold', color: 'var(--surface-text)' } },
-                  secondary: { sx: { color: 'var(--surface-text)', opacity: 1 } },
+                  primary: { sx: { fontWeight: 'bold', color: 'primary.main' } },
+                  secondary: { sx: { color: 'primary.main', opacity: 1 } },
                 }}
               />
             </MenuItem>
-            <Divider
-              variant="middle"
-              sx={{ my: 0.25, mx: 1, borderBottomWidth: 2, bgcolor: 'var(--surface-text)' }}
-            />
+            <Divider variant="strong" sx={{ my: 0.25, mx: 1 }} />
             {import.meta.env.VITE_MCP_ENABLED === '1' && (
               <MenuItem
-                sx={{ py: 0.5, px: 1.5, minHeight: 'auto', fontWeight: 'bold' }}
+                dense
+                sx={{ py: 0.5 }}
                 component={RouterLink}
                 to="/connections"
                 onClick={() => setProfileAnchorEl(null)}
@@ -109,7 +107,8 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
               </MenuItem>
             )}
             <MenuItem
-              sx={{ py: 0.5, px: 1.5, minHeight: 'auto', fontWeight: 'bold' }}
+              dense
+              sx={{ py: 0.5 }}
               onClick={() => {
                 setProfileAnchorEl(null);
                 logout();

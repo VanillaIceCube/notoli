@@ -6,15 +6,6 @@ import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import Reorder from '@mui/icons-material/Reorder';
 import Divider from '@mui/material/Divider';
 
-const menuItemSx = { py: 0.1, px: 1.5, minHeight: 'auto', fontWeight: 'bold' };
-const dividerSx = {
-  my: 0,
-  mx: 1,
-  borderBottomWidth: 2,
-  bgcolor: 'var(--surface-text)',
-};
-const menuIconSx = { mr: 1, fontSize: 18 };
-
 export default function BoardRowActionMenu({
   anchorEl,
   open,
@@ -27,25 +18,25 @@ export default function BoardRowActionMenu({
 }) {
   return (
     <Menu anchorEl={anchorEl} open={open} onClose={onClose}>
-      <MenuItem sx={menuItemSx} onClick={onRename}>
-        <Edit sx={menuIconSx} />
+      <MenuItem dense onClick={onRename}>
+        <Edit />
         Rename
       </MenuItem>
-      <Divider variant="middle" sx={dividerSx} />
-      <MenuItem sx={menuItemSx} onClick={onReorder} disabled={reorderDisabled}>
-        <Reorder sx={menuIconSx} />
+      <Divider variant="strong" sx={{ my: 0, mx: 1 }} />
+      <MenuItem dense onClick={onReorder} disabled={reorderDisabled}>
+        <Reorder />
         Reorder
       </MenuItem>
-      <Divider variant="middle" sx={dividerSx} />
+      <Divider variant="strong" sx={{ my: 0, mx: 1 }} />
       {onHide && (
-        <MenuItem sx={menuItemSx} onClick={onHide}>
-          <VisibilityOff sx={menuIconSx} />
+        <MenuItem dense onClick={onHide}>
+          <VisibilityOff />
           Hide
         </MenuItem>
       )}
-      {onHide && <Divider variant="middle" sx={dividerSx} />}
-      <MenuItem sx={menuItemSx} onClick={onRemove}>
-        <Delete sx={menuIconSx} />
+      {onHide && <Divider variant="strong" sx={{ my: 0, mx: 1 }} />}
+      <MenuItem dense onClick={onRemove}>
+        <Delete />
         Remove
       </MenuItem>
     </Menu>

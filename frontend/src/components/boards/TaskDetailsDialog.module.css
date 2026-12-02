@@ -1,0 +1,229 @@
+.paper:global(.MuiDialog-paper) {
+  --gutter: clamp(16px, 4vw, 25px);
+  --rule: color-mix(in srgb, var(--surface-text) 32%, transparent);
+  box-sizing: border-box;
+  width: min(490px, calc(100% - 28px));
+  max-width: calc(100% - 28px);
+  max-height: calc(100dvh - 28px);
+  margin: 14px;
+  border: 2px solid var(--page-background);
+  border-radius: 16px;
+  color: var(--surface-text);
+  background: var(--surface-background);
+  box-shadow: 0 16px 54px rgb(0 0 0 / 28%);
+}
+
+.scrim:global(.MuiBackdrop-root) {
+  background-color: color-mix(in srgb, var(--page-background) 48%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.header,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header {
+  margin-inline: var(--gutter);
+  padding: 13px 0 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.paper .title {
+  padding: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.feedback {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+
+.paper .close {
+  color: inherit;
+  margin-right: -6px;
+}
+
+.paper .content {
+  min-height: 0;
+  padding: 0 var(--gutter) 20px;
+  overscroll-behavior: contain;
+}
+
+.row,
+.paired {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.paired {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.content .field {
+  min-width: 0;
+}
+
+.content .field :global(.MuiFormLabel-root) {
+  align-self: start;
+  margin-bottom: 5px;
+  color: var(--surface-text);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.content .field :global(:is(.MuiOutlinedInput-root, .MuiPickersOutlinedInput-root)) {
+  min-height: 42px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-background) 70%, var(--page-text));
+  color: var(--surface-text);
+  font-size: 1rem;
+
+  &:not(:global(.Mui-disabled)) fieldset {
+    border-color: color-mix(in srgb, var(--surface-text) 70%, transparent);
+  }
+
+  &:focus-within {
+    background: color-mix(in srgb, var(--surface-background) 50%, var(--page-text));
+  }
+
+  &:focus-within:not(:global(.Mui-disabled)) fieldset {
+    border-color: var(--surface-text);
+  }
+
+  & input {
+    min-width: 0;
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
+.paired .field :global(.MuiInputLabel-root) {
+  position: static;
+  transform: none;
+  max-width: none;
+  line-height: 1.4375em;
+}
+
+.record {
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  margin-top: 14px;
+}
+
+.toggle {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+
+.toggle:hover {
+  background: color-mix(in srgb, var(--surface-text) 6%, transparent);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--surface-text);
+  outline-offset: 2px;
+}
+
+.chevron {
+  margin-left: auto;
+}
+
+.toggle[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toggle .chevron {
+    transition: transform 220ms ease-in-out;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+  margin: 0;
+  padding: 0 12px 5px;
+}
+
+.facts div {
+  min-width: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.facts > div:first-child {
+  grid-column: 1 / -1;
+}
+
+.facts dt {
+  font-size: 0.77rem;
+  font-weight: 650;
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.paper .actions {
+  gap: 8px;
+  padding: 0 var(--gutter) 16px;
+}
+
+.actions button {
+  min-height: 40px;
+  border-radius: 8px;
+  text-transform: none;
+  font-weight: 650;
+}
+
+@media (max-width: 360px) {
+  .paired {
+    gap: 8px;
+  }
+
+  .paired :global(.MuiOutlinedInput-root .MuiSelect-select) {
+    padding-inline: 8px 26px;
+  }
+
+  .paired :global(.MuiOutlinedInput-root .MuiSelect-icon) {
+    right: 3px;
+  }
+}
+
+@media (pointer: coarse) {
+  .paper .close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .toggle {
+    min-height: 44px;
+  }
+
+  .paired :global(.MuiOutlinedInput-root .MuiSelect-select) {
+    box-sizing: border-box;
+    min-height: 44px;
+  }
+}

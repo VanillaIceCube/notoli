@@ -1,24 +1,14 @@
 // Shared inline editor for editable rows; parent pages own the value and save/cancel behavior.
-import { Box, IconButton, TextField } from '@mui/material';
+import { Box, Button, IconButton, TextField } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import Close from '@mui/icons-material/Close';
-
-const textFieldSx = {
-  flexGrow: 1,
-  mr: 1,
-  justifyContent: 'space-between',
-  color: 'var(--surface-text)',
-};
-
-const inputSx = {
-  color: 'var(--surface-text)',
-};
 
 export default function InlineTextEditor({
   value,
   onChange,
   onSubmit,
   onCancel,
+  onDetails,
   placeholder,
   containerSx,
 }) {
@@ -28,8 +18,7 @@ export default function InlineTextEditor({
         autoFocus
         variant="standard"
         size="small"
-        sx={textFieldSx}
-        slotProps={{ input: { sx: inputSx } }}
+        sx={{ flexGrow: 1, mr: 1 }}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -38,6 +27,11 @@ export default function InlineTextEditor({
           if (event.key === 'Escape') onCancel();
         }}
       />
+      {onDetails && (
+        <Button size="small" onClick={onDetails}>
+          Details
+        </Button>
+      )}
       <IconButton size="small" onClick={onSubmit} disabled={!value.trim()}>
         <Add />
       </IconButton>

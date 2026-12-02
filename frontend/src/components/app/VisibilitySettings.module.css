@@ -1,0 +1,17 @@
+.itemName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.itemName svg {
+  flex: none;
+  font-size: 16px;
+}
+
+:global(.settings-panel) .listRow:global(.settings-row) {
+  padding-inline-start: 16px;
+  font-weight: 400;
+}

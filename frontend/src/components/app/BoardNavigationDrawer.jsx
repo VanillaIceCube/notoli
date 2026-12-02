@@ -9,13 +9,11 @@ import {
   SwipeableDrawer,
   Typography,
   Button,
-  TextField,
   IconButton,
   Menu,
   MenuItem,
 } from '@mui/material';
 import Add from '@mui/icons-material/Add';
-import Close from '@mui/icons-material/Close';
 import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
 import MoreVert from '@mui/icons-material/MoreVert';
@@ -29,6 +27,8 @@ import Collapse from '@mui/material/Collapse';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import BoardShareDialog from './BoardShareDialog';
+import InlineTextEditor from '../boards/InlineTextEditor';
+import styles from './BoardNavigationDrawer.module.css';
 
 import {
   createBoard,
@@ -261,44 +261,29 @@ export default function BoardNavigationDrawer({
       minFlingVelocity={220}
       disableBackdropTransition
       ModalProps={{ keepMounted: true }}
-      sx={{
-        '& .MuiDrawer-paper': {
-          borderTopLeftRadius: 15,
-          borderBottomLeftRadius: 15,
-        },
-        '& .MuiListItemText-primary': { fontWeight: 'bold' },
-      }}
+      slotProps={{ paper: { className: styles.paper } }}
     >
-      {/* Width-animated container */}
       <Box
+        className={styles.body}
         sx={(theme) => ({
           width: drawerWidth,
           transition: theme.transitions.create('width', {
             duration: theme.transitions.duration.standard,
             easing: theme.transitions.easing.easeInOut,
           }),
-          willChange: 'width',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          height: '100%',
-          bgcolor: 'var(--surface-background)',
-          color: 'var(--surface-text)',
-          borderTopLeftRadius: 15,
-          borderBottomLeftRadius: 15,
         })}
       >
         <Typography
           variant="h4"
           align="center"
           gutterBottom
-          sx={{ mt: 2, mx: 1.5, fontWeight: 'bold', color: 'var(--surface-text)' }}
+          sx={{ mt: 2, mx: 1.5, fontWeight: 'bold' }}
         >
           notoli
         </Typography>
 
         <Box role="navigation" sx={{ flex: 1, overflowY: 'auto' }}>
-          <Divider sx={{ borderBottomWidth: 2, mx: 1, my: 0.1, bgcolor: 'var(--surface-text)' }} />
+          <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
 
           <List disablePadding sx={{ mt: 1, mb: 1 }}>
             {/* Header row that toggles the nested content */}
@@ -314,9 +299,7 @@ export default function BoardNavigationDrawer({
             {/* Nested content that opens/closes */}
             <Collapse in={boardDrawerOpen} timeout="auto" unmountOnExit>
               <List sx={{ pb: 0 }}>
-                <Divider
-                  sx={{ borderBottomWidth: 2, mx: 1, my: 0.1, bgcolor: 'var(--surface-text)' }}
-                />
+                <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
 
                 {/* Loading */}
                 {loading && boards.length === 0 && (
@@ -336,107 +319,43 @@ export default function BoardNavigationDrawer({
                 {(!error || boards.length > 0) &&
                   boards.map((board, i) => (
                     <React.Fragment key={board.id}>
-                      {i !== 0 && (
-                        <Divider
-                          sx={{
-                            borderBottomWidth: 2,
-                            mr: 2,
-                            ml: 2,
-                            my: 0.1,
-                            px: 0,
-                            bgcolor: 'var(--surface-text)',
-                          }}
-                        />
-                      )}
+                      {i !== 0 && <Divider variant="strong" sx={{ mx: 2, my: 0.1 }} />}
                       {editingBoardId === board.id ? (
-                        <React.Fragment>
-                          {/* Editing  Mode */}
-                          <Box
-                            sx={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              pl: 3,
-                              pt: 1.5,
-                              pb: 0.75,
-                              mr: 1,
+                        <InlineTextEditor
+                          value={editBoardName}
+                          onChange={setEditBoardName}
+                          onSubmit={onEdit}
+                          onCancel={closeEdit}
+                          containerSx={{ pl: 3, pr: 0, pt: 1.5, pb: 0.75, mr: 1 }}
+                        />
+                      ) : (
+                        <Box sx={{ display: 'flex', alignItems: 'center', pl: 3, pr: 1 }}>
+                          <ListItemButton
+                            dense
+                            sx={{ pl: 0, py: 0.75 }}
+                            onClick={() => {
+                              navigate(`/board/${board.id}`);
                             }}
                           >
-                            <TextField
-                              autoFocus
-                              variant="standard"
-                              size="small"
-                              sx={{
-                                flexGrow: 1,
-                                mr: 1,
-                                justifyContent: 'space-between',
-                                color: 'var(--surface-text)',
-                              }}
-                              slotProps={{
-                                input: {
-                                  sx: {
-                                    color: 'var(--surface-text)',
-                                  },
-                                },
-                              }}
-                              value={editBoardName}
-                              onChange={(event) => setEditBoardName(event.target.value)}
-                              onKeyDown={(event) => {
-                                if (event.key === 'Enter') onEdit();
-                                if (event.key === 'Escape') closeEdit();
-                              }}
-                            />
-                            <IconButton
-                              size="small"
-                              onClick={onEdit}
-                              disabled={!editBoardName.trim()}
-                            >
-                              <Add />
-                            </IconButton>
-                            <IconButton size="small" onClick={closeEdit}>
-                              <Close />
-                            </IconButton>
-                          </Box>
-                        </React.Fragment>
-                      ) : (
-                        <React.Fragment>
-                          {/* Normal Mode */}
-                          <Box sx={{ display: 'flex', alignItems: 'center', pl: 3, pr: 1 }}>
-                            <ListItemButton
-                              dense
-                              sx={{ pl: 0, py: 0.75 }}
-                              onClick={() => {
-                                navigate(`/board/${board.id}`);
-                              }}
-                            >
-                              <ListItemText primary={board.name} />
-                            </ListItemButton>
-                            <IconButton
-                              size="small"
-                              sx={{ color: 'inherit' }}
-                              aria-label={`Board actions for ${board.name}`}
-                              aria-haspopup="menu"
-                              aria-expanded={tripleDotOpen && selectedBoard?.id === board.id}
-                              onClick={(event) => handleTripleDotClick(event, board)}
-                            >
-                              <MoreVert />
-                            </IconButton>
-                          </Box>
-                        </React.Fragment>
+                            <ListItemText primary={board.name} />
+                          </ListItemButton>
+                          <IconButton
+                            size="small"
+                            sx={{ color: 'inherit' }}
+                            aria-label={`Board actions for ${board.name}`}
+                            aria-haspopup="menu"
+                            aria-expanded={tripleDotOpen && selectedBoard?.id === board.id}
+                            onClick={(event) => handleTripleDotClick(event, board)}
+                          >
+                            <MoreVert />
+                          </IconButton>
+                        </Box>
                       )}
                     </React.Fragment>
                   ))}
               </List>
 
-              <Divider
-                sx={{
-                  borderBottomWidth: 2,
-                  mr: 2,
-                  ml: 2,
-                  my: 0.1,
-                  px: 0,
-                  bgcolor: 'var(--surface-text)',
-                }}
-              />
+              <Divider variant="strong" sx={{ mx: 2, my: 0.1 }} />
 
               {/* Add New */}
               {!isAdding ? (
@@ -446,8 +365,7 @@ export default function BoardNavigationDrawer({
                     pt: 1.5,
                     pb: 0.75,
                     fontWeight: 'bold',
-                    background: 'var(--surface-background)',
-                    color: 'var(--surface-text)',
+                    bgcolor: 'background.paper',
                   }}
                   startIcon={<Add sx={{ fontSize: 20 }} />}
                   onClick={() => setIsAdding(true)}
@@ -455,48 +373,22 @@ export default function BoardNavigationDrawer({
                   Add New
                 </Button>
               ) : (
-                <Box sx={{ display: 'flex', alignItems: 'center', px: 1, py: 0.5 }}>
-                  <TextField
-                    autoFocus
-                    variant="standard"
-                    size="small"
-                    sx={{
-                      pl: 2,
-                      flexGrow: 1,
-                      mr: 1,
-                      justifyContent: 'space-between',
-                      color: 'var(--surface-text)',
-                    }}
-                    slotProps={{
-                      input: {
-                        sx: {
-                          color: 'var(--surface-text)',
-                        },
-                      },
-                    }}
-                    placeholder="New Board Name..."
-                    value={newBoardName}
-                    onChange={(event) => setNewBoardName(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') onAdd();
-                      if (event.key === 'Escape') setIsAdding(false);
-                    }}
-                  />
-                  <IconButton size="small" onClick={onAdd} disabled={!newBoardName.trim()}>
-                    <Add />
-                  </IconButton>
-                  <IconButton size="small" onClick={() => setIsAdding(false)}>
-                    <Close />
-                  </IconButton>
-                </Box>
+                <InlineTextEditor
+                  value={newBoardName}
+                  onChange={setNewBoardName}
+                  onSubmit={onAdd}
+                  onCancel={() => setIsAdding(false)}
+                  placeholder="New Board Name..."
+                  containerSx={{ pl: 3 }}
+                />
               )}
             </Collapse>
           </List>
-          <Divider sx={{ borderBottomWidth: 2, mx: 1, my: 0.1, bgcolor: 'var(--surface-text)' }} />
+          <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
         </Box>
         {token && (
           <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
-            <Divider sx={{ borderBottomWidth: 2, mx: 1, bgcolor: 'var(--surface-text)' }} />
+            <Divider variant="strong" sx={{ mx: 1 }} />
             <ListItemButton
               component="button"
               aria-haspopup="dialog"
@@ -522,50 +414,25 @@ export default function BoardNavigationDrawer({
         open={tripleDotOpen}
         onClose={handleTripleDotClose}
       >
-        <MenuItem
-          sx={{ py: 0.1, px: 1.5, minHeight: 'auto', fontWeight: 'bold' }}
-          onClick={() => openShareDialog(selectedBoard)}
-        >
-          <Share sx={{ mr: 1, fontSize: 18 }} />
+        <MenuItem dense onClick={() => openShareDialog(selectedBoard)}>
+          <Share />
           Share
         </MenuItem>
         {selectedBoardIsOwner && [
-          <Divider
-            key="rename-divider"
-            variant="middle"
-            sx={{ my: 0, mx: 1, borderBottomWidth: 2, bgcolor: 'var(--surface-text)' }}
-          />,
-          <MenuItem
-            key="rename"
-            sx={{ py: 0.1, px: 1.5, minHeight: 'auto', fontWeight: 'bold' }}
-            onClick={startEditing}
-          >
-            <Edit sx={{ mr: 1, fontSize: 18 }} />
+          <Divider key="rename-divider" variant="strong" sx={{ my: 0, mx: 1 }} />,
+          <MenuItem key="rename" dense onClick={startEditing}>
+            <Edit />
             Rename
           </MenuItem>,
-          <Divider
-            key="remove-divider"
-            variant="middle"
-            sx={{ my: 0, mx: 1, borderBottomWidth: 2, bgcolor: 'var(--surface-text)' }}
-          />,
-          <MenuItem
-            key="remove"
-            sx={{ py: 0.1, px: 1.5, minHeight: 'auto', fontWeight: 'bold' }}
-            onClick={() => onDelete(selectedBoard.id)}
-          >
-            <Delete sx={{ mr: 1, fontSize: 18 }} />
+          <Divider key="remove-divider" variant="strong" sx={{ my: 0, mx: 1 }} />,
+          <MenuItem key="remove" dense onClick={() => onDelete(selectedBoard.id)}>
+            <Delete />
             Remove
           </MenuItem>,
         ]}
-        <Divider
-          variant="middle"
-          sx={{ my: 0, mx: 1, borderBottomWidth: 2, bgcolor: 'var(--surface-text)' }}
-        />
-        <MenuItem
-          sx={{ py: 0.1, px: 1.5, minHeight: 'auto', fontWeight: 'bold' }}
-          onClick={hideBoard}
-        >
-          <VisibilityOff sx={{ mr: 1, fontSize: 18 }} />
+        <Divider variant="strong" sx={{ my: 0, mx: 1 }} />
+        <MenuItem dense onClick={hideBoard}>
+          <VisibilityOff />
           Hide
         </MenuItem>
       </Menu>

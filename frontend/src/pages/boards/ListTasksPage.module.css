@@ -1,0 +1,26 @@
+.row[data-complete] {
+  opacity: 0.72;
+}
+
+.row[data-complete] .taskTitle {
+  text-decoration: line-through;
+}
+
+.taskTitle {
+  display: flex;
+  flex-grow: 1;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: inherit;
+}
+
+.taskTitle:is(button, label) {
+  cursor: pointer;
+}

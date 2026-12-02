@@ -1,0 +1,63 @@
+.paper:global(.MuiDialog-paper) {
+  width: min(480px, calc(100vw - 32px));
+  border: 2.5px solid var(--page-background);
+  border-radius: 8px;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 22%);
+  color: var(--surface-text);
+}
+
+.header:global(.MuiDialogTitle-root) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px 8px;
+  font-weight: bold;
+}
+
+.accessRow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 10px 0;
+}
+
+.avatar:global(.MuiAvatar-root) {
+  width: 36px;
+  height: 36px;
+  background: var(--surface-text);
+  color: var(--surface-background);
+  font-size: 0.82rem;
+  font-weight: bold;
+}
+
+.role:global(.MuiChip-root) {
+  border-color: var(--surface-text);
+  color: inherit;
+  font-weight: bold;
+}
+
+.role:global(.MuiChip-filled) {
+  background: color-mix(in srgb, var(--surface-text) 16%, transparent);
+}
+
+.divider:global(.MuiDivider-root) {
+  border-color: var(--surface-text);
+  opacity: 0.45;
+}
+
+.inviteField:global(.MuiTextField-root) {
+  background: transparent;
+}
+
+.inviteField :global(.MuiOutlinedInput-root) {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--page-text) 22%, transparent);
+  color: var(--surface-text);
+}
+
+.inviteField :global(.MuiOutlinedInput-notchedOutline),
+.inviteField :global(.MuiOutlinedInput-root):hover :global(.MuiOutlinedInput-notchedOutline) {
+  border-color: var(--surface-text);
+}

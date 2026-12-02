@@ -1,16 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Button,
-  DialogContent,
-  Divider,
-  FormControlLabel,
-  Stack,
-  Switch,
-  Typography,
-} from '@mui/material';
+import { Alert, Button, Typography } from '@mui/material';
+import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
+import WebOutlined from '@mui/icons-material/WebOutlined';
 import { fetchVisibility, saveVisibility } from '../../services/boards/notoliApiClient';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
+import styles from './VisibilitySettings.module.css';
 
 export default function VisibilitySettings({ active, onChange }) {
   const isCurrentSession = useSessionGuard();
@@ -84,46 +78,21 @@ export default function VisibilitySettings({ active, onChange }) {
     const isBoard = kind === 'board';
     const key = `${kind}-${item.id}`;
     return (
-      <FormControlLabel
-        key={item.id}
-        labelPlacement="start"
-        sx={{
-          m: 0,
-          pl: isBoard ? 1.25 : 3.75,
-          pr: 0.5,
-          minHeight: 44,
-          justifyContent: 'space-between',
-          ...(isBoard && {
-            bgcolor: 'color-mix(in srgb, var(--surface-text) 8%, transparent)',
-            borderRadius: 2,
-          }),
-        }}
-        label={
-          <Typography sx={{ fontWeight: isBoard ? 'bold' : 'normal', overflowWrap: 'anywhere' }}>
-            {item.name}
-          </Typography>
-        }
-        control={
-          <Switch
-            checked={boardVisible && (pending[key] ?? item.visible)}
-            disabled={!boardVisible}
-            sx={{
-              '& .MuiSwitch-switchBase:not(.Mui-checked)': {
-                color: 'var(--surface-background)',
-                '& .MuiSwitch-thumb': { border: '1px solid var(--surface-text)' },
-              },
-            }}
-            slotProps={{
-              input: {
-                role: 'switch',
-                'aria-label': 'Show ' + kind + ' ' + item.name,
-                'aria-busy': key in pending,
-              },
-            }}
-            onChange={(event) => change(kind, item.id, event.target.checked)}
-          />
-        }
-      />
+      <label key={key} className={isBoard ? 'settings-row' : `settings-row ${styles.listRow}`}>
+        <span className={styles.itemName}>
+          {isBoard ? <WebOutlined /> : <FormatListBulleted />}
+          {item.name}
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label={`Show ${kind} ${item.name}`}
+          aria-busy={key in pending}
+          checked={boardVisible && (pending[key] ?? item.visible)}
+          disabled={!boardVisible}
+          onChange={(event) => change(kind, item.id, event.target.checked)}
+        />
+      </label>
     );
   }
 
@@ -135,7 +104,7 @@ export default function VisibilitySettings({ active, onChange }) {
     listsByBoard.get(list.board_id).push(list);
   }
   return (
-    <DialogContent sx={{ px: 1.25, pt: 1.5, pb: 1.5 }}>
+    <div className="settings-content">
       {error && (
         <Alert
           severity="error"
@@ -146,29 +115,14 @@ export default function VisibilitySettings({ active, onChange }) {
       )}
       {!inventory && !error && <Typography role="status">Loading…</Typography>}
       {inventory?.boards.length === 0 && <Typography>No boards yet.</Typography>}
-      <Stack spacing={1}>
-        {inventory?.boards.map((board) => (
-          <Stack key={board.id}>
-            {row('board', board)}
-            <Stack
-              divider={
-                <Divider
-                  aria-hidden="true"
-                  sx={{
-                    ml: 3.75,
-                    mr: 2,
-                    borderColor: 'color-mix(in srgb, var(--surface-text) 16%, transparent)',
-                  }}
-                />
-              }
-            >
-              {listsByBoard
-                .get(board.id)
-                ?.map((list) => row('list', list, pending[`board-${board.id}`] ?? board.visible))}
-            </Stack>
-          </Stack>
-        ))}
-      </Stack>
-    </DialogContent>
+      {inventory?.boards.map((board) => (
+        <div key={board.id} className="settings-panel">
+          {row('board', board)}
+          {listsByBoard
+            .get(board.id)
+            ?.map((list) => row('list', list, pending[`board-${board.id}`] ?? board.visible))}
+        </div>
+      ))}
+    </div>
   );
 }

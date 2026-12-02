@@ -8,7 +8,7 @@ def get_settings(user):
 
 
 def update_settings(user, data):
-    serializer = SettingsSerializer(data=data)
+    serializer = SettingsSerializer(data=data, partial=True)
     serializer.is_valid(raise_exception=True)
     preferences, _ = Settings.objects.update_or_create(
         user=user, defaults=serializer.validated_data

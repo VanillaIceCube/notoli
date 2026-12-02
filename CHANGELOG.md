@@ -4,15 +4,54 @@ All notable changes to this project are documented in this file.
 
 ## 2026-12-01
 
+### Added
+
+- A phone browser test checks that tapping outside the Calendar keeps the editor open and preserves its date.
+
+### Fixed
+
+- The notification action sits beside the button that opens the message, giving each control its own keyboard focus target.
+
 ### Changed
 
+- Each notification has a separate action to mark it as read. Once read, its trash button deletes it from the panel.
+- The frontend test guide clarifies coverage for theme, stylesheet, and test-helper code.
+- Settings now uses the shared dialog. Notoli’s task preferences and board and list visibility controls live in `components/app/AppSettings.jsx` and `VisibilitySettings.jsx`.
 - Frontend tests check unread notification styling through the rendered menu.
 - Screen reader users can navigate to the page title on authentication, board and list screens using the level-one heading.
+
+### Removed
+
+- Removed the × button that dismissed an unread notification in one click.
+
+## 2026-11-30
+
+### Added
+
+- Tasks have an optional Low, Medium, or High priority in the app, REST API, and MCP. Task Details pairs Assignee with Priority and Status with Due date.
+
+### Fixed
+
+- Clicking outside the due date calendar keeps Task Details open.
+- Changing a preference in Settings now keeps the other controls steady and usable, including while earlier changes are saving.
+
+### Changed
+
+- Ticket Record displays a plain dash (`-`) for missing values.
+- Settings uses a bold dialog title, semibold section headings, and medium-weight option labels.
+- Task Details uses the shared `Calendar` component with Notoli’s colors on desktop and phone. Pick a month or browse years in a three-by-four grid, then choose a day to set the due date. Today and Clear date are available in the footer.
+- Shared board rows and form controls use the Material UI theme. Component-specific styles and tests live beside the components they cover.
+
+### Removed
+
+- Removed `frontend/src/index.css`. The theme owns global styles, and components own their local styles.
+- Removed dedicated test-helper and theme suites. The component and startup suites exercise those modules.
 
 ## 2026-11-29
 
 ### Added
 
+- Tapping a task title crosses it off by default. Tap it again to reopen the task. Turn on **Settings → Views → Descriptive Tasks** to edit the title, description, status, assignee, or due date. The checkbox toggles completion in either view. Expand **Ticket Record** to see the ticket ID, its board and lists, and who created, updated, or closed it and when. It expands smoothly, or instantly with reduced motion. REST and MCP return the last editor.
 - Search task text and descriptions, filter by creator or by creation, update, and completion dates, and sort by last update in REST and MCP task listings.
 - Hide boards and lists from their menus, or manage your personal visibility switches in Settings. Use the back arrow to return to Settings. The web app and MCP share these preferences.
 
@@ -30,6 +69,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Settings groups Views and Visibility in warm yellow panels with matching switches and menus. The auto-hide label stays on one line on phones.
 - REST and MCP task listings now show open tasks and tasks updated in the past 24 hours by default. Callers can also request only open tasks, only completed tasks, or the full history.
 
 ## 2026-11-28

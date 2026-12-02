@@ -45,7 +45,7 @@ describe('PullToRefreshIndicator', () => {
     );
 
     expect(screen.getByRole('status', { name: /pull to refresh/i })).toBeInTheDocument();
-    expect(screen.getByTestId('RefreshIcon')).toBeInTheDocument();
+    expect(screen.getByTestId('RefreshIcon')).toHaveStyle({ transform: 'rotate(77deg)' });
   });
 
   test('when pulled far enough, it shows the release state with the refresh icon', () => {
@@ -63,9 +63,8 @@ describe('PullToRefreshIndicator', () => {
     );
 
     expect(screen.getByRole('status', { name: /refreshing/i })).toBeInTheDocument();
-    expect(screen.getByTestId('RefreshIcon')).toBeInTheDocument();
+    expect(getComputedStyle(screen.getByTestId('RefreshIcon')).animationName).toMatch(/spin/i);
     expect(screen.getByTestId('RefreshIcon')).toHaveStyle({
-      animationName: 'notoliRefreshSpin',
       animationDuration: '1.4s',
       animationTimingFunction: 'linear',
       animationIterationCount: 'infinite',

@@ -250,7 +250,60 @@ class MCPToolTransportTests(TransactionTestCase):
                         "add_task", {"list_id": board_list.pk, "text": "HTTP task"}
                     )
                     self.assertFalse(created.get("isError"), created)
+                    self.assertIsNone(created["structuredContent"]["priority"])
                     task_id = created["structuredContent"]["id"]
+                    for add, edit, scope in (
+                        ("add_task", "update_task", {"list_id": board_list.pk}),
+                        (
+                            "add_board_task",
+                            "update_board_task",
+                            {"board_id": board_list.board_id},
+                        ),
+                    ):
+                        details = {
+                            "due_date": "2028-02-29",
+                            "assignee": self.user.pk,
+                            "priority": "Medium",
+                        }
+                        added = await invoke(
+                            add, {**scope, **details, "text": "Scheduled item"}
+                        )
+                        self.assertFalse(added.get("isError"), added)
+                        item = added["structuredContent"]
+                        self.assertEqual({key: item[key] for key in details}, details)
+                        target_task = {**scope, "task_id": item["id"]}
+                        edited = await invoke(
+                            edit, {**target_task, "description": "New context"}
+                        )
+                        self.assertEqual(
+                            edited["structuredContent"]["priority"], "Medium"
+                        )
+                        self.assertEqual(
+                            edited["structuredContent"]["assignee"], self.user.pk
+                        )
+                        self.assertEqual(
+                            edited["structuredContent"]["updated_by"], self.user.pk
+                        )
+                        invalid = await invoke(
+                            edit, {**target_task, "assignee": 999999}
+                        )
+                        self.assertTrue(invalid["isError"], invalid)
+                        cleared = await invoke(
+                            edit,
+                            {
+                                **target_task,
+                                "due_date": None,
+                                "assignee": None,
+                                "priority": None,
+                            },
+                        )
+                        for field in (
+                            "due_date",
+                            "priority",
+                            "assignee",
+                            "assignee_name",
+                        ):
+                            self.assertIsNone(cleared["structuredContent"][field])
                     updated = await invoke(
                         "update_task",
                         {
@@ -260,6 +313,21 @@ class MCPToolTransportTests(TransactionTestCase):
                         },
                     )
                     self.assertEqual(updated["structuredContent"]["status"], "Complete")
+                    self.assertEqual(
+                        updated["structuredContent"]["completed_by"], self.user.pk
+                    )
+                    self.assertTrue(updated["structuredContent"]["completed_at"])
+                    saved_task = await invoke(
+                        "get_task",
+                        {"board_id": board_list.board_id, "task_id": task_id},
+                    )
+                    self.assertEqual(
+                        saved_task["structuredContent"]["completed_by_name"],
+                        updated["structuredContent"]["completed_by_name"],
+                    )
+                    self.assertTrue(
+                        saved_task["structuredContent"]["completed_by_name"]
+                    )
                     invalid = await invoke(
                         "get_tasks", {"list_id": board_list.pk, "limit": 101}
                     )
@@ -407,6 +475,18 @@ class MCPToolTransportTests(TransactionTestCase):
                         current["structuredContent"]["auto_hide_timing"], "off"
                     )
                     saved = await invoke("update_settings", {"auto_hide_timing": "5m"})
+                    self.assertFalse(
+                        saved["structuredContent"]["descriptive_task_modal"]
+                    )
+                    enabled = await invoke(
+                        "update_settings", {"descriptive_task_modal": True}
+                    )
+                    self.assertTrue(
+                        enabled["structuredContent"]["descriptive_task_modal"]
+                    )
+                    self.assertEqual(
+                        enabled["structuredContent"]["auto_hide_timing"], "5m"
+                    )
                     preference = {
                         "kind": "list",
                         "item_id": board_list.pk,

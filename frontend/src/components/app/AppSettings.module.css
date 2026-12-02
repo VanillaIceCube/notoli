@@ -1,0 +1,93 @@
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 7px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.groupTitle svg {
+  flex: none;
+  font-size: 16px;
+}
+
+:global(.settings-content) .timingRow:global(.settings-row) {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  cursor: default;
+}
+
+/* Wrap the picker as a unit when the full label and selected value no longer fit. */
+.timingRow > span,
+.timingRow .timing {
+  flex: none;
+  max-width: 100%;
+}
+
+.timingRow .timing {
+  min-width: 57px;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+:global(.settings-content) .timingRow .timing :global(.MuiSelect-select) {
+  min-height: 0;
+  padding: 7px 24px 7px 9px;
+}
+
+.timing :global(.MuiSelect-icon) {
+  right: 5px;
+  font-size: 16px;
+}
+
+.timing :global(.MuiOutlinedInput-notchedOutline) {
+  border-color: color-mix(in srgb, var(--surface-text) 60%, transparent);
+}
+
+.timingMenu:global(.MuiPaper-root) {
+  margin-top: 3px;
+  border: 1px solid var(--surface-text);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-background) 85%, var(--page-text));
+}
+
+.timingMenu :global(.MuiMenuItem-root) {
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 400px) {
+  :global(.settings-content) .timingRow:global(.settings-row) {
+    column-gap: 4px;
+  }
+
+  .timingRow .timing {
+    font-size: 0.8125rem;
+  }
+
+  :global(.settings-content) .timingRow .timing :global(.MuiSelect-select) {
+    padding-inline: 5px 18px;
+  }
+
+  .timing :global(.MuiSelect-icon) {
+    right: 3px;
+    font-size: 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  .timingRow .timing,
+  .timingMenu :global(.MuiMenuItem-root) {
+    min-height: 44px;
+  }
+}

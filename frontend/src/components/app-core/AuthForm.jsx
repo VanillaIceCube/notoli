@@ -1,4 +1,5 @@
 import { Box, Button, Link, Paper, Stack, Typography } from '@mui/material';
+import { visuallyHidden } from '@mui/utils';
 import { Link as RouterLink } from 'react-router';
 
 export function AuthLink({ to, children }) {
@@ -22,10 +23,17 @@ export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, f
         minHeight: '85vh',
       }}
     >
-      <Typography variant="h3" sx={{ mt: 2, fontWeight: 'bold', color: 'var(--page-text)' }}>
+      <Typography
+        component="div"
+        variant="h3"
+        sx={{ mt: 2, fontWeight: 'bold', color: 'var(--page-text)' }}
+      >
         notoli
       </Typography>
       <Paper elevation={3} sx={{ p: 4, pb: 2, width: '100%' }}>
+        <Typography component="h1" sx={visuallyHidden}>
+          {title}
+        </Typography>
         <Box
           component="form"
           aria-label={title}
@@ -38,7 +46,7 @@ export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, f
         >
           {children}
           <Button fullWidth type="submit" disabled={isSubmitting} variant="contained">
-            <Typography variant="h5" align="center">
+            <Typography component="span" variant="h5" align="center">
               {submitLabel}
             </Typography>
           </Button>

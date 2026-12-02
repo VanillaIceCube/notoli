@@ -73,11 +73,7 @@ describe('BoardListsPage', () => {
     fetchListsApi.mockReturnValueOnce(deferred.promise);
     renderWithProviders(<BoardListsPage setAppBarHeader={vi.fn()} />);
     expect(screen.getByText(/loading/i)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', {
-        name: /lists/i,
-      }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Board lists' })).toBeEmptyDOMElement();
     deferred.resolve([]);
     expect(await screen.findByText(/no lists found/i)).toBeInTheDocument();
   });
@@ -86,6 +82,7 @@ describe('BoardListsPage', () => {
     expect(fetchBoardApi).toHaveBeenCalledWith('1');
     expect(
       screen.getByRole('heading', {
+        level: 1,
         name: 'test_board_01',
       }),
     ).toBeInTheDocument();

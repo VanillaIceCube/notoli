@@ -416,6 +416,7 @@ export default function ListTasksPage({
     <>
       <BoardPageShell
         title={isReordering ? 'Reorder Tasks' : listName}
+        fallbackTitle="List tasks"
         loading={loading}
         error={error}
         hasContent={tasks.length > 0}

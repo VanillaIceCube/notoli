@@ -17,6 +17,8 @@ All notable changes to this project are documented in this file.
 - Each notification has a separate action to mark it as read. Once read, its trash button deletes it from the panel.
 - The frontend test guide clarifies coverage for theme, stylesheet, and test-helper code.
 - Settings now uses the shared dialog. Notoli’s task preferences and board and list visibility controls live in `components/app/AppSettings.jsx` and `VisibilitySettings.jsx`.
+- Frontend tests check unread notification styling through the rendered menu.
+- Screen reader users can navigate to the page title on authentication, board and list screens using the level-one heading.
 
 ### Removed
 
@@ -60,6 +62,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Align the header title and navigation controls with the sides of the board and list cards.
 - Settings smoothly resizes as you move between views and switches instantly when reduced motion is enabled.
 - Hiding a board turns all its list switches off. Showing it again restores each list’s saved choice.
 - Show account Settings in the navigation drawer only while signed in.

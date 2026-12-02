@@ -322,6 +322,26 @@ describe('ListTasksPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  test('a title tap waits for the initial Descriptive Tasks preference before opening details', async () => {
+    const settings = createDeferred();
+    fetchSettings.mockReturnValue(settings.promise);
+    const user = userEvent.setup();
+    await renderTaskPage();
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Mark test_task_01 complete' });
+    await user.click(screen.getByText('test_task_01'));
+    expect(checkbox).not.toBeChecked();
+    expect(updateTask).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await act(async () =>
+      settings.resolve({ auto_hide_timing: 'off', descriptive_task_modal: true }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'View test_task_01' }));
+    expect(await screen.findByRole('dialog', { name: 'Task details' })).toBeVisible();
+    expect(updateTask).not.toHaveBeenCalled();
+  });
+
   test('a title tap uses the saved switch immediately while the checklist refreshes', async () => {
     const setAppBarHeader = vi.fn();
     const { rerender } = render(<ListTasksPage setAppBarHeader={setAppBarHeader} />, {

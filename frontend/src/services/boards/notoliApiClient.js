@@ -33,6 +33,14 @@ async function requestSettings(options) {
 
 export const fetchSettings = () => requestSettings();
 
+export const fetchVisibility = () => requestData('/api/settings/visibility/');
+
+export const saveVisibility = (kind, itemId, visible) =>
+  requestData(
+    '/api/settings/visibility/',
+    jsonRequest('PATCH', { kind, item_id: itemId, visible }),
+  );
+
 export const saveAutoHideTiming = (timing) =>
   requestSettings(jsonRequest('PATCH', { auto_hide_timing: timing }));
 
@@ -89,7 +97,7 @@ export const reorderLists = (boardId, orderedIds) =>
     jsonRequest('PATCH', { board: boardId, ordered_ids: orderedIds }),
   );
 
-export const fetchTasks = (listId) => requestData(`/api/tasks/?list=${listId}`);
+export const fetchTasks = (listId) => requestData(`/api/tasks/?list=${listId}&status=all`);
 
 export const createTask = (listId, text) =>
   requestData('/api/tasks/', jsonRequest('POST', { text, list: listId }));

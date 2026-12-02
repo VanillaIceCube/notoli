@@ -20,6 +20,7 @@ import {
   fetchLists as fetchListsApi,
   fetchBoard as fetchBoardApi,
   reorderLists,
+  saveVisibility,
   updateList,
 } from '../../services/boards/notoliApiClient';
 import { rememberLastBoard } from '../../services/boards/lastBoard';
@@ -47,7 +48,12 @@ const pageActionButtonSx = {
 
 const rowTitleSx = { fontSize: '1.1rem', textAlign: 'left' };
 
-export default function BoardListsPage({ active = true, onPageReady = () => {}, setAppBarHeader }) {
+export default function BoardListsPage({
+  active = true,
+  onPageReady = () => {},
+  setAppBarHeader,
+  settingsRevision,
+}) {
   const navigate = useNavigate();
   const { boardId } = useParams();
   const { accessToken: token } = useSession();
@@ -113,10 +119,13 @@ export default function BoardListsPage({ active = true, onPageReady = () => {}, 
   useEffect(() => {
     if (boardId) {
       rememberLastBoard(boardId);
-      fetchLists();
       fetchBoardName();
     }
-  }, [boardId, fetchLists, fetchBoardName]);
+  }, [boardId, fetchBoardName]);
+
+  useEffect(() => {
+    if (boardId) fetchLists();
+  }, [boardId, fetchLists, settingsRevision]);
 
   const closeActionMenu = () => {
     setActionMenuAnchorEl(null);
@@ -199,6 +208,17 @@ export default function BoardListsPage({ active = true, onPageReady = () => {}, 
       setError(err.toString());
     } finally {
       closeActionMenu();
+    }
+  };
+
+  const hideList = async () => {
+    const id = selectedList.id;
+    closeActionMenu();
+    try {
+      await saveVisibility('list', id, false);
+      if (isCurrentSession()) setLists((previous) => previous.filter((list) => list.id !== id));
+    } catch {
+      if (isCurrentSession()) setError('Couldn’t hide this list. Try again.');
     }
   };
 
@@ -378,6 +398,7 @@ export default function BoardListsPage({ active = true, onPageReady = () => {}, 
         onRename={startEditing}
         onReorder={startReordering}
         onRemove={() => onDelete(selectedList.id)}
+        onHide={hideList}
         reorderDisabled={lists.length < 2}
       />
     </>

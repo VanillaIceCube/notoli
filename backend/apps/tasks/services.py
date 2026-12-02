@@ -5,11 +5,14 @@ board access and own mutations, memberships, ordering and activity events.
 """
 
 import logging
+import re
+from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Exists, F, Max, OuterRef, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.exceptions import (
     APIException,
     NotFound,
@@ -86,6 +89,55 @@ def lists_for(actor, *, board_id=None):
     return board_lists.distinct().order_by("position", "created_at", "id")
 
 
+def visible_boards(actor):
+    return boards_for(actor).exclude(hidden_by=actor)
+
+
+def visible_lists(actor, *, board_id=None):
+    return (
+        lists_for(actor, board_id=board_id)
+        .exclude(hidden_by=actor)
+        .exclude(board__hidden_by=actor)
+    )
+
+
+def visibility_rows(actor, kind, *, board_id=None):
+    if kind == "board":
+        rows = boards_for(actor).order_by("pk").annotate(board_id=F("pk"))
+        hidden = Board.hidden_by.through.objects.filter(
+            board_id=OuterRef("pk"), user=actor
+        )
+    else:
+        rows = lists_for(actor, board_id=board_id)
+        hidden = List.hidden_by.through.objects.filter(
+            list_id=OuterRef("pk"), user=actor
+        )
+    return rows.annotate(visible=~Exists(hidden)).values(
+        "id", "name", "board_id", "visible"
+    )
+
+
+@transaction.atomic
+def set_visibility(actor, kind, item_id, visible):
+    if kind == "board":
+        item = _locked_board(actor, item_id)
+        board_id = item.pk
+    elif kind == "list":
+        item = _locked_instance(
+            actor, get_object_or_404(lists_for(actor), pk=item_id), List
+        )
+        board_id = item.board_id
+    else:
+        raise ValidationError({"kind": "Choose board or list."})
+    if type(visible) is not bool:
+        raise ValidationError({"visible": "Expected a boolean."})
+    if visible:
+        item.hidden_by.remove(actor)
+    else:
+        item.hidden_by.add(actor)
+    return {"id": item.pk, "name": item.name, "board_id": board_id, "visible": visible}
+
+
 def tasks_for(actor, *, board_id=None, list_id=None):
     tasks = Task.objects.filter(board__in=boards_for(actor))
     if board_id:
@@ -98,6 +150,85 @@ def tasks_for(actor, *, board_id=None, list_id=None):
             .order_by("list_memberships__position", "list_memberships__id", "id")
         )
     return tasks.distinct()
+
+
+class TaskFilterError(ValidationError):
+    def __init__(self, field, message):
+        self.guidance = f"{field}: {message}"
+        super().__init__({field: message})
+
+
+def _date_bound(params, key):
+    value = params.get(key)
+    if value is None:
+        return None
+    try:
+        instant = datetime.fromisoformat(value)
+        if instant.tzinfo is not None:
+            return instant.astimezone(UTC)
+    except (ValueError, OverflowError) as error:
+        raise TaskFilterError(
+            key, "Use YYYY-MM-DD or an ISO timestamp with a time zone."
+        ) from error
+
+    if value == instant.date().isoformat():
+        return instant.replace(tzinfo=UTC)
+    raise TaskFilterError(key, "Use YYYY-MM-DD or include a time zone.")
+
+
+def filter_task_listing(tasks, actor, params):
+    status = params.get("status", "open_or_recent")
+    if status == "open_or_recent":
+        cutoff = timezone.now() - timedelta(hours=24)
+        tasks = tasks.filter(
+            ~Q(status=Task.STATUS_COMPLETE) | Q(updated_at__gte=cutoff)
+        )
+    elif status == "open":
+        tasks = tasks.exclude(status=Task.STATUS_COMPLETE)
+    elif status == "closed":
+        tasks = tasks.filter(status=Task.STATUS_COMPLETE)
+    elif status != "all":
+        raise TaskFilterError("status", "Choose open_or_recent, open, closed, or all.")
+
+    search = params.get("search")
+    if search:
+        if len(search) > 255:
+            raise TaskFilterError("search", "Use at most 255 characters.")
+        # SQLite LIKE only folds ASCII. Use a literal pattern for Unicode case matching.
+        pattern = re.escape(search)
+        tasks = tasks.filter(Q(text__iregex=pattern) | Q(description__iregex=pattern))
+
+    creator = params.get("created_by")
+    if creator is not None:
+        if creator == "me":
+            creator = actor.pk
+        else:
+            raw_id = str(creator)
+            if not re.fullmatch(r"[0-9]{1,19}", raw_id) or not 0 < int(raw_id) < 2**63:
+                raise TaskFilterError("created_by", "Use me or a positive user ID.")
+            creator = int(raw_id)
+        tasks = tasks.filter(created_by_id=creator)
+
+    for field in ("created", "updated", "completed"):
+        start = _date_bound(params, f"{field}_from")
+        end = _date_bound(params, f"{field}_before")
+        if start is not None and end is not None and start >= end:
+            raise TaskFilterError(
+                f"{field}_before", f"Must be later than {field}_from."
+            )
+        if start is not None:
+            tasks = tasks.filter(**{f"{field}_at__gte": start})
+        if end is not None:
+            tasks = tasks.filter(**{f"{field}_at__lt": end})
+
+    sort = params.get("sort")
+    if sort is None:
+        return tasks
+    if sort == "updated_asc":
+        return tasks.order_by("updated_at", "pk")
+    if sort == "updated_desc":
+        return tasks.order_by("-updated_at", "pk")
+    raise TaskFilterError("sort", "Choose updated_asc or updated_desc.")
 
 
 def require_owner(actor, board, message="Only the board owner can manage access."):
@@ -571,13 +702,22 @@ def ordered_ids(value):
 
 
 @transaction.atomic
-def reorder_lists(actor, board_id, ids):
+def reorder_lists(actor, board_id, ids, *, visible_only=False):
     if board_id is None:
         raise ValidationError({"board": ["This field is required."]})
     ids = ordered_ids(ids)
     _locked_board(actor, board_id)
     board_lists = lists_for(actor, board_id=board_id)
-    if set(ids) != set(board_lists.values_list("id", flat=True)):
+    all_ids = list(board_lists.values_list("id", flat=True))
+    if visible_only:
+        visible_ids = set(
+            visible_lists(actor, board_id=board_id).values_list("id", flat=True)
+        )
+        if set(ids) == visible_ids:
+            # Keep each omitted list in its existing slot in the shared order.
+            ordered = iter(ids)
+            ids = [next(ordered) if pk in visible_ids else pk for pk in all_ids]
+    if set(ids) != set(all_ids):
         raise ValidationError(
             {
                 "ordered_ids": [
@@ -587,7 +727,7 @@ def reorder_lists(actor, board_id, ids):
         )
     for position, list_id in enumerate(ids):
         board_lists.filter(pk=list_id).update(position=position)
-    return board_lists.order_by("position", "created_at", "id")
+    return visible_lists(actor, board_id=board_id) if visible_only else board_lists
 
 
 @transaction.atomic

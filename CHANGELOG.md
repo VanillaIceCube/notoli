@@ -13,6 +13,9 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Search task text and descriptions, filter by creator or by creation, update, and completion dates, and sort by last update in REST and MCP task listings.
+- Hide boards and lists from their menus, or manage your personal visibility switches in Settings. Use the back arrow to return to Settings. The web app and MCP share these preferences.
+
 - Save your preferred auto-hide timing in Settings. It defaults to Off and follows your Notoli account across devices.
 - Read or change the same preference through MCP by granting your connection the settings permission.
 - Completed tasks fade out at the selected time as the list closes the gap. Turning auto-hide off brings them back to their original positions.
@@ -21,7 +24,13 @@ All notable changes to this project are documented in this file.
 ### Fixed
 
 - Align the header title and navigation controls with the sides of the board and list cards.
+- Settings smoothly resizes as you move between views and switches instantly when reduced motion is enabled.
+- Hiding a board turns all its list switches off. Showing it again restores each list’s saved choice.
 - Show account Settings in the navigation drawer only while signed in.
+
+### Changed
+
+- REST and MCP task listings now show open tasks and tasks updated in the past 24 hours by default. Callers can also request only open tasks, only completed tasks, or the full history.
 
 ## 2026-11-28
 

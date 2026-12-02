@@ -11,6 +11,7 @@ from apps.tasks.serializers import UserSummarySerializer
 from .results import json_value, notification_result, page, summary, task_result
 
 READ_OPERATIONS = {
+    "list_visibility",
     "get_settings",
     "list_boards",
     "list_lists",
@@ -54,16 +55,27 @@ def notification_for(user, notification_id):
 
 
 def execute(user, operation, **args):
+    if operation == "list_visibility":
+        board_id = args.get("board_id")
+        if board_id is not None:
+            board_for(user, board_id)
+        rows = tasks.visibility_rows(
+            user, "list" if board_id is not None else "board", board_id=board_id
+        )
+        return page(rows, args["limit"], args["offset"], dict)
     if operation == "get_settings":
         return account_settings.get_settings(user)
     if operation == "list_boards":
-        rows = tasks.boards_for(user).order_by("id")
+        rows = tasks.visible_boards(user).order_by("id")
         if args["query"]:
             rows = rows.filter(name__icontains=args["query"])
         return page(rows, args["limit"], args["offset"], summary)
     if operation == "list_lists":
+        discover = (
+            tasks.lists_for if args.get("include_hidden") else tasks.visible_lists
+        )
         return page(
-            tasks.lists_for(user, board_id=args["board_id"]),
+            discover(user, board_id=args["board_id"]),
             args["limit"],
             args["offset"],
             summary,
@@ -78,7 +90,7 @@ def execute(user, operation, **args):
             user, board_id=board_list.board_id, list_id=board_list.pk
         )
         return page(
-            rows,
+            tasks.filter_task_listing(rows, user, args),
             args["limit"],
             args["offset"],
             lambda row: task_result(row, board_list.pk),
@@ -86,7 +98,10 @@ def execute(user, operation, **args):
     if operation == "list_board_tasks":
         rows = tasks.tasks_for(user, board_id=args["board_id"]).order_by("id")
         return page(
-            rows, args["limit"], args["offset"], lambda row: task_result(row, None)
+            tasks.filter_task_listing(rows, user, args),
+            args["limit"],
+            args["offset"],
+            lambda row: task_result(row, None),
         )
     if operation == "get_task":
         return task_result(task_for(user, args["board_id"], args["task_id"]), None)

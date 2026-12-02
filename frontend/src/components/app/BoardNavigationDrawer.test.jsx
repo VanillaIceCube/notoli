@@ -665,7 +665,12 @@ describe('BoardNavigationDrawer menu transitions', () => {
       const trigger = await openMenu();
       const menu = screen.getByRole('menu');
       const actions = screen.getAllByRole('menuitem');
-      expect(actions.map((item) => item.textContent)).toEqual(['Share', 'Rename', 'Remove']);
+      expect(actions.map((item) => item.textContent)).toEqual([
+        'Share',
+        'Rename',
+        'Remove',
+        'Hide',
+      ]);
       // Force a measurable exit interval in jsdom (it does not lay out the paper).
       vi.spyOn(menu.parentElement, 'clientHeight', 'get').mockReturnValue(180);
       if (method === 'escape') fireEvent.keyDown(menu, { key: 'Escape' });

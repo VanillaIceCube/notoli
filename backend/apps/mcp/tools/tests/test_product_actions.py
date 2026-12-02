@@ -109,6 +109,72 @@ class ProductToolTests(TestCase):
             self.call("get_settings", token="member"), {"auto_hide_timing": "off"}
         )
 
+    def test_visibility_is_personal_and_shared_with_rest(self):
+        client = self.approval_client()
+        params = {"kind": "list", "item_id": self.first.pk, "visible": False}
+        self.call("set_visibility", request_id=str(uuid4()), **params)
+        path = "/api/settings/visibility/"
+        inventory = client.get(path).json()
+        self.assertFalse(
+            next(
+                row["visible"]
+                for row in inventory["lists"]
+                if row["id"] == self.first.pk
+            )
+        )
+        self.assertNotIn(
+            self.foreign_board.pk, [row["id"] for row in inventory["boards"]]
+        )
+        args = {"board_id": self.board.pk, "limit": 20, "offset": 0}
+        own_lists = self.call("list_lists", **args)["results"]
+        self.assertEqual([row["id"] for row in own_lists], [self.second.pk])
+        self.assertEqual(
+            len(self.call("list_lists", token="member", **args)["results"]), 2
+        )
+        self.assertEqual(len(self.call("list_visibility", **args)["results"]), 2)
+        self.assertEqual(
+            client.patch(
+                path, {**params, "visible": True}, content_type="application/json"
+            ).status_code,
+            200,
+        )
+        self.assertEqual(len(self.call("list_lists", **args)["results"]), 2)
+        with self.assertRaises(ConnectionPermissionDenied):
+            self.call(
+                "set_visibility", token="legacy", request_id=str(uuid4()), **params
+            )
+
+    def test_board_visibility_persists_across_sessions_and_mcp_retries(self):
+        request = {
+            "kind": "board",
+            "item_id": self.board.pk,
+            "visible": False,
+            "request_id": str(uuid4()),
+        }
+        self.call("set_visibility", **request)
+        path = "/api/settings/visibility/"
+        for actor, visible in ((self.owner, False), (self.member, True)):
+            rows = self.approval_client(actor).get(path).json()["boards"]
+            self.assertIn(
+                {
+                    "id": self.board.pk,
+                    "board_id": self.board.pk,
+                    "name": self.board.name,
+                    "visible": visible,
+                },
+                rows,
+            )
+        response = self.approval_client().patch(
+            path,
+            {"kind": "board", "item_id": self.board.pk, "visible": True},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(self.call("set_visibility", **request)["replayed"])
+        rows = self.call("list_visibility", limit=10, offset=0)["results"]
+        self.assertTrue(response.json()["visible"])
+        self.assertIn(response.json(), rows)
+
     def notification(self, user):
         return Notification.objects.create(
             recipient=user,

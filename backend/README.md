@@ -65,6 +65,8 @@ Production serves these routes from the subdomain root at `https://notoli.judean
 
 Authenticated clients read their own preferences with `GET /api/settings/` and save a timing with `PATCH /api/settings/`. Both return `{"auto_hide_timing": "off"}` with the current value. Accepted values are `off` (default), `immediate`, `5m`, and `24h`.
 
+`GET /api/settings/visibility/` returns all accessible boards and lists with their individual visibility flags. Patch the same URL with `{"kind":"list","item_id":42,"visible":false}` to change one preference. Board and list collections apply these preferences to discovery. Direct links retain their usual membership checks. Turning a board back on restores its previous list choices.
+
 Task responses include the read-only `completed_at` timestamp. Completing a task starts its timer, reopening clears it, and renaming a completed task preserves it. For tasks completed before this field existed, the migration uses their last update time. Each viewer’s list applies their own timing to these timestamps.
 
 Notoli uses the template’s account endpoints for registration, login, token refresh and password recovery. All `/api/` requests require `Authorization: Bearer <accessToken>`. [Local routes](apps/authentication/urls.py) · [Shared request and response fields](https://github.com/VanillaIceCube/fullstack-template/blob/main/backend/README.md#-authentication-api)
@@ -105,6 +107,24 @@ and save the task and its ordered list membership in one transaction. The
 - Notification responses include board, list, and task context plus `target_path` for navigation.
 - Shared board activity notifies other board members about board renames and deletions, list and task changes, task completions, and collaborator changes. Added and removed collaborators also receive a direct notification.
 - Board, list, and task activity notifications are best effort. If a notification write fails, the backend logs the failure and saves the edit. The add and remove collaborator actions save their notifications and the access change in one transaction. Both roll back on failure.
+
+### Task listing filters
+
+`GET /api/tasks/` accepts the following parameters within an optional board or list scope. All supplied filters must match. The web list requests `status=all` for personal auto-hide timing and full-list reordering.
+
+| Parameter | Behavior | Default |
+| --- | --- | --- |
+| `status` | `open` includes Not Started and In Progress. `closed` includes every Complete task. `all` includes the full history. | `open_or_recent`, including all open tasks and any task updated within the past 24 hours |
+| `search` | Case-insensitive substring in task text or description, up to 255 characters | Any text |
+| `created_by` | `me` or a positive numeric user ID | Any creator |
+| `created_from`, `created_before` | Creation time | Unbounded |
+| `updated_from`, `updated_before` | Last saved update time | Unbounded |
+| `completed_from`, `completed_before` | Completion time of currently completed tasks | Unbounded |
+| `sort` | `updated_desc` for newest updates first or `updated_asc` for oldest first. Ties use ascending task ID. | Existing order, including saved order within a list |
+
+Each date bound accepts `YYYY-MM-DD` at midnight UTC or an ISO timestamp with a time zone. Lower bounds are inclusive and upper bounds exclusive. Either can be used alone. Invalid filter values and empty or reversed date ranges return HTTP 400.
+
+To find tasks you created that were completed in November, use `?created_by=me&status=closed&completed_from=2026-11-01&completed_before=2026-12-01`. Omit `created_by` to include tasks created by anyone.
 
 ## ✉️ Email
 

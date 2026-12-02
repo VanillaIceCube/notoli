@@ -21,6 +21,7 @@ import Edit from '@mui/icons-material/Edit';
 import MoreVert from '@mui/icons-material/MoreVert';
 import Settings from '@mui/icons-material/Settings';
 import Share from '@mui/icons-material/Share';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import Divider from '@mui/material/Divider';
 import { matchBoardPath } from '../../utils/navigation';
 import { useLocation, useNavigate } from 'react-router';
@@ -29,7 +30,12 @@ import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import BoardShareDialog from './BoardShareDialog';
 
-import { createBoard, deleteBoard, updateBoard } from '../../services/boards/notoliApiClient';
+import {
+  createBoard,
+  deleteBoard,
+  updateBoard,
+  saveVisibility,
+} from '../../services/boards/notoliApiClient';
 
 export default function BoardNavigationDrawer({
   boardList,
@@ -117,6 +123,23 @@ export default function BoardNavigationDrawer({
   };
 
   // Rename board
+  const hideBoard = async () => {
+    const id = selectedBoard.id;
+    handleTripleDotClose();
+    try {
+      await saveVisibility('board', id, false);
+      if (!isCurrentSession()) return;
+      updateBoards((prev) => prev.filter((board) => board.id !== id));
+      if (String(id) === boardId) {
+        setDrawerOpen(false);
+        navigate('/');
+      }
+      showSnackbar?.('success', 'Board removed from your view. Restore it in Settings.');
+    } catch {
+      if (isCurrentSession()) setError('Couldn’t hide this board. Try again.');
+    }
+  };
+
   const [editingBoardId, setEditingBoardId] = useState(null);
   const [editBoardName, setEditBoardName] = useState('');
 
@@ -534,6 +557,17 @@ export default function BoardNavigationDrawer({
             Remove
           </MenuItem>,
         ]}
+        <Divider
+          variant="middle"
+          sx={{ my: 0, mx: 1, borderBottomWidth: 2, bgcolor: 'var(--surface-text)' }}
+        />
+        <MenuItem
+          sx={{ py: 0.1, px: 1.5, minHeight: 'auto', fontWeight: 'bold' }}
+          onClick={hideBoard}
+        >
+          <VisibilityOff sx={{ mr: 1, fontSize: 18 }} />
+          Hide
+        </MenuItem>
       </Menu>
       <BoardShareDialog
         open={shareDialogOpen}

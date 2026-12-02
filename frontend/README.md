@@ -79,6 +79,8 @@ compatibility form, not an additional React route.
 
 #### Board sharing
 
+Use **Hide** in a board or list menu to remove it from your navigation. In **Settings**, the **Visibility** section groups **Auto-hide completed tasks** and **Board/List Visibility**. Switches save immediately for your account. Switching a board off preserves its individual list choices.
+
 Board management lives in the right sidebar. Open the Board list, use a board row's action menu, and choose Share. The Share dialog displays the board owner and collaborators. Owners can add collaborators by username/email and remove collaborators; non-owners can view access in read-only mode.
 
 #### Tasks

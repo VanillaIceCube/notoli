@@ -169,7 +169,7 @@ describe('notoliApiClient', () => {
     );
 
     await expect(fetchTasks(7)).resolves.toEqual([{ id: 2, text: 'Hello', status: 'Not Started' }]);
-    expect(apiFetch).toHaveBeenCalledWith('/api/tasks/?list=7', undefined);
+    expect(apiFetch).toHaveBeenCalledWith('/api/tasks/?list=7&status=all', undefined);
   });
 
   test('createTask sends text as the text field and returns a task', async () => {

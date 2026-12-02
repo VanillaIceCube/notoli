@@ -32,6 +32,7 @@ CHANGE_REJECTED = (
 
 # Closed transport policy: unknown fields cannot become ownership or membership edits.
 ROUTINE = {
+    "set_visibility": ("kind", "item_id", "visible"),
     "update_settings": ("auto_hide_timing",),
     "create_board": ("name", "description"),
     "update_board": ("board_id", "name", "description"),
@@ -302,6 +303,7 @@ def _clear_notifications(actor, *, selected_ids):
 
 
 _ACTION_HANDLERS = {
+    "set_visibility": tasks.set_visibility,
     "update_settings": _update_settings,
     "create_board": _create_board,
     "update_board": _update_board,

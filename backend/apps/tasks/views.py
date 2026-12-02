@@ -34,6 +34,8 @@ class BoardViewSet(viewsets.ModelViewSet):
     serializer_class = BoardSerializer
 
     def get_queryset(self):
+        if self.action == "list":
+            return services.visible_boards(self.request.user)
         return services.boards_for(self.request.user)
 
     def perform_create(self, serializer):
@@ -71,6 +73,10 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
     serializer_class = ListSerializer
 
     def get_queryset(self):
+        if self.action == "list":
+            return services.visible_lists(
+                self.request.user, board_id=self.request.query_params.get("board")
+            )
         return services.lists_for(
             self.request.user, board_id=self.request.query_params.get("board")
         )
@@ -91,7 +97,10 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
     @action(detail=False, methods=["patch"], url_path="reorder")
     def reorder(self, request):
         rows = services.reorder_lists(
-            request.user, request.data.get("board"), request.data.get("ordered_ids")
+            request.user,
+            request.data.get("board"),
+            request.data.get("ordered_ids"),
+            visible_only=True,
         )
         return Response(self.get_serializer(rows, many=True).data)
 
@@ -101,11 +110,16 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
     serializer_class = TaskSerializer
 
     def get_queryset(self):
-        return services.tasks_for(
+        tasks = services.tasks_for(
             self.request.user,
             board_id=self.request.query_params.get("board"),
             list_id=self.request.query_params.get("list"),
         )
+        if self.action == "list":
+            return services.filter_task_listing(
+                tasks, self.request.user, self.request.query_params
+            )
+        return tasks
 
     def perform_create(self, serializer):
         serializer.instance = services.create_task(

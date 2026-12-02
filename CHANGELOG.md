@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-01
+
+### Changed
+
+- Frontend tests check unread notification styling through the rendered menu.
+- Screen reader users can navigate to the page title on authentication, board and list screens using the level-one heading.
+
 ## 2026-11-29
 
 ### Added
@@ -16,6 +23,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Align the header title and navigation controls with the sides of the board and list cards.
 - Settings smoothly resizes as you move between views and switches instantly when reduced motion is enabled.
 - Hiding a board turns all its list switches off. Showing it again restores each list’s saved choice.
 - Show account Settings in the navigation drawer only while signed in.

@@ -26,6 +26,10 @@ test('renders the centered auth form with a native footer link and keyboard subm
     maxWidth: '600px',
   });
   expect(screen.getByRole('form', { name: 'Recover access' })).toBeVisible();
+  expect(screen.getByRole('heading', { level: 1, name: 'Recover access' })).toHaveStyle({
+    position: 'absolute',
+    width: '1px',
+  });
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   await user.type(screen.getByRole('textbox', { name: 'Email' }), 'reader@example.com{Enter}');
   expect(onSubmit).toHaveBeenCalledOnce();

@@ -38,11 +38,10 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
   return (
     <Box sx={{ flexGrow: 1 }}>
       <AppBar position="static">
-        <Toolbar>
+        <Toolbar sx={{ width: '100%', maxWidth: 'sm', mx: 'auto' }}>
           {board?.listId && (
             <IconButton
               size="large"
-              edge="start"
               color="inherit"
               aria-label="back button"
               onClick={() =>
@@ -52,7 +51,7 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
               <ChevronLeft />
             </IconButton>
           )}
-          <Typography variant="h6" edge="start" component="div" noWrap sx={{ flexGrow: 1 }}>
+          <Typography variant="h6" component="div" noWrap sx={{ flexGrow: 1 }}>
             {appBarHeader}
           </Typography>
           <NotificationsMenu />
@@ -121,7 +120,6 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
           </Menu>
           <IconButton
             size="large"
-            edge="end"
             color="inherit"
             aria-label="menu"
             onClick={() => setDrawerOpen((previous) => !previous)}

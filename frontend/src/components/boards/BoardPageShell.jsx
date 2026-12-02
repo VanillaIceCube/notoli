@@ -5,6 +5,7 @@ import PullToRefreshIndicator from './PullToRefreshIndicator';
 
 export default function BoardPageShell({
   title,
+  fallbackTitle,
   loading,
   error,
   hasContent = false,
@@ -41,6 +42,8 @@ export default function BoardPageShell({
           >
             <Box sx={{ width: 40 }} />
             <Typography
+              component="h1"
+              aria-label={title ? undefined : fallbackTitle}
               variant="h4"
               align="center"
               gutterBottom

@@ -31,7 +31,7 @@ describe('BoardPageShell', () => {
   test('when ready, it renders the title and child content', () => {
     renderShell();
 
-    expect(screen.getByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Board' })).toBeVisible();
     expect(screen.getByText('Rows go here')).toBeInTheDocument();
   });
 
@@ -56,9 +56,9 @@ describe('BoardPageShell', () => {
   });
 
   test('when content is loaded while the title is pending, it reserves title height', () => {
-    renderShell({ title: '', loading: true, hasContent: true });
+    renderShell({ title: '', fallbackTitle: 'Board lists', loading: true, hasContent: true });
 
-    expect(screen.getByTestId('board-page-title')).toHaveStyle({
+    expect(screen.getByRole('heading', { level: 1, name: 'Board lists' })).toHaveStyle({
       'min-height': '42px',
     });
     expect(screen.getByText('Rows go here')).toBeInTheDocument();

@@ -7,19 +7,54 @@ flexibility of Notion databases. It is designed so my wife, Diana, and I can
 each use our lists in the way that works best for us, from a simple task
 interface to a more structured view.
 
+## 🎬 Demo
+
+https://github.com/user-attachments/assets/929ee496-2eb7-4bce-8b15-6010248e86b6
+
+[Latest Release](https://github.com/VanillaIceCube/notoli/releases/latest)
+
 ## ✨ Features
 
-- Boards, lists, and tasks with completion tracking.
-- Flexible organization and drag-and-drop ordering.
-- Board sharing, collaboration, and in-app notifications.
-- Email-first accounts, protected pages, and password recovery.
-- A ChatGPT integration for working with boards, lists, and tasks.
+- Organize tasks into boards and lists, drag them into order, and tap to check them off.
+- Turn on Descriptive Tasks to set an assignee, priority, status, and due date.
+- Share a board and open a notification to jump to the list a collaborator changed.
+- Choose which boards and lists you see and when completed tasks disappear.
+- Create an account with email, recover a password, and use ChatGPT to find or update tasks with your permission.
 
-## 🚀 Tech stack
+## 🔍 Feature Highlights
+
+<details open>
+<summary><strong>From Checklist to Task Details</strong></summary>
+
+Turn on Descriptive Tasks in Settings to assign “Pack tortillas” and give it a deadline. Expand Ticket Record to see who created, updated, and closed the task.
+
+<a href="https://github.com/user-attachments/assets/c7c2e98b-0904-4ac0-9362-3abd3104280b"><img src="https://github.com/user-attachments/assets/c7c2e98b-0904-4ac0-9362-3abd3104280b" width="260" alt="Task Details for Pack tortillas shows Diana as assignee, High priority, Complete status, and a December 5 due date."></a> <a href="https://github.com/user-attachments/assets/f1ea0ba0-6182-48d2-b06e-545e5d58fcf5"><img src="https://github.com/user-attachments/assets/f1ea0ba0-6182-48d2-b06e-545e5d58fcf5" width="260" alt="The expanded Ticket Record lists the board and list and shows who created, updated, and closed the task."></a>
+
+</details>
+
+<details>
+<summary><strong>Follow a Shared Board</strong></summary>
+
+When Diana checks off a task on the Campout board, Andrew can open the notification to return to their packing list.
+
+<a href="https://github.com/user-attachments/assets/3f20edee-6ace-4df3-9023-7065e6227d7a"><img src="https://github.com/user-attachments/assets/3f20edee-6ace-4df3-9023-7065e6227d7a" width="260" alt="The Campout board lists Andrew as owner and Diana as a collaborator."></a> <a href="https://github.com/user-attachments/assets/1ee56de0-6ef6-4c2f-ae06-72198bdf5548"><img src="https://github.com/user-attachments/assets/1ee56de0-6ef6-4c2f-ae06-72198bdf5548" width="260" alt="Andrew’s notification panel shows that Diana completed Pack tortillas on the Breakfast tacos list."></a>
+
+</details>
+
+<details>
+<summary><strong>Ask What’s Left to Pack</strong></summary>
+
+Ask ChatGPT for the open tasks on the shared board. The result reflects the same checklist you see on your phone.
+
+<a href="https://github.com/user-attachments/assets/6da4e548-1498-487e-91b9-2a246ba08920"><img src="https://github.com/user-attachments/assets/6da4e548-1498-487e-91b9-2a246ba08920" width="900" alt="The get_tasks response lists Tent stakes and Camp stove. Andrew’s Notoli list shows both items open and Spare headlamp batteries checked off."></a>
+
+</details>
+
+## 🚀 Tech Stack
 
 - **Frontend:** React, Vite, and Material UI.
 - **Backend:** Django REST Framework and JWT authentication.
-- **Development and hosting:** Docker, Nginx, and GitHub Actions.
+- **Development and Hosting:** Docker, Nginx, and GitHub Actions.
 
 ## 📚 Documentation
 
@@ -35,7 +70,7 @@ interface to a more structured view.
 - **[Maintenance](docs/MAINTENANCE.md):** Maintain the automation.
 - **[Changelog](CHANGELOG.md):** See what changed.
 
-## ✍️ A note from the author
+## ✍️ A Note from the Author
 
 > Okay, so a long time ago, I got really into Notion, then I built an entire dashboard with multiple pages and views, primarily for task tracking, and onboarded Diana and I. And we were happily using it for like 4 months, before Notion told us we ran out of our 'free blocks'. At that point, I had personally sunk in embarrassingly, 10s of hours creating and setting everything up. And Diana liked it for now, so we were like. Well, we can't just chuck it away, we like it, so we both paid for premium, so we could have accounts. Anyways that was like $20 a month :/.
 >

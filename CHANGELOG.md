@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-02
+
+### Added
+
+- The README includes the shared packing-list demo and illustrated walkthroughs of task details, board activity, and ChatGPT task search.
+
 ## 2026-12-01
 
 ### Added

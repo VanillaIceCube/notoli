@@ -181,8 +181,8 @@ npm run format:check
 npm run build
 ```
 
-The phone dismissal regression lives in `Calendar.test.jsx` and runs with `npm test`.
-To run the same case in touch-enabled Chromium, install it once with
+The phone calendar dismissal test also runs with `npm test`. To check calendar
+dismissal and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
 `npx playwright install chromium` and run `npm run test:browser`.
 
 ## 🛠️ Maintenance

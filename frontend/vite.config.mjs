@@ -70,7 +70,10 @@ export default defineConfig(({ mode }) => ({
     ],
     ...(mode === 'phone' && {
       projects: undefined,
-      include: ['src/components/app-core/Calendar.test.jsx'],
+      include: [
+        'src/components/app-core/Calendar.test.jsx',
+        'src/pages/connections/Connections.test.jsx',
+      ],
     }),
     // Browser Mode registers DOM matchers itself. Only jsdom needs jest-dom.
     ...(mode !== 'phone' && { setupFiles: ['@testing-library/jest-dom/vitest'] }),

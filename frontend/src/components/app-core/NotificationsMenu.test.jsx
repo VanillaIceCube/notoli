@@ -82,12 +82,16 @@ describe('NotificationsMenu', () => {
     await user.click(bell);
 
     const mark = await screen.findByRole('button', { name: 'Mark as read: Print proofs' });
+    const row = screen.getByRole('button', { name: /^Unread · Print proofs/ });
+    expect(row).toBeVisible();
     expect(bell).toHaveAttribute('aria-expanded', 'true');
     await user.click(mark);
     expect(await screen.findByText('Could not update that notification.')).toBeVisible();
+    expect(row).toHaveAccessibleName(/^Unread · Print proofs/);
     expect(screen.queryByRole('button', { name: /^Delete notification:/ })).not.toBeInTheDocument();
     await user.click(mark);
     const trash = await screen.findByRole('button', { name: 'Delete notification: Print proofs' });
+    expect(row).toHaveAccessibleName(/^Print proofs/);
     expect(markNotificationRead).toHaveBeenCalledWith(7);
     expect(clearNotification).not.toHaveBeenCalled();
     await user.click(trash);
@@ -113,9 +117,9 @@ describe('NotificationsMenu', () => {
     expect(await screen.findByText('1')).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('notifications'));
     expect(screen.getByText('Notifications')).toBeInTheDocument();
-    expect(getComputedStyle(screen.getByText('collaborator created "Plan".')).fontWeight).toBe(
-      '700',
-    );
+    expect(
+      getComputedStyle(screen.getByText('Unread · collaborator created "Plan".')).fontWeight,
+    ).toBe('700');
     expect(screen.getByText('Shared Board · Ideas')).toBeInTheDocument();
     expect(screen.queryByText('collaborator created "Plan" in Ideas.')).toBeNull();
     expect(screen.queryByText('New note in Shared Board')).toBeNull();
@@ -161,7 +165,9 @@ describe('NotificationsMenu', () => {
     renderWithProviders(<NotificationsMenu />);
     await screen.findByText('1');
     await userEvent.click(screen.getByLabelText('notifications'));
-    await userEvent.click(screen.getByText('collaborator added "Plan".'));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Unread · collaborator added "Plan"\./ }),
+    );
     expect(markNotificationRead).toHaveBeenCalledWith(1);
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/board/12/list/34'));
   });
@@ -311,7 +317,7 @@ describe('NotificationsMenu', () => {
       );
       renderWithProviders(<NotificationsMenu />);
       await userEvent.click(screen.getByLabelText('notifications'));
-      await userEvent.click(await screen.findByText('Parity message'));
+      await userEvent.click(await screen.findByText('Unread · Parity message'));
       expect(await screen.findByText('Could not update that notification.')).toBeInTheDocument();
       expect(
         screen.getByRole('button', {
@@ -340,7 +346,7 @@ describe('NotificationsMenu', () => {
     });
     renderWithProviders(<NotificationsMenu />);
     await userEvent.click(screen.getByLabelText('notifications'));
-    await userEvent.click(await screen.findByText('Parity message'));
+    await userEvent.click(await screen.findByText('Unread · Parity message'));
     expect(screen.getByRole('button', { name: /^Mark as read:/ })).toBeDisabled();
     expect(
       screen.getByRole('button', {
@@ -434,7 +440,7 @@ describe('NotificationsMenu response and navigation', () => {
     expect(await screen.findByText('Notifications are unavailable right now.')).toBeVisible();
     expect(screen.getByRole('button', { name: /Retry/i })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: /Retry/i }));
-    expect(await screen.findByText(notification.message)).toBeVisible();
+    expect(await screen.findByText(`Unread · ${notification.message}`)).toBeVisible();
     expect(screen.queryByText('Notifications are unavailable right now.')).not.toBeInTheDocument();
   });
 
@@ -463,14 +469,15 @@ describe('NotificationsMenu response and navigation', () => {
         </Routes>,
       );
       await user.click(screen.getByLabelText('notifications'));
-      await user.click(await screen.findByText(notification.message));
+      const row = await screen.findByRole('button', { name: `Unread · ${notification.message}` });
+      await user.click(row);
       expect(await screen.findByText('Could not update that notification.')).toBeVisible();
-      expect(screen.getByText(notification.message)).toBeVisible();
+      expect(row).toBeVisible();
       expect(
         screen.queryByRole('heading', { name: 'Notification destination' }),
       ).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^Mark as read:/ })).toBeEnabled();
-      await user.click(screen.getByText(notification.message));
+      await user.click(row);
       expect(
         await screen.findByRole('heading', { name: 'Notification destination' }),
       ).toBeVisible();

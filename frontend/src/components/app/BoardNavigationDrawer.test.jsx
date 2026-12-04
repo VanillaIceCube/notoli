@@ -20,14 +20,12 @@ import {
   removeBoardCollaborator,
   updateBoard,
 } from '../../services/boards/notoliApiClient';
-const { mockNavigate, mockUseLocation } = vi.hoisted(() => ({
+const { mockNavigate } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
-  mockUseLocation: vi.fn(),
 }));
 vi.mock('react-router', async () => ({
   ...(await vi.importActual('react-router')),
   useNavigate: () => mockNavigate,
-  useLocation: () => mockUseLocation(),
 }));
 vi.mock('../../services/boards/notoliApiClient', () => ({
   addBoardCollaborator: vi.fn(),
@@ -47,10 +45,11 @@ function SessionDrawer(props) {
   const { version } = useSession();
   return <DrawerWithBoards key={version} {...props} />;
 }
-async function renderDrawer({ open = true, showSnackbar = vi.fn() } = {}) {
+async function renderDrawer({ open = true, showSnackbar = vi.fn(), route = '/' } = {}) {
   const setDrawerOpen = vi.fn();
   const view = renderWithProviders(
     <SessionDrawer open={open} setDrawerOpen={setDrawerOpen} showSnackbar={showSnackbar} />,
+    { routeEntries: [route] },
   );
   await waitFor(() => {
     expect(fetchBoardsApi).toHaveBeenCalledWith();
@@ -71,13 +70,13 @@ describe('BoardNavigationDrawer', () => {
     sessionStorage.setItem('refreshToken', 'refresh');
     sessionStorage.setItem('username', 'owner');
     sessionStorage.setItem('email', 'owner@example.com');
-    mockUseLocation.mockReturnValue({ pathname: '/' });
     fetchBoardsApi.mockResolvedValue(defaultBoards);
   });
   test('omits account settings when signed out on /login/', () => {
     sessionStorage.clear();
-    mockUseLocation.mockReturnValue({ pathname: '/login/' });
-    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} showSnackbar={vi.fn()} />);
+    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} showSnackbar={vi.fn()} />, {
+      routeEntries: ['/login/'],
+    });
     expect(screen.getByText('notoli')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
   });
@@ -140,8 +139,11 @@ describe('BoardNavigationDrawer', () => {
   test('when a board item is clicked, it navigates to the board route', async () => {
     await renderDrawer();
     await openBoardList();
-    await userEvent.click(await screen.findByText('test_board_01'));
-    expect(mockNavigate).toHaveBeenCalledWith('/board/1');
+    const board = await screen.findByRole('link', { name: 'test_board_01' });
+    expect(board).toHaveAttribute('href', '/board/1');
+    expect(board).not.toHaveAttribute('aria-current');
+    await userEvent.click(board);
+    expect(board).toHaveAttribute('aria-current', 'page');
   });
   test('when the owner opens a board menu, Share, Rename, and Remove are visible', async () => {
     await renderDrawer();
@@ -230,21 +232,25 @@ describe('BoardNavigationDrawer', () => {
     expect(input).toHaveValue('test_board_01');
   });
   test('labels a list route from the boards already loaded by the drawer', async () => {
-    mockUseLocation.mockReturnValue({ pathname: '/board/2/list/10' });
-    await renderDrawer();
+    await renderDrawer({ route: '/board/2/list/10' });
 
     expect(await screen.findByRole('button', { name: 'Board test_board_02' })).toBeVisible();
+    await openBoardList();
+    expect(screen.getByRole('link', { name: 'test_board_02', current: 'page' })).toHaveAttribute(
+      'href',
+      '/board/2',
+    );
+    expect(screen.getByRole('link', { name: 'test_board_01' })).not.toHaveAttribute('aria-current');
     expect(fetchBoardsApi).toHaveBeenCalledTimes(1);
     expect(fetchBoardApi).not.toHaveBeenCalled();
   });
 
   test('when an edit is saved, it updates the active board name in the header and list', async () => {
-    mockUseLocation.mockReturnValue({ pathname: '/board/1' });
     updateBoard.mockResolvedValueOnce({
       id: 1,
       name: 'test_board_01 Updated',
     });
-    await renderDrawer();
+    await renderDrawer({ route: '/board/1' });
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[0]);
     await userEvent.click(
@@ -260,7 +266,7 @@ describe('BoardNavigationDrawer', () => {
         name: 'test_board_01 Updated',
       });
     });
-    expect(await screen.findByRole('button', { name: 'test_board_01 Updated' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'test_board_01 Updated' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Board test_board_01 Updated' })).toBeVisible();
   });
   test('when Remove is selected from the menu, it removes the board', async () => {
@@ -548,8 +554,8 @@ describe('BoardNavigationDrawer', () => {
     const showSnackbar = vi.fn();
     deleteBoard.mockResolvedValueOnce(undefined);
 
-    mockUseLocation.mockReturnValue({ pathname: '/board/1' });
     await renderDrawer({
+      route: '/board/1',
       showSnackbar,
     });
     await openBoardList();
@@ -595,13 +601,12 @@ describe('BoardNavigationDrawer', () => {
     expect(showSnackbar).toHaveBeenCalledWith('error', 'Authentication required.');
   });
   test('a late board list response cannot replace the new account board label', async () => {
-    mockUseLocation.mockReturnValue({ pathname: '/board/1' });
     const pending = createDeferred();
     fetchBoardsApi
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValue([{ id: 1, name: 'New account board' }]);
 
-    await renderDrawer();
+    await renderDrawer({ route: '/board/1' });
     act(() => startSession({ access: 'new', refresh: 'new-r' }));
     expect(await screen.findByRole('button', { name: 'Board New account board' })).toBeVisible();
 
@@ -615,7 +620,7 @@ describe('BoardNavigationDrawer', () => {
   test('a delete finishing after account replacement cannot navigate or show a stale snackbar', async () => {
     const pending = createDeferred();
     deleteBoard.mockReturnValueOnce(pending.promise);
-    const { showSnackbar } = await renderDrawer();
+    const { showSnackbar } = await renderDrawer({ route: '/board/1' });
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[0]);
     await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
@@ -634,7 +639,6 @@ describe('BoardNavigationDrawer menu transitions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    mockUseLocation.mockReturnValue({ pathname: '/' });
     fetchBoardsApi.mockResolvedValue(boardFixtures);
   });
 

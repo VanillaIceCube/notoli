@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-03
+
+### Fixed
+
+- Long client IDs wrap on the Connected Apps page so the Revoke button stays visible on phones. Connection and approval screens have a main content landmark and a page heading.
+
+### Changed
+
+- Board links in the drawer can open in another tab and identify the current board even when a list is open. Unread notifications include an “Unread” label beside the message.
+
 ## 2026-12-02
 
 ### Added

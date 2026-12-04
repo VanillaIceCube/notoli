@@ -22,7 +22,7 @@ import Share from '@mui/icons-material/Share';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import Divider from '@mui/material/Divider';
 import { matchBoardPath } from '../../utils/navigation';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import Collapse from '@mui/material/Collapse';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
@@ -282,7 +282,7 @@ export default function BoardNavigationDrawer({
           notoli
         </Typography>
 
-        <Box role="navigation" sx={{ flex: 1, overflowY: 'auto' }}>
+        <Box component="nav" aria-label="Board navigation" sx={{ flex: 1, overflowY: 'auto' }}>
           <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
 
           <List disablePadding sx={{ mt: 1, mb: 1 }}>
@@ -331,10 +331,14 @@ export default function BoardNavigationDrawer({
                       ) : (
                         <Box sx={{ display: 'flex', alignItems: 'center', pl: 3, pr: 1 }}>
                           <ListItemButton
+                            component={Link}
+                            to={`/board/${board.id}`}
+                            aria-current={String(board.id) === boardId ? 'page' : undefined}
                             dense
-                            sx={{ pl: 0, py: 0.75 }}
-                            onClick={() => {
-                              navigate(`/board/${board.id}`);
+                            sx={{
+                              pl: 0,
+                              py: 0.75,
+                              '&[aria-current="page"]': { bgcolor: 'action.selected' },
                             }}
                           >
                             <ListItemText primary={board.name} />

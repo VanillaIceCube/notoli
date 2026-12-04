@@ -161,7 +161,11 @@ export default function NotificationsMenu() {
                       data-unread={!notification.is_read || undefined}
                     >
                       <ListItemText
-                        primary={notificationMessage}
+                        primary={
+                          notification.is_read
+                            ? notificationMessage
+                            : `Unread · ${notificationMessage}`
+                        }
                         secondary={notificationLocation || null}
                       />
                     </ListItemButton>

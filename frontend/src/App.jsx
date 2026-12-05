@@ -7,7 +7,7 @@ import appTheme from './theme';
 import { lazy, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Route, Routes, useLocation, useNavigate } from 'react-router';
 import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
-import ConnectionRoute, { McpAvailabilityProvider } from './components/app-core/ConnectionRoute';
+import McpRouteGuard, { McpAvailabilityProvider } from './components/app-core/McpAvailability';
 import AppHeader from './components/app-core/AppHeader';
 import AppSnackbar from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
@@ -170,21 +170,21 @@ function ApplicationSession({ showSnackbar }) {
           <Route
             path="/connections/authorize"
             element={
-              <ConnectionRoute>
+              <McpRouteGuard>
                 <AuthenticatedRoute>
                   <OAuthConsent />
                 </AuthenticatedRoute>
-              </ConnectionRoute>
+              </McpRouteGuard>
             }
           />
           <Route
             path="/connections"
             element={
-              <ConnectionRoute>
+              <McpRouteGuard>
                 <AuthenticatedRoute>
                   <ConnectedApps />
                 </AuthenticatedRoute>
-              </ConnectionRoute>
+              </McpRouteGuard>
             }
           />
           <Route

@@ -78,7 +78,7 @@ export default defineConfig(({ mode }) => ({
       projects: undefined,
       include: [
         'src/components/app-core/Calendar.test.jsx',
-        'src/components/app-core/FeedbackDialog.browser.jsx',
+        'src/components/app-core/FeedbackEntry.test.jsx',
         'src/pages/connections/Connections.test.jsx',
       ],
     }),

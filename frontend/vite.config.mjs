@@ -16,7 +16,13 @@ export default defineConfig(({ mode }) => ({
   plugins: [react()],
   optimizeDeps:
     mode === 'phone'
-      ? { include: ['@testing-library/react', '@testing-library/user-event'] }
+      ? {
+          include: [
+            '@testing-library/react',
+            '@testing-library/user-event',
+            '@mui/icons-material/ChatBubbleOutlineOutlined',
+          ],
+        }
       : undefined,
   test: {
     globals: true,
@@ -72,6 +78,7 @@ export default defineConfig(({ mode }) => ({
       projects: undefined,
       include: [
         'src/components/app-core/Calendar.test.jsx',
+        'src/components/app-core/FeedbackDialog.browser.jsx',
         'src/pages/connections/Connections.test.jsx',
       ],
     }),

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-04
+
+### Added
+
+- New and reopened issues enter the shared JudeVerse project automatically. [Project intake setup](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/SETUP.md#judeverse-project-intake)
+
 ## 2026-12-03
 
 ### Fixed

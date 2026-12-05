@@ -31,11 +31,13 @@ uv run --locked python manage.py migrate
 uv run --locked uvicorn config.asgi:application --port 8000 --no-proxy-headers
 ```
 
-Set `DJANGO_FRONTEND_BASE_URL` to the browser origin and start Vite with `VITE_MCP_ENABLED=1`. In production this app enables both profiles. Register the public OAuth client with its exact HTTPS callback before testing a real connection. [Client setup](#chatgpt) · [Deployment and readiness](../../../deploy/README.md#production-mcp)
+Set `DJANGO_FRONTEND_BASE_URL` to the browser origin. The frontend reads this backend’s public OAuth resource metadata to discover whether MCP is enabled. The production profile enables MCP. Register the public OAuth client with its exact HTTPS callback before testing a real connection. [Client setup](#chatgpt) · [Deployment and readiness](../../../deploy/README.md#production-mcp)
 
 <a id="application-tools"></a>
 
 ## 🧰 Application tools
+
+`get_feedback_board` uses the baseline grant to return the configured public GitHub board. When publishing is disabled, its repository and URL are null. To use `post_feedback`, grant `notoli:feedback` and confirm the user wants the exact description posted publicly. Pass the discovered repository, kind, description and a new submission UUID. Reuse the same UUID and arguments on retry. The tool returns the issue number and URL. Both the form and MCP share a ten-submission hourly limit per account.
 
 This Django app owns Notoli's authenticated MCP tools, OAuth permissions, and
 account-bound consent. The [shared framework](#framework)
@@ -122,7 +124,7 @@ For a retry begun before the rename, use the equivalent Task tool with the origi
 request UUID and equivalent arguments. Existing approvals retain their original
 confirmation IDs, verified scope, and exact-target checks.
 
-The 36 tools cover account settings and normal board, list, task, sharing, ordering, and notification
+The 38 tools cover public feedback, account settings and normal board, list, task, sharing, ordering, and notification
 actions. `notoli:write` edits tasks; `notoli:organize` creates/edits boards and lists
 and changes order/membership; `notoli:notifications` reads and marks your activity;
 `notoli:delete` permits permanent deletion. Sharing uses `notoli:share`.

@@ -2,11 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-05
+
+### Added
+
+- Connected MCP clients can open the feedback board and post public GitHub issues with the account owner’s feedback permission.
+
+### Changed
+
+- Django queues public feedback for background triage as soon as GitHub publishes the issue. A backend worker resumes unfinished jobs after restarts.
+- The feedback form shows characters remaining below Description starting at 1,500 of 2,000 characters.
+- The drawer feedback icon uses the same charcoal outline color as Settings.
+- Clerk Kent classifies each feedback issue and links it to the best matching open ticket when one covers the same work. A standalone report also receives a Type, Priority, Domain and Size.
+- Django controls MCP discovery for the browser. Changing the backend setting takes effect on page reload without rebuilding the frontend. The local Docker example lists editable settings.
+- Configuration reviews now trace environment variables to their readers and check that documented overrides take effect. [Contributor guide](AGENTS.md#simplify-the-change)
+
 ## 2026-12-04
 
 ### Added
 
 - New and reopened issues enter the JudeVerse project through Infrastructure’s reusable Triage Project workflow. [Project intake setup](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/SETUP.md#judeverse-project-intake)
+- Send feedback opens a centered dialog on desktop and phone with the cream fields and charcoal outlines used in Descriptive Tasks. Every option in the Feedback Type menu shares the fields’ pale yellow background. Users can choose General Feedback, Bug Report, or Feature Request. A note below Description links to the public Feedback Board on GitHub. Signed-in users can post feedback, open their issue and retry a failed submission with their draft intact. Historical private reports remain available to authorized staff.
 
 ## 2026-12-03
 

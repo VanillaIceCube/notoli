@@ -1,4 +1,4 @@
-import { McpAvailabilityContext } from './ConnectionRoute';
+import { McpAvailabilityContext } from './McpAvailability';
 import useSession from '../../hooks/authentication/useSession';
 import { use, useState } from 'react';
 import {

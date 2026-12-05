@@ -1,0 +1,126 @@
+.paper:global(.MuiDialog-paper) {
+  --gutter: clamp(16px, 4vw, 24px);
+  --rule: var(--dialog-rule);
+  box-sizing: border-box;
+  width: min(500px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: 12px;
+  overflow: hidden;
+  border: 1px solid var(--page-background);
+  border-radius: 10px;
+  background-color: var(--surface-background);
+  color: var(--surface-text);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 16%);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--rule);
+}
+
+.header .title {
+  padding: 0;
+  font-weight: 700;
+}
+
+.header .closeButton {
+  width: 44px;
+  height: 44px;
+  color: inherit;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.paper .content {
+  min-height: 0;
+  padding: 20px var(--gutter);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.paper :global(.MuiTextField-root) {
+  background-color: transparent;
+}
+
+.paper :global(.MuiOutlinedInput-root) {
+  border-radius: 6px;
+  background-color: var(--dialog-field-fill);
+}
+
+.paper :global(.MuiOutlinedInput-root:not(.Mui-disabled)),
+.paper :global(.MuiInputLabel-root:not(.Mui-error, .Mui-disabled)) {
+  color: var(--surface-text);
+}
+
+.paper :global(.MuiOutlinedInput-root:not(.Mui-error, .Mui-disabled)) fieldset {
+  border-color: var(--dialog-field-outline);
+}
+
+.paper :global(.MuiOutlinedInput-root):focus-within {
+  background-color: var(--dialog-field-focus-fill);
+}
+
+.typeMenu:global(.MuiPaper-root) {
+  background-color: var(--dialog-field-fill);
+  color: var(--surface-text);
+}
+
+.typeMenu:global(.MuiPaper-root)
+  :global(.MuiMenuItem-root:is(:hover, .Mui-selected, .Mui-focusVisible)) {
+  background-color: transparent;
+}
+
+.typeMenu :global(.MuiMenuItem-root.Mui-selected) {
+  font-weight: 600;
+}
+
+.typeMenu :global(.MuiMenuItem-root:is(.Mui-focusVisible, :focus-visible)) {
+  outline: 0;
+  box-shadow: none;
+}
+
+.typeMenu :global(.MuiMenuItem-root:focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.paper :global(.MuiOutlinedInput-root:not(.Mui-error, .Mui-disabled)):focus-within fieldset {
+  border-color: var(--surface-text);
+}
+
+.paper .content :global(.MuiOutlinedInput-root.Mui-error) fieldset {
+  border-color: var(--dialog-error);
+}
+
+.paper .content :global(:is(.MuiInputLabel-root, .MuiFormHelperText-root).Mui-error) {
+  color: var(--dialog-error);
+}
+
+.paper :global(.MuiAlert-root) {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
+.paper .actions {
+  flex: none;
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--rule);
+}
+
+.actions :global(.MuiButton-root) {
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 6px;
+  text-transform: none;
+}

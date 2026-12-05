@@ -11,6 +11,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import MISSING, Field
 
+from apps.feedback.mcp_tools import register_feedback_tools
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 from apps.mcp.framework.server import create_server as create_framework_server
 from apps.settings.models import Settings
@@ -819,4 +820,5 @@ def create_server():
             "confirm_change", request_id=request_id, confirmation_id=confirmation_id
         )
 
+    register_feedback_tools(server)
     return server

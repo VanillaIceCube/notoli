@@ -21,6 +21,7 @@
               "notoli:share",
               "notoli:organize",
               "notoli:notifications",
+              "notoli:feedback",
               "notoli:settings",
               "notoli:delete"
             ]

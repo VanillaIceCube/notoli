@@ -1,5 +1,6 @@
+import { McpAvailabilityContext } from './ConnectionRoute';
 import useSession from '../../hooks/authentication/useSession';
-import { useState } from 'react';
+import { use, useState } from 'react';
 import {
   AppBar,
   Box,
@@ -22,6 +23,7 @@ import NotificationsMenu from './NotificationsMenu';
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 export default function AppHeader({ appBarHeader, setDrawerOpen }) {
+  const connectionsEnabled = use(McpAvailabilityContext) === 'enabled';
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -95,7 +97,7 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
               />
             </MenuItem>
             <Divider variant="strong" sx={{ my: 0.25, mx: 1 }} />
-            {import.meta.env.VITE_MCP_ENABLED === '1' && (
+            {connectionsEnabled && (
               <MenuItem
                 dense
                 sx={{ py: 0.5 }}

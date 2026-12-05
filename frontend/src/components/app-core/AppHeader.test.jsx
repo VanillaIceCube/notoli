@@ -1,3 +1,4 @@
+import { McpAvailabilityContext } from './ConnectionRoute';
 vi.mock('@mui/material', async () => await vi.importActual('@mui/material'));
 import { Route, Routes } from 'react-router';
 import { screen, waitFor } from '@testing-library/react';
@@ -37,11 +38,14 @@ describe('AppHeader', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 
-  test.each(['0', '1'])('shows Connected Apps only for enabled MCP (%s)', async (enabled) => {
-    vi.stubEnv('VITE_MCP_ENABLED', enabled);
-    renderWithProviders(<AppHeader appBarHeader="Notoli" setDrawerOpen={setDrawerOpen} />);
+  test.each([false, true])('shows Connected Apps only for enabled MCP (%s)', async (enabled) => {
+    renderWithProviders(
+      <McpAvailabilityContext value={enabled ? 'enabled' : 'disabled'}>
+        <AppHeader appBarHeader="Notoli" setDrawerOpen={setDrawerOpen} />
+      </McpAvailabilityContext>,
+    );
     await userEvent.click(screen.getByLabelText('user profile'));
-    if (enabled === '1') {
+    if (enabled) {
       const connectionLink = screen.getByRole('menuitem', { name: 'Connected Apps' });
       expect(connectionLink).toHaveAttribute('href', '/connections');
       await userEvent.click(connectionLink);
@@ -167,13 +171,16 @@ describe('AppHeader navigation', () => {
   test.each(['click', 'keyboard'])(
     'Connected Apps supports %s navigation through its real link',
     async (activation) => {
-      vi.stubEnv('VITE_MCP_ENABLED', '1');
       const user = userEvent.setup();
       renderWithProviders(
         <Routes>
           <Route
             path="/"
-            element={<AppHeader appBarHeader="Application" setDrawerOpen={vi.fn()} />}
+            element={
+              <McpAvailabilityContext value="enabled">
+                <AppHeader appBarHeader="Application" setDrawerOpen={vi.fn()} />
+              </McpAvailabilityContext>
+            }
           />
           <Route path="/connections" element={<h1>Connected Apps destination</h1>} />
         </Routes>,
@@ -192,5 +199,4 @@ describe('AppHeader navigation', () => {
       ).toBeVisible();
     },
   );
-  afterEach(() => vi.unstubAllEnvs());
 });

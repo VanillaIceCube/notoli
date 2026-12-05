@@ -5,15 +5,9 @@ import RouteContent from './components/app-core/RouteContent';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import appTheme from './theme';
 import { lazy, useCallback, useEffect, useState } from 'react';
-import {
-  BrowserRouter as Router,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-  useNavigate,
-} from 'react-router';
+import { BrowserRouter as Router, Route, Routes, useLocation, useNavigate } from 'react-router';
 import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
+import ConnectionRoute, { McpAvailabilityProvider } from './components/app-core/ConnectionRoute';
 import AppHeader from './components/app-core/AppHeader';
 import AppSnackbar from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
@@ -111,7 +105,6 @@ function ApplicationSession({ showSnackbar }) {
   const location = useLocation();
   const isCurrentSession = useSessionGuard();
   const boardList = useBoardList();
-  const connectionsEnabled = import.meta.env.VITE_MCP_ENABLED === '1';
   const [appBarHeader, setAppBarHeader] = useState('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -177,25 +170,21 @@ function ApplicationSession({ showSnackbar }) {
           <Route
             path="/connections/authorize"
             element={
-              connectionsEnabled ? (
+              <ConnectionRoute>
                 <AuthenticatedRoute>
                   <OAuthConsent />
                 </AuthenticatedRoute>
-              ) : (
-                <Navigate to="/" replace />
-              )
+              </ConnectionRoute>
             }
           />
           <Route
             path="/connections"
             element={
-              connectionsEnabled ? (
+              <ConnectionRoute>
                 <AuthenticatedRoute>
                   <ConnectedApps />
                 </AuthenticatedRoute>
-              ) : (
-                <Navigate to="/" replace />
-              )
+              </ConnectionRoute>
             }
           />
           <Route
@@ -211,7 +200,7 @@ function ApplicationSession({ showSnackbar }) {
 }
 
 export default function App() {
-  const { version } = useSession();
+  const { version, accessToken } = useSession();
   const [snackbar, setSnackbar] = useState({ open: false, severity: 'info', message: '', version });
   const showSnackbar = useCallback((severity, message) => {
     setSnackbar({ open: true, severity, message, version: getSessionVersion() });
@@ -220,7 +209,9 @@ export default function App() {
     <ThemeProvider theme={appTheme}>
       <CssBaseline />
       <Router basename={import.meta.env.BASE_URL}>
-        <ApplicationSession key={version} showSnackbar={showSnackbar} />
+        <McpAvailabilityProvider signedIn={Boolean(accessToken)}>
+          <ApplicationSession key={version} showSnackbar={showSnackbar} />
+        </McpAvailabilityProvider>
       </Router>
       <AppSnackbar
         open={snackbar.open && snackbar.version === version}

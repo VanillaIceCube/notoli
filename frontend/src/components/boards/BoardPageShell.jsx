@@ -1,4 +1,4 @@
-// Shared board page frame for title, pull-to-refresh offset, loading/error states, and row content.
+// Shared board page frame for the title, refresh indicator, loading and error states, and rows.
 import { Box, Collapse, Container, Paper, Stack, Typography, useMediaQuery } from '@mui/material';
 import Divider from '@mui/material/Divider';
 import PullToRefreshIndicator from '../app-core/PullToRefreshIndicator';
@@ -10,7 +10,7 @@ export default function BoardPageShell({
   error,
   hasContent = false,
   gestureRef,
-  pullDistance,
+  isPulling,
   refreshReady,
   isRefreshing,
   children,
@@ -44,7 +44,7 @@ export default function BoardPageShell({
       >
         <Box>
           <PullToRefreshIndicator
-            pullDistance={pullDistance}
+            isPulling={isPulling}
             refreshReady={refreshReady}
             isRefreshing={isRefreshing}
           />

@@ -64,6 +64,30 @@ test('validates a keyboard-opened form and keeps the draft and request ID on ret
   expect(entry).toHaveFocus();
 });
 
+test('editing a failed draft starts a new submission and reopening clears it', async () => {
+  const user = userEvent.setup();
+  renderWithProviders(<FeedbackEntry />);
+  const entry = await screen.findByRole('button', { name: 'Send feedback' });
+  await user.click(entry);
+  const description = screen.getByRole('textbox', { name: 'Description' });
+  const send = screen.getByRole('button', { name: 'Post Feedback' });
+  submitFeedback.mockRejectedValueOnce(new Error('rate-limit'));
+  await user.type(description, 'First draft');
+  await user.click(send);
+  expect(screen.getByRole('alert')).toHaveTextContent('Feedback limit reached');
+  const firstId = submitFeedback.mock.lastCall[0].submissionId;
+
+  await user.type(description, ' with details');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  submitFeedback.mockRejectedValueOnce(new TypeError('network'));
+  await user.click(send);
+  expect(submitFeedback.mock.lastCall[0].submissionId).not.toBe(firstId);
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  await user.click(entry);
+  expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
 test('shows the remaining description count only near the limit', async () => {
   renderWithProviders(<FeedbackEntry />);
   await userEvent.click(await screen.findByRole('button', { name: 'Send feedback' }));
@@ -97,57 +121,52 @@ describe.runIf(import.meta.env.MODE === 'phone')('feedback dialog layout', () =>
   test.each([
     { device: 'phone', width: 320, height: 640 },
     { device: 'desktop', width: 1280, height: 800 },
-  ])(
-    'centers on $device and returns focus to the drawer',
-    async ({ width, height }) => {
-      const { page, userEvent: browserUser } = await import('vitest/browser');
-      await page.viewport(width, height);
-      startSession({ access: 'demo-access', refresh: 'demo-refresh' });
-      renderWithProviders(
-        <BoardNavigationDrawer open setDrawerOpen={vi.fn()} boardList={{ boards: [] }} />,
-      );
-      const trigger = await screen.findByRole('button', { name: 'Send feedback' });
-      await browserUser.click(trigger);
-      const dialog = await screen.findByRole('dialog', { name: 'Send feedback' });
-      const viewport = document.documentElement;
-      expect(viewport.clientWidth).toBe(width);
-      expect(viewport.clientHeight).toBe(height);
-      const bounds = dialog.getBoundingClientRect();
-      const rightGap = width - bounds.right;
-      const bottomGap = height - bounds.bottom;
-      expect(bounds.width).toBeGreaterThan(0);
-      expect(bounds.height).toBeGreaterThan(0);
-      expect(bounds.left).toBeGreaterThan(0);
-      expect(bounds.top).toBeGreaterThan(0);
-      expect(Math.abs(bounds.left - rightGap)).toBeLessThanOrEqual(1);
-      expect(Math.abs(bounds.top - bottomGap)).toBeLessThanOrEqual(1);
+  ])('centers on $device and returns focus to the drawer', async ({ width, height }) => {
+    const { page, userEvent: browserUser } = await import('vitest/browser');
+    await page.viewport(width, height);
+    startSession({ access: 'demo-access', refresh: 'demo-refresh' });
+    renderWithProviders(
+      <BoardNavigationDrawer open setDrawerOpen={vi.fn()} boardList={{ boards: [] }} />,
+    );
+    const trigger = await screen.findByRole('button', { name: 'Send feedback' });
+    await browserUser.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Send feedback' });
+    const viewport = document.documentElement;
+    expect(viewport.clientWidth).toBe(width);
+    expect(viewport.clientHeight).toBe(height);
+    const bounds = dialog.getBoundingClientRect();
+    const rightGap = width - bounds.right;
+    const bottomGap = height - bounds.bottom;
+    expect(bounds.width).toBeGreaterThan(0);
+    expect(bounds.height).toBeGreaterThan(0);
+    expect(bounds.left).toBeGreaterThan(0);
+    expect(bounds.top).toBeGreaterThan(0);
+    expect(Math.abs(bounds.left - rightGap)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bounds.top - bottomGap)).toBeLessThanOrEqual(1);
 
-      const description = screen.getByRole('textbox', { name: 'Description' });
-      const fieldFill = getComputedStyle(
-        // eslint-disable-next-line testing-library/no-node-access -- MUI paints the field on its wrapper.
-        description.closest('.MuiOutlinedInput-root'),
-      ).backgroundColor;
-      await browserUser.click(screen.getByRole('combobox', { name: 'Feedback Type' }));
-      const choices = await screen.findByRole('listbox', { name: 'Feedback Type' });
-      // eslint-disable-next-line testing-library/no-node-access -- MUI paints the menu on its paper wrapper.
-      expect(getComputedStyle(choices.closest('.MuiPaper-root')).backgroundColor).toBe(fieldFill);
-      expect(fieldFill).not.toBe(getComputedStyle(dialog).backgroundColor);
-      for (const option of within(choices).getAllByRole('option')) {
-        const style = getComputedStyle(option);
-        expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-        expect(style.outlineWidth).toBe('0px');
-        expect(style.boxShadow).toBe('none');
-      }
-      await browserUser.click(screen.getByRole('option', { name: 'Feature Request' }));
-      await expect
-        .element(screen.getByRole('combobox', { name: 'Feedback Type' }))
-        .toHaveTextContent('Feature Request');
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    const fieldFill = getComputedStyle(
+      // eslint-disable-next-line testing-library/no-node-access -- MUI paints the field on its wrapper.
+      description.closest('.MuiOutlinedInput-root'),
+    ).backgroundColor;
+    await browserUser.click(screen.getByRole('combobox', { name: 'Feedback Type' }));
+    const choices = await screen.findByRole('listbox', { name: 'Feedback Type' });
+    // eslint-disable-next-line testing-library/no-node-access -- MUI paints the menu on its paper wrapper.
+    expect(getComputedStyle(choices.closest('.MuiPaper-root')).backgroundColor).toBe(fieldFill);
+    expect(fieldFill).not.toBe(getComputedStyle(dialog).backgroundColor);
+    for (const option of within(choices).getAllByRole('option')) {
+      const style = getComputedStyle(option);
+      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(style.outlineWidth).toBe('0px');
+      expect(style.boxShadow).toBe('none');
+    }
+    await browserUser.click(screen.getByRole('option', { name: 'Feature Request' }));
+    await expect
+      .element(screen.getByRole('combobox', { name: 'Feedback Type' }))
+      .toHaveTextContent('Feature Request');
 
-      await browserUser.click(screen.getByRole('button', { name: 'Close feedback' }));
-      await expect
-        .element(dialog)
-        .not.toBeInTheDocument();
-      await expect.element(trigger).toHaveFocus();
-    },
-  );
+    await browserUser.click(screen.getByRole('button', { name: 'Close feedback' }));
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(trigger).toHaveFocus();
+  });
 });

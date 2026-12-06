@@ -60,7 +60,7 @@ Before implementing new behavior, check Context7 for the framework or library th
 - Keep the app’s OAuth issuer, scopes, trusted proxy, request receipts, and installed ChatGPT connector identity intact. Listing publication, connector activation, and deployment have separate approvals. [MCP guide](backend/apps/mcp/README.md)
 - Keep existing production routing at the subdomain root and use the app-only release process. Gateway, certificate, and host changes belong to Infrastructure.
 - Start shared MCP framework changes in FullStackTemplate and verify adoption in each affected app. Use the [shared rollout policy](docs/MAINTENANCE.md#scope-and-ownership).
-- Change shared release code in Infrastructure, then synchronize the pinned revision in `deploy/production/app.json`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
+- Change shared release code in Infrastructure, then synchronize the shared files and verify them against Infrastructure's `main`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
 
 ## 📁 Where to work
 

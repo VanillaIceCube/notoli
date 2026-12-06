@@ -93,6 +93,7 @@ Notoli owns the OAuth issuer, credentials, grants, signed-in action approval and
 | --- | --- |
 | `deploy/` | `compose.hotswap.yml` mounts editable source, `compose.yml` runs built images behind local HTTPS, and `nginx.conf` routes local requests between services. Commit local defaults to `.env.example` and keep machine-specific values in ignored `.env`. Keep local and production instructions together in `deploy/README.md`. |
 | `deploy/production/` | `app.json` owns Notoli's domain, trusted proxy, networks, readiness probes, environment contract and pinned Infrastructure revision. `compose.yml` describes the app services. The shared gateway and certificates belong to Infrastructure. |
+| [deploy/production/workers/](../deploy/production/workers/) | Infrastructure supplies the host worker modules included in each release bundle. `feedback_worker.py` prepares the Django worker, stops it before the SQLite backup and starts it after web readiness checks pass. Feedback triage itself lives in `backend/apps/feedback/tasks.py`. |
 | `deploy/tests/unit/` | Isolated release guards, such as readiness retry behavior and failure messages. The tracked tests are synchronized from Infrastructure's `deploy/tests/unit/`. |
 | `deploy/tests/integration/` | Release bundle contracts, host preflight, startup and disposable Docker/SQLite checks. The tracked tests are synchronized from Infrastructure's `deploy/tests/integration/`. |
 

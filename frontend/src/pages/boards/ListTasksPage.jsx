@@ -351,7 +351,6 @@ export default function ListTasksPage({
           onClick: () => setDetailTask(task),
           'aria-haspopup': 'dialog',
           'aria-label': `View ${task.text}`,
-          'data-page-gesture-start': true,
         }
       : { component: 'label', htmlFor: checkboxId };
 
@@ -380,6 +379,7 @@ export default function ListTasksPage({
         />
         <Typography
           {...(titleInteractive ? titleProps : { component: 'span' })}
+          data-page-gesture-start
           variant="boardRowTitle"
           className={styles.taskTitle}
         >

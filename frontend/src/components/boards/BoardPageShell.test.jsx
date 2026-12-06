@@ -10,7 +10,7 @@ function renderShell(props = {}) {
       title="Board"
       loading={false}
       error={null}
-      pullDistance={0}
+      isPulling={false}
       refreshReady={false}
       isRefreshing={false}
       {...props}
@@ -21,11 +21,11 @@ function renderShell(props = {}) {
 }
 
 describe('BoardPageShell', () => {
-  test('pull displacement does not also translate content or grow paper padding', () => {
-    renderShell({ pullDistance: 84, refreshReady: true });
+  test('the ready indicator takes no layout space', () => {
+    renderShell({ isPulling: true, refreshReady: true });
     const indicator = screen.getByTestId('pull-to-refresh-indicator');
-    expect(indicator).toHaveStyle({ height: '33.6px' });
-    expect(indicator.parentElement).not.toHaveStyle({ transform: 'translateY(33.6px)' });
+    expect(indicator).toHaveStyle({ height: '0px' });
+    expect(indicator.parentElement).not.toHaveStyle({ transform: 'translateY(32px)' });
     expect(indicator.closest('.MuiPaper-root')).toHaveStyle({ paddingBottom: '12px' });
   });
   test('when ready, it renders the title and child content', () => {

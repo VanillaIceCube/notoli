@@ -784,11 +784,12 @@ describe('ListTasksPage', () => {
       }),
     ).toBeInTheDocument();
   });
-  test('when a mobile user pulls down from the top, it refreshes the tasks', async () => {
+  test('when a mobile user pulls down from a task title, it refreshes without checking it off', async () => {
     setMobilePullViewport();
+    fetchSettings.mockResolvedValue({ auto_hide_timing: 'off', descriptive_task_modal: false });
     await renderTaskPage();
-    const list = screen.getByTestId('task-list');
-    fireEvent.touchStart(list, {
+    const taskTitle = screen.getByText('test_task_01');
+    fireEvent.touchStart(taskTitle, {
       touches: [
         {
           clientX: 120,
@@ -796,7 +797,7 @@ describe('ListTasksPage', () => {
         },
       ],
     });
-    fireEvent.touchMove(list, {
+    fireEvent.touchMove(taskTitle, {
       touches: [
         {
           clientX: 122,
@@ -809,7 +810,7 @@ describe('ListTasksPage', () => {
         name: /release to refresh/i,
       }),
     ).toBeInTheDocument();
-    fireEvent.touchEnd(list, {
+    fireEvent.touchEnd(taskTitle, {
       changedTouches: [
         {
           clientX: 122,
@@ -820,6 +821,7 @@ describe('ListTasksPage', () => {
     await waitFor(() => {
       expect(fetchTasks).toHaveBeenCalledTimes(2);
     });
+    expect(screen.getByRole('checkbox', { name: 'Mark test_task_01 complete' })).not.toBeChecked();
   });
   test('when a mobile refresh is pending, it keeps existing tasks visible', async () => {
     setMobilePullViewport();

@@ -1,6 +1,6 @@
 .paper:global(.MuiDialog-paper) {
   --gutter: clamp(16px, 4vw, 25px);
-  --rule: color-mix(in srgb, var(--surface-text) 32%, transparent);
+  --rule: var(--dialog-rule);
   box-sizing: border-box;
   width: min(490px, calc(100% - 28px));
   max-width: calc(100% - 28px);
@@ -81,16 +81,16 @@
 .content .field :global(:is(.MuiOutlinedInput-root, .MuiPickersOutlinedInput-root)) {
   min-height: 42px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--surface-background) 70%, var(--page-text));
+  background: var(--dialog-field-fill);
   color: var(--surface-text);
   font-size: 1rem;
 
   &:not(:global(.Mui-disabled)) fieldset {
-    border-color: color-mix(in srgb, var(--surface-text) 70%, transparent);
+    border-color: var(--dialog-field-outline);
   }
 
   &:focus-within {
-    background: color-mix(in srgb, var(--surface-background) 50%, var(--page-text));
+    background: var(--dialog-field-focus-fill);
   }
 
   &:focus-within:not(:global(.Mui-disabled)) fieldset {

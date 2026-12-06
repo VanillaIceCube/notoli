@@ -92,6 +92,8 @@ class MCPToolTransportTests(TransactionTestCase):
                     self.assertEqual(
                         set(tools),
                         {
+                            "get_feedback_board",
+                            "post_feedback",
                             "list_boards",
                             "get_settings",
                             "list_visibility",
@@ -642,14 +644,14 @@ class RegistryAndErrorTests(SimpleTestCase):
             for tool in async_to_sync(second.list_tools)()
         ]
         self.assertEqual(first_tools, second_tools)
-        self.assertEqual(len(first_tools), 36)
+        self.assertIn("post_feedback", {tool["name"] for tool in first_tools})
 
         @first.tool()
         def isolated_fixture() -> dict:
             return {"fixture": True}
 
-        self.assertEqual(len(async_to_sync(first.list_tools)()), 37)
-        self.assertEqual(len(async_to_sync(second.list_tools)()), 36)
+        self.assertEqual(len(async_to_sync(first.list_tools)()), len(first_tools) + 1)
+        self.assertEqual(len(async_to_sync(second.list_tools)()), len(second_tools))
 
     def test_object_denial_has_no_reconnect_challenge_or_private_exception(self):
         from .. import server

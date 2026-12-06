@@ -1,3 +1,4 @@
+import NavigationDrawerFooter from '../app-core/NavigationDrawerFooter';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import { getSessionSnapshot } from '../../services/authentication/sessionState';
 import React, { useState, useEffect } from 'react';
@@ -17,7 +18,6 @@ import Add from '@mui/icons-material/Add';
 import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
 import MoreVert from '@mui/icons-material/MoreVert';
-import Settings from '@mui/icons-material/Settings';
 import Share from '@mui/icons-material/Share';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import Divider from '@mui/material/Divider';
@@ -390,20 +390,7 @@ export default function BoardNavigationDrawer({
           </List>
           <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
         </Box>
-        {token && (
-          <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
-            <Divider variant="strong" sx={{ mx: 1 }} />
-            <ListItemButton
-              component="button"
-              aria-haspopup="dialog"
-              onClick={onOpenSettings}
-              sx={{ width: '100%', gap: 1, minHeight: 48 }}
-            >
-              <ListItemText primary="Settings" />
-              <Settings fontSize="small" sx={{ mx: '2px' }} />
-            </ListItemButton>
-          </Box>
-        )}
+        {token && <NavigationDrawerFooter onOpenSettings={onOpenSettings} />}
       </Box>
       {/* Triple dot menu */}
       <Menu

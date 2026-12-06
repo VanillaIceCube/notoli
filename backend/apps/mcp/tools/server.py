@@ -11,12 +11,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import MISSING, Field
 
-from apps.feedback.mcp_tools import register_feedback_tools
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 from apps.mcp.framework.server import create_server as create_framework_server
 from apps.settings.models import Settings
 from apps.tasks.models import TaskPriority
 
+from .feedback import register_feedback_tools
 from .operations import OperationError
 from .permissions import required_scopes
 from .results import ResultLimitExceeded

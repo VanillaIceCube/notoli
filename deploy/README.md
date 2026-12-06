@@ -15,7 +15,7 @@ Notoli owns its local Docker profiles, production services, environment and read
 | [`.env.example`](.env.example) | Local defaults to copy into the private `deploy/.env` file. |
 | [`compose.hotswap.yml`](compose.hotswap.yml) | Source mounts and live reload over HTTP. |
 | [`compose.yml`](compose.yml) and [`nginx.conf`](nginx.conf) | Locally built images behind an HTTPS proxy. |
-| [`production/`](production/) | Production Compose file, app policy and pinned release tools. |
+| [`production/`](production/) | Production Compose file, app policy and shared release tools. |
 | [`tests/`](tests/) | Release, configuration and database integrity checks. |
 
 ## 💻 Local development
@@ -167,15 +167,15 @@ If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the sa
 
 Public issue reporting uses Clerk Kent. Configure its repository variables and secret before enabling it in a release. [Feedback deployment](../docs/FEEDBACK.md#production-release)
 
-Notoli serves `https://notoli.judeandrewalaba.com`. The backend trusts only the gateway at `172.30.88.2` on its private network. Infrastructure maintains the launcher used by this app. [Pinned release guide](https://github.com/VanillaIceCube/infrastructure/blob/51a48938ab24c11c4fe14a6e8d1becfce9936595/deploy/README.md)
+Notoli serves `https://notoli.judeandrewalaba.com`. The backend trusts only the gateway at `172.30.88.2` on its private network. Infrastructure maintains the launcher used by this app. [Shared release guide](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md)
 
 ### Release sequence
 
-The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/c4e9683cf576f1fff9d783f5df0bf338d8850e90/gateway/README.md#operations)
+The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/main/gateway/README.md#operations)
 
 ```mermaid
 flowchart TD
-    promote["Owner promotes reviewed source to env-prod"] --> build["Verify the shared pin, build images and record digests"]
+    promote["Owner promotes reviewed source to env-prod"] --> build["Verify shared files against Infrastructure main, build images and record digests"]
     build --> upload["Verify the SSH host key and upload the private bundle"]
     upload --> preflight["Validate the bundle, host and networks, then pull images by digest"]
     preflight --> backup["Stop the worker and web services, then verify the database and container backup"]
@@ -204,7 +204,7 @@ python3 "$DEPLOY_PATH/incoming/$RELEASE_ID/release.py" \
 
 ### Production configuration
 
-Set the services, domain, networks, database and readiness probes in [app.json](production/app.json). [compose.yml](production/compose.yml) defines the containers. The release workflow checks its launcher, tests and rendered workflow against the `shared_source` revision. Add app-specific Actions inputs under `workflow.extra_env`.
+Set the services, domain, networks, database and readiness probes in [app.json](production/app.json). [compose.yml](production/compose.yml) defines the containers. The release workflow resolves Infrastructure's `main` once per check and compares the launcher, workers, builder, tests and rendered workflow with that revision. Add app-specific Actions inputs under `workflow.extra_env`.
 
 Gateway preflight requires every app route network and rejects unknown attachments. List permitted companion networks in `gateway.allowed_networks`. An approved companion network may be absent.
 
@@ -257,7 +257,9 @@ See [workflow checks and validation](../docs/SETUP.md#-verify-locally).
 
 ### Release checks
 
-From the repository root, verify the shared pin and run the release tests using a disposable Linux Docker environment.
+After Infrastructure changes shared release files on `main`, run `python3 deploy/production/build_bundle.py --check-parity --sync` and review the diff. CI checks the copies and stops on drift.
+
+From the repository root, verify the shared files and run the release tests using a disposable Linux Docker environment.
 
 ```sh
 python3 deploy/production/build_bundle.py --check-parity
@@ -268,11 +270,7 @@ For live acceptance, confirm the deployed image digests, direct backend response
 
 ### Recovery after a failed release
 
-The private `$DEPLOY_PATH/incoming/$RELEASE_ID/before-migration/` directory holds the verified database, loadable container archives and their runtime settings. Each retry keeps its own copy. Infrastructure documents archive retention and manual recovery. A failed deployment leaves the database in place. Preserve any reported SQLite journal and its writer container for the database owner. Check for writes accepted since the backup before any manual restore. [Backup and recovery procedure](https://github.com/VanillaIceCube/infrastructure/blob/51a48938ab24c11c4fe14a6e8d1becfce9936595/deploy/README.md#pre-migration-backup)
-
-### Previous source pin verification
-
-If Infrastructure rewrites history, compare the root tree IDs of the old and replacement commits. Matching trees cover tracked files and modes. Run the app’s parity check against the replacement and confirm the gateway checks passed for that revision before promotion. [Notoli parity example](https://github.com/VanillaIceCube/Notoli/actions/runs/45898797352/job/140179265950) · [Gateway test example](https://github.com/VanillaIceCube/JudeAndrewAlabaInfrastructure/actions/runs/45899709949/job/140182213392)
+The private `$DEPLOY_PATH/incoming/$RELEASE_ID/before-migration/` directory holds the verified database, loadable container archives and their runtime settings. Each retry keeps its own copy. Infrastructure documents archive retention and manual recovery. A failed deployment leaves the database in place. Preserve any reported SQLite journal and its writer container for the database owner. Check for writes accepted since the backup before any manual restore. [Backup and recovery procedure](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#pre-migration-backup)
 
 <a id="-further-reading"></a>
 <a id="-reference"></a>

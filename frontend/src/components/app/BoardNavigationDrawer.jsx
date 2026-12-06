@@ -1,4 +1,5 @@
 import NavigationDrawerFooter from '../app-core/NavigationDrawerFooter';
+import GestureDrawer from '../app-core/GestureDrawer';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import { getSessionSnapshot } from '../../services/authentication/sessionState';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -7,12 +8,12 @@ import {
   List,
   ListItemButton,
   ListItemText,
-  SwipeableDrawer,
   Typography,
   Button,
   IconButton,
   Menu,
   MenuItem,
+  useMediaQuery,
 } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import Delete from '@mui/icons-material/Delete';
@@ -43,12 +44,14 @@ export default function BoardNavigationDrawer({
   setDrawerOpen,
   onOpenSettings,
   showSnackbar,
+  drawerGestureRef,
 }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const boardId = matchBoardPath(pathname)?.params.boardId;
   const { accessToken: token, username: currentUsername, email: currentEmail } = useSession();
   const isCurrentSession = useSessionGuard();
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const { boards, loading, loadError, updateBoards } = boardList;
   const [actionError, setError] = useState(null);
@@ -269,13 +272,15 @@ export default function BoardNavigationDrawer({
   }, [boardDrawerOpen, boardId, boards, editingBoardId, error]);
 
   return (
-    <SwipeableDrawer
+    <GestureDrawer
+      gestureRef={drawerGestureRef}
       open={open}
       onClose={() => setDrawerOpen(false)}
       onOpen={() => setDrawerOpen(true)}
       anchor="right"
-      disableSwipeToOpen={false}
-      swipeAreaWidth={10}
+      transitionDuration={reduceMotion ? 0 : undefined}
+      disableSwipeToOpen
+      disableDiscovery
       hysteresis={0.08}
       minFlingVelocity={220}
       disableBackdropTransition
@@ -286,10 +291,12 @@ export default function BoardNavigationDrawer({
         className={styles.body}
         sx={(theme) => ({
           width: drawerWidth,
-          transition: theme.transitions.create('width', {
-            duration: theme.transitions.duration.standard,
-            easing: theme.transitions.easing.easeInOut,
-          }),
+          transition: reduceMotion
+            ? 'none'
+            : theme.transitions.create('width', {
+                duration: theme.transitions.duration.standard,
+                easing: theme.transitions.easing.easeInOut,
+              }),
         })}
       >
         <Typography
@@ -450,6 +457,6 @@ export default function BoardNavigationDrawer({
         onBoardUpdated={updateSharedBoard}
         showSnackbar={showSnackbar}
       />
-    </SwipeableDrawer>
+    </GestureDrawer>
   );
 }

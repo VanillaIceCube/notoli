@@ -21,10 +21,13 @@ import {
   updateList,
 } from '../../services/boards/notoliApiClient';
 import { rememberLastBoard } from '../../services/boards/lastBoard';
-import { usePullToRefresh } from '../../hooks/boards/usePullToRefresh';
+import { usePageGestures } from '../../hooks/gestures/usePageGestures';
 
 export default function BoardListsPage({
   active = true,
+  gesturesEnabled = true,
+  onOpenDrawer,
+  drawerGestureRef,
   onPageReady = () => {},
   setAppBarHeader,
   settingsRevision,
@@ -164,11 +167,13 @@ export default function BoardListsPage({
     }
   };
 
-  const pullToRefreshDisabled =
-    loading || isReordering || isAdding || Boolean(editingListId) || actionMenuOpen;
-  const { isRefreshing, pullDistance, refreshReady } = usePullToRefresh({
-    enabled: !pullToRefreshDisabled,
+  const editing = isReordering || isAdding || Boolean(editingListId) || actionMenuOpen;
+  const gestures = usePageGestures({
+    enabled: gesturesEnabled && !editing,
     active,
+    refreshEnabled: !loading,
+    onOpenDrawer,
+    drawerGestureRef,
     onRefresh: fetchLists,
   });
 
@@ -263,7 +268,7 @@ export default function BoardListsPage({
       <Paper data-testid={`list-row-${list.id}`} variant="boardRow">
         <Button
           variant="text"
-          data-pull-refresh-start="true"
+          data-page-gesture-start
           data-testid={`list-row-button-${list.id}`}
           sx={{
             flexGrow: 1,
@@ -300,9 +305,7 @@ export default function BoardListsPage({
         loading={loading}
         error={error}
         hasContent={lists.length > 0}
-        pullDistance={pullDistance}
-        refreshReady={refreshReady}
-        isRefreshing={isRefreshing}
+        {...gestures}
       >
         <SortableRows
           rows={lists}

@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- The pull-to-refresh cue now matches the release threshold on the board and task lists. Existing rows stay visible during a refresh.
 - Deployments now restore the host account’s ownership of the uploaded worker directory before validating the release.
 - The Python release builder now packages Clerk Kent’s signing key directly. Only the release ID goes to the workflow output.
 - Feedback now returns the issue link even if GitHub cannot restore Backlog. Retrying an unchanged report opens the same issue.
@@ -18,6 +19,7 @@ All notable changes to this project are documented in this file.
 ### Changed
 
 - The [contributor guide](AGENTS.md#commit-attribution) credits Codex in commit messages after verifying that OpenAI Codex is the active agent and helped make the changes.
+- The drawer follows a leftward swipe on a board or task list before opening or sliding back on release. Swiping right closes it and preserves the current view and scroll position.
 - The board drawer now marks the current board with bold text and a slim bar that slides between boards. With reduced motion enabled, the bar moves instantly.
 - Clerk Kent now links to the parent issue below the submission details. Standalone feedback gets no extra line, and triage no longer posts a separate comment.
 - New feedback issues show “PC” instead of “Computer” in the browser and device line.

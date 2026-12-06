@@ -1,7 +1,7 @@
 // Shared board page frame for title, pull-to-refresh offset, loading/error states, and row content.
-import { Box, Container, Paper, Stack, Typography } from '@mui/material';
+import { Box, Collapse, Container, Paper, Stack, Typography, useMediaQuery } from '@mui/material';
 import Divider from '@mui/material/Divider';
-import PullToRefreshIndicator from './PullToRefreshIndicator';
+import PullToRefreshIndicator from '../app-core/PullToRefreshIndicator';
 
 export default function BoardPageShell({
   title,
@@ -9,6 +9,7 @@ export default function BoardPageShell({
   loading,
   error,
   hasContent = false,
+  gestureRef,
   pullDistance,
   refreshReady,
   isRefreshing,
@@ -16,11 +17,21 @@ export default function BoardPageShell({
 }) {
   const showLoading = loading && !hasContent && !isRefreshing;
   const showContent = hasContent || isRefreshing || (!loading && !error);
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   return (
     <Container
+      ref={gestureRef}
+      component="main"
       maxWidth="sm"
-      sx={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', py: 2, pt: 0.5 }}
+      sx={{
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'flex-start',
+        minHeight: { xs: 'calc(100dvh - 56px)', sm: 'calc(100dvh - 64px)' },
+        py: 2,
+        pt: 0.5,
+      }}
     >
       <Paper
         elevation={3}
@@ -62,11 +73,11 @@ export default function BoardPageShell({
 
           {showLoading && <Typography align="center"> Loading... </Typography>}
 
-          {error && (
+          <Collapse in={Boolean(error)} timeout={reduceMotion ? 0 : 180} unmountOnExit>
             <Typography color="error" align="center">
               Error: {error}
             </Typography>
-          )}
+          </Collapse>
 
           <Divider variant="strong" sx={{ mb: 1 }} />
           {showContent && <Stack spacing={1}>{children}</Stack>}

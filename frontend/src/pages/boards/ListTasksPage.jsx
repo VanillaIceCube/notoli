@@ -23,7 +23,7 @@ import {
   updateTask,
 } from '../../services/boards/notoliApiClient';
 import { rememberLastBoard } from '../../services/boards/lastBoard';
-import { usePullToRefresh } from '../../hooks/boards/usePullToRefresh';
+import { usePageGestures } from '../../hooks/gestures/usePageGestures';
 import useVisibleTasks from '../../hooks/boards/useVisibleTasks';
 
 const TaskDetailsDialog = lazy(() => import('../../components/boards/TaskDetailsDialog'));
@@ -35,6 +35,9 @@ const formatDocumentTitle = (boardName, listName) =>
 
 export default function ListTasksPage({
   active = true,
+  gesturesEnabled = true,
+  onOpenDrawer,
+  drawerGestureRef,
   onPageReady = () => {},
   setAppBarHeader,
   settingsUpdate,
@@ -271,16 +274,14 @@ export default function ListTasksPage({
     }
   };
 
-  const pullToRefreshDisabled =
-    loading ||
-    isReordering ||
-    isAdding ||
-    Boolean(editingTaskId) ||
-    Boolean(detailTask) ||
-    actionMenuOpen;
-  const { isRefreshing, pullDistance, refreshReady } = usePullToRefresh({
-    enabled: !pullToRefreshDisabled,
+  const editing =
+    isReordering || isAdding || Boolean(editingTaskId) || Boolean(detailTask) || actionMenuOpen;
+  const gestures = usePageGestures({
+    enabled: gesturesEnabled && !editing,
     active,
+    refreshEnabled: !loading,
+    onOpenDrawer,
+    drawerGestureRef,
     onRefresh: loadTasks,
   });
 
@@ -350,6 +351,7 @@ export default function ListTasksPage({
           onClick: () => setDetailTask(task),
           'aria-haspopup': 'dialog',
           'aria-label': `View ${task.text}`,
+          'data-page-gesture-start': true,
         }
       : { component: 'label', htmlFor: checkboxId };
 
@@ -420,9 +422,7 @@ export default function ListTasksPage({
         loading={loading}
         error={error}
         hasContent={tasks.length > 0}
-        pullDistance={pullDistance}
-        refreshReady={refreshReady}
-        isRefreshing={isRefreshing}
+        {...gestures}
       >
         <SortableRows
           rows={visibleTasks}

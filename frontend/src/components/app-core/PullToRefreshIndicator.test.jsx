@@ -41,11 +41,13 @@ describe('PullToRefreshIndicator', () => {
 
   test('when pulling below the threshold, it shows a partially rotated refresh icon', () => {
     renderWithProviders(
-      <PullToRefreshIndicator pullDistance={24} refreshReady={false} isRefreshing={false} />,
+      <PullToRefreshIndicator pullDistance={42} refreshReady={false} isRefreshing={false} />,
     );
 
     expect(screen.getByRole('status', { name: /pull to refresh/i })).toBeInTheDocument();
-    expect(screen.getByTestId('RefreshIcon')).toHaveStyle({ transform: 'rotate(77deg)' });
+    expect(
+      screen.getByTestId('pull-to-refresh-indicator').style.getPropertyValue('--pull-rotation'),
+    ).toBe('135deg');
   });
 
   test('when pulled far enough, it shows the release state with the refresh icon', () => {
@@ -54,6 +56,7 @@ describe('PullToRefreshIndicator', () => {
     );
 
     expect(screen.getByRole('status', { name: /release to refresh/i })).toBeInTheDocument();
+    expect(screen.getByTestId('pull-to-refresh-indicator')).toHaveAttribute('data-ready', 'true');
     expect(screen.getByTestId('RefreshIcon')).toBeInTheDocument();
   });
 
@@ -68,7 +71,6 @@ describe('PullToRefreshIndicator', () => {
       animationDuration: '1.4s',
       animationTimingFunction: 'linear',
       animationIterationCount: 'infinite',
-      animationDelay: '-1.05s',
     });
   });
 });

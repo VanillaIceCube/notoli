@@ -902,7 +902,8 @@ describe('ListTasksPage', () => {
   test('when a mobile user pulls down from page whitespace, it refreshes the tasks', async () => {
     setMobilePullViewport();
     await renderTaskPage();
-    fireEvent.touchStart(document.body, {
+    const surface = screen.getByRole('main');
+    fireEvent.touchStart(surface, {
       touches: [
         {
           clientX: 20,
@@ -910,7 +911,7 @@ describe('ListTasksPage', () => {
         },
       ],
     });
-    fireEvent.touchMove(document.body, {
+    fireEvent.touchMove(surface, {
       touches: [
         {
           clientX: 22,
@@ -918,7 +919,7 @@ describe('ListTasksPage', () => {
         },
       ],
     });
-    fireEvent.touchEnd(document.body, {
+    fireEvent.touchEnd(surface, {
       changedTouches: [
         {
           clientX: 22,

@@ -59,7 +59,7 @@ Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `N
 
 ## 🐍 Backend
 
-The feedback app publishes explicit public submissions through the configured GitHub App installation. Django stores an idempotency receipt that also schedules background triage. A separate backend worker classifies the published issue and links matching open work. The historical private endpoint and its staff-reviewed handoff remain separate. [Setup and review procedure](FEEDBACK.md)
+The feedback app publishes explicit public submissions through the configured GitHub App installation. Django records the publication claim and queues its recovery task in one transaction when triage is enabled. A host-supervised Django worker classifies the published issue and links matching open work. The historical private endpoint and its staff-reviewed handoff remain separate. [Setup and review procedure](FEEDBACK.md)
 
 | Location under `backend/` | Where to put a change |
 | --- | --- |
@@ -71,7 +71,7 @@ The feedback app publishes explicit public submissions through the configured Gi
 | `apps/settings/` | Per-account settings API and completed-task timing. Board and list visibility uses the same actor-scoped services in `apps/tasks/` as MCP. |
 | `apps/tasks/` | Board, List, Task and ordered ListTask relationships. Put membership, sharing, ordering, mutations and activity rules used by both REST and MCP in `services.py`. `signals.py` enforces the board boundary on list/task membership changes. Put schema changes in `migrations/` and regressions for access, ordering or the relevant resource in `tests/`. |
 | `apps/notifications/` | Recipient-scoped notifications. `services.py` handles creation, recipient selection and read/clear operations. Put schema changes in `migrations/` and API, event delivery or bulk-operation tests in `tests/`. |
-| `apps/feedback/` | `services.py` saves private feedback and handles public submissions from REST and MCP. `publishing.py` creates and recovers GitHub issues, `queue.py` claims and retries jobs, and `triage.py` classifies and links issues. Put worker and handoff commands in `management/commands/` and behavior tests in `tests/`. |
+| `apps/feedback/` | `services.py` saves private feedback and handles public submissions from REST and MCP. `publishing.py` creates and recovers GitHub issues, `tasks.py` queues, recovers and retries Django tasks, and `triage.py` classifies and links issues. Put behavior tests in `tests/`. |
 | `apps/mcp/` | The MCP guide and packages for the shared framework, Notoli's connector behavior and ChatGPT listing. Use the locations below. |
 
 ### MCP

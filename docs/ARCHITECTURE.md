@@ -59,6 +59,8 @@ Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `N
 
 ## 🐍 Backend
 
+The feedback app publishes explicit public submissions through the configured GitHub App installation. Django records the publication claim and queues its recovery task in one transaction when triage is enabled. A host-supervised Django worker classifies the published issue and links matching open work. The historical private endpoint and its staff-reviewed handoff remain separate. [Setup and review procedure](FEEDBACK.md)
+
 | Location under `backend/` | Where to put a change |
 | --- | --- |
 | `backend/` root | `manage.py` runs Django commands. Declare Python dependencies in `pyproject.toml`, update `uv.lock` alongside them and keep Ruff policy in `ruff.toml`. |
@@ -69,6 +71,7 @@ Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `N
 | `apps/settings/` | Per-account settings API and completed-task timing. Board and list visibility uses the same actor-scoped services in `apps/tasks/` as MCP. |
 | `apps/tasks/` | Board, List, Task and ordered ListTask relationships. Put membership, sharing, ordering, mutations and activity rules used by both REST and MCP in `services.py`. `signals.py` enforces the board boundary on list/task membership changes. Put schema changes in `migrations/` and regressions for access, ordering or the relevant resource in `tests/`. |
 | `apps/notifications/` | Recipient-scoped notifications. `services.py` handles creation, recipient selection and read/clear operations. Put schema changes in `migrations/` and API, event delivery or bulk-operation tests in `tests/`. |
+| `apps/feedback/` | `services.py` saves private feedback and handles public submissions from REST and MCP. `publishing.py` creates and recovers GitHub issues, `tasks.py` queues, recovers and retries Django tasks, and `triage.py` classifies and links issues. Put behavior tests in `tests/`. |
 | `apps/mcp/` | The MCP guide and packages for the shared framework, Notoli's connector behavior and ChatGPT listing. Use the locations below. |
 
 ### MCP
@@ -76,7 +79,7 @@ Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `N
 | Location under `backend/apps/mcp/` | Where to put a change |
 | --- | --- |
 | `framework/` and `framework/tests/` | Synchronized from FullStackTemplate. OAuth and consent, proxy checks, Streamable HTTP, ASGI routing and lifecycle belong here. Change shared behavior in the template first and adopt its profile, OAuth and transport tests here. |
-| `tools/` | Notoli owns `server.py` for tool registration, `permissions.py` for scopes and current grants, `services.py` for dispatch, replay and approvals, `queries.py` for reads and locked snapshots, and `operations.py` for mutations through domain services. Put output shapes in `schemas.py`, formatting and result limits in `results.py`. |
+| `tools/` | Notoli owns `server.py` for tool registration, `permissions.py` for scopes and current grants, `services.py` for dispatch, replay and approvals, `queries.py` for reads and locked snapshots, and `operations.py` for mutations through domain services. Put output shapes in `schemas.py`, formatting and result limits in `results.py`. `feedback.py` registers the feedback board and posting tools and calls `apps.feedback.services`. |
 | `tools/migrations/` and `tools/tests/` | `tools/models.py` stores confirmations, per-actor locks and durable execution receipts. Put their schema history in `migrations/`, and test the connector's scopes, approvals, product operations, result limits and transport under `tests/`. |
 | `chatgpt/` and `chatgpt/assets/` | `mcp.json` describes the public connection and OAuth client. `plugin.json` describes the listing and references its logo in `assets/`. The local `.gitignore` excludes ZIP archives and account-specific `.app.json` files. |
 
@@ -89,8 +92,9 @@ Notoli owns the OAuth issuer, credentials, grants, signed-in action approval and
 | Location | Where to put a change |
 | --- | --- |
 | `deploy/` | `compose.hotswap.yml` mounts editable source, `compose.yml` runs built images behind local HTTPS, and `nginx.conf` routes local requests between services. Commit local defaults to `.env.example` and keep machine-specific values in ignored `.env`. Keep local and production instructions together in `deploy/README.md`. |
-| `deploy/production/` | `app.json` owns Notoli's domain, trusted proxy, networks, readiness probes, environment contract and pinned Infrastructure revision. `compose.yml` describes the app services. The shared gateway and certificates belong to Infrastructure. |
+| `deploy/production/` | `app.json` owns Notoli's domain, trusted proxy, networks, readiness probes and environment contract. `compose.yml` describes the app services. The shared gateway and certificates belong to Infrastructure. |
+| [deploy/production/workers/](../deploy/production/workers/) | Infrastructure supplies the host worker modules included in each release bundle. `feedback_worker.py` prepares the Django worker, stops it before the SQLite backup and starts it after web readiness checks pass. Feedback triage itself lives in `backend/apps/feedback/tasks.py`. |
 | `deploy/tests/unit/` | Isolated release guards, such as readiness retry behavior and failure messages. The tracked tests are synchronized from Infrastructure's `deploy/tests/unit/`. |
 | `deploy/tests/integration/` | Release bundle contracts, host preflight, startup and disposable Docker/SQLite checks. The tracked tests are synchronized from Infrastructure's `deploy/tests/integration/`. |
 
-For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Update the approved `shared_source` pin and synchronize `release.py`, `build_bundle.py`, the shared tests and the rendered `.github/workflows/ci-deploy.yml`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Deployment guide](../deploy/README.md)
+For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Synchronize the launcher, workers, builder, tests and rendered `.github/workflows/ci-deploy.yml` with Infrastructure's `main`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Deployment guide](../deploy/README.md)

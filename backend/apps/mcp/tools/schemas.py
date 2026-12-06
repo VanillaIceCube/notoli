@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import JsonValue
+from pydantic import BaseModel, JsonValue
 from typing_extensions import NotRequired, TypedDict
 
 from apps.settings.models import Settings
@@ -154,3 +154,13 @@ class ExecutionResult(TypedDict):
     applied: bool | None
     replayed: bool
     result: dict[str, JsonValue]
+
+
+class FeedbackBoard(BaseModel):
+    repository: str | None
+    board_url: str | None
+
+
+class PostedFeedback(BaseModel):
+    issue_number: int
+    issue_url: str

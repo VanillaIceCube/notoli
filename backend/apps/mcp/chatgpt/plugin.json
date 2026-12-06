@@ -15,7 +15,7 @@
       "interface": {
         "displayName": "Notoli",
         "shortDescription": "Manage tasks and shared lists",
-        "longDescription": "Work with your Notoli boards, lists, and tasks from ChatGPT. Find and update tasks, organize boards and lists, change task order and list membership, manage board collaborators, and read activity notifications. Requires a Notoli account and an OAuth connection with the permissions you choose. Sharing applies to every list and task in a board and is restricted to the board owner. Permanent deletions require explicit confirmation. Account administration and ownership transfers are not supported.",
+        "longDescription": "Work with your Notoli boards, lists, and tasks from ChatGPT. Find and update tasks, organize boards and lists, change task order and list membership, manage board collaborators, and read activity notifications. With your feedback permission, you can also post a public GitHub issue. Requires a Notoli account and an OAuth connection with the permissions you choose. Sharing applies to every list and task in a board and is restricted to the board owner. Permanent deletions require explicit confirmation. Account administration and ownership transfers are not supported.",
         "developerName": "Jude Andrew Alaba",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],

@@ -27,12 +27,19 @@ const appTheme = createTheme({
   },
   components: {
     MuiCssBaseline: {
-      styleOverrides: {
+      styleOverrides: (theme) => ({
         ':root': {
           '--page-background': themeTokens.pageBackground,
           '--surface-background': themeTokens.surfaceBackground,
           '--surface-text': themeTokens.surfaceText,
           '--page-text': themeTokens.pageText,
+          '--dialog-rule': 'color-mix(in srgb, var(--surface-text) 32%, transparent)',
+          '--dialog-field-fill':
+            'color-mix(in srgb, var(--surface-background) 70%, var(--page-text))',
+          '--dialog-field-focus-fill':
+            'color-mix(in srgb, var(--surface-background) 50%, var(--page-text))',
+          '--dialog-field-outline': 'color-mix(in srgb, var(--surface-text) 70%, transparent)',
+          '--dialog-error': theme.palette.error.dark,
         },
         // Preserve the existing page dimensions and system document typography;
         // individual MUI controls retain their standard Roboto typography.
@@ -43,7 +50,7 @@ const appTheme = createTheme({
           letterSpacing: 'normal',
           color: themeTokens.pageText,
         },
-      },
+      }),
     },
     MuiAppBar: {
       styleOverrides: {

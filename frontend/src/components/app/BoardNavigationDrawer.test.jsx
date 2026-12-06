@@ -145,6 +145,24 @@ describe('BoardNavigationDrawer', () => {
     await userEvent.click(board);
     expect(board).toHaveAttribute('aria-current', 'page');
   });
+  test('the marker follows the current board even when a name wraps', async () => {
+    await renderDrawer({ route: '/board/1' });
+    await openBoardList();
+    const first = await screen.findByRole('link', { name: 'test_board_01' });
+    const second = screen.getByRole('link', { name: 'test_board_02' });
+    const list = screen.getByRole('list', { name: 'Boards' });
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ top: 100 });
+    vi.spyOn(first, 'getBoundingClientRect').mockReturnValue({ top: 110, height: 40 });
+    vi.spyOn(second, 'getBoundingClientRect').mockReturnValue({ top: 152, height: 60 });
+
+    await userEvent.click(second);
+    expect(first).not.toHaveAttribute('aria-current');
+    expect(second).toHaveAttribute('aria-current', 'page');
+    expect(list.style.getPropertyValue('--board-center')).toBe('82px');
+
+    await userEvent.click(first);
+    expect(list.style.getPropertyValue('--board-center')).toBe('30px');
+  });
   test('when the owner opens a board menu, Share, Rename, and Remove are visible', async () => {
     await renderDrawer();
     await openBoardList();

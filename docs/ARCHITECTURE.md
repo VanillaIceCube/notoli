@@ -33,12 +33,13 @@ When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliA
 | `src/` | `index.jsx` mounts React, `App.jsx` composes routes, providers and the shell, and `theme.js` defines Material UI settings and global styles through `CssBaseline`. Keep a page's layout with its component. |
 | `src/components/app-core/` | Cross-app UI such as the auth form, route guard, header, notifications menu, [date picker](../frontend/src/components/app-core/Calendar.jsx), and [Settings dialog](../frontend/src/components/app-core/SettingsDialog.jsx). The dialog renders app-supplied content and handles focus and navigation between settings views. |
 | `src/components/app/` | Notoli's board redirect, navigation drawer, and sharing dialog. [AppSettings](../frontend/src/components/app/AppSettings.jsx) loads and saves task preferences and opens the board and list controls in [VisibilitySettings](../frontend/src/components/app/VisibilitySettings.jsx). |
-| `src/components/boards/` | Reusable pieces inside board and list pages, including the page shell, inline editor, row menu, sortable rows and pull indicator. |
+| `src/components/boards/` | Reusable pieces inside board and list pages, including the page shell, inline editor, row menu and sortable rows. |
 | `src/pages/authentication/` | Route-level login, registration and recovery screens. Register new route paths in `App.jsx`. |
 | `src/pages/connections/` | Connected Apps, OAuth consent and signed-in action approvals. |
 | `src/pages/boards/` | Route-level list and task views. `BoardListsPage.jsx` lists a board's lists and `ListTasksPage.jsx` edits tasks within a list. |
 | `src/hooks/authentication/` | Reactive session access and guards for account or route changes. |
-| `src/hooks/boards/` | The current session's board list and pull-to-refresh gestures. |
+| `src/hooks/boards/` | The current session's board list and task visibility. |
+| `src/hooks/gestures/` | Shared touch recognition for the navigation drawer and page refresh. The drawer and refresh indicator render feedback in `src/components/app-core/`. |
 | `src/hooks/notifications/` | Notification loading and state. Put its HTTP calls under `src/services/notifications/`. |
 | `src/services/authentication/` | Auth requests, post-login return paths for connected apps, and browser session storage. |
 | `src/services/boards/` | Board, list, task and sharing API requests, plus the per-user last-board preference. |

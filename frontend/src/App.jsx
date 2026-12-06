@@ -4,7 +4,7 @@ import useBoardList from './hooks/boards/useBoardList';
 import RouteContent from './components/app-core/RouteContent';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import appTheme from './theme';
-import { lazy, useCallback, useEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Route, Routes, useLocation, useNavigate } from 'react-router';
 import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
 import McpRouteGuard, { McpAvailabilityProvider } from './components/app-core/McpAvailability';
@@ -27,7 +27,13 @@ const OAuthConsent = lazy(() =>
   import('./pages/connections/Connections').then((module) => ({ default: module.OAuthConsent })),
 );
 
-function BoardRoutes({ setAppBarHeader, settingsUpdate }) {
+function BoardRoutes({
+  setAppBarHeader,
+  settingsUpdate,
+  gesturesEnabled,
+  onOpenDrawer,
+  drawerGestureRef,
+}) {
   const location = useLocation();
   const currentSignature = `${location.pathname}${location.search}${location.hash}`;
   // The first page stays visible while the next board or list loads behind it.
@@ -73,6 +79,9 @@ function BoardRoutes({ setAppBarHeader, settingsUpdate }) {
                 <BoardListsPage
                   settingsRevision={settingsUpdate}
                   active={index === 0}
+                  gesturesEnabled={gesturesEnabled}
+                  onOpenDrawer={onOpenDrawer}
+                  drawerGestureRef={drawerGestureRef}
                   onPageReady={() => handlePageReady(slot.signature)}
                   setAppBarHeader={setAppBarHeader}
                 />
@@ -87,6 +96,9 @@ function BoardRoutes({ setAppBarHeader, settingsUpdate }) {
                 <ListTasksPage
                   settingsUpdate={settingsUpdate}
                   active={index === 0}
+                  gesturesEnabled={gesturesEnabled}
+                  onOpenDrawer={onOpenDrawer}
+                  drawerGestureRef={drawerGestureRef}
                   onPageReady={() => handlePageReady(slot.signature)}
                   setAppBarHeader={setAppBarHeader}
                 />
@@ -108,6 +120,7 @@ function ApplicationSession({ showSnackbar }) {
   const [appBarHeader, setAppBarHeader] = useState('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerGestureRef = useRef(null);
   const [settingsView, setSettingsView] = useState(null);
   const [settingsUpdate, setSettingsUpdate] = useState(null);
 
@@ -123,6 +136,7 @@ function ApplicationSession({ showSnackbar }) {
         boardList={boardList}
         open={drawerOpen}
         setDrawerOpen={setDrawerOpen}
+        drawerGestureRef={drawerGestureRef}
         onOpenSettings={() => {
           setDrawerOpen(false);
           setSettingsView('settings');
@@ -190,7 +204,13 @@ function ApplicationSession({ showSnackbar }) {
           <Route
             path="*"
             element={
-              <BoardRoutes setAppBarHeader={setAppBarHeader} settingsUpdate={settingsUpdate} />
+              <BoardRoutes
+                setAppBarHeader={setAppBarHeader}
+                settingsUpdate={settingsUpdate}
+                gesturesEnabled={!drawerOpen && settingsView === null}
+                onOpenDrawer={() => setDrawerOpen(true)}
+                drawerGestureRef={drawerGestureRef}
+              />
             }
           />
         </Routes>

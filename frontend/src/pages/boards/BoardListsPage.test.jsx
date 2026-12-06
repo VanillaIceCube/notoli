@@ -542,7 +542,8 @@ describe('BoardListsPage', () => {
   test('when a mobile user pulls down from page whitespace, it refreshes the lists', async () => {
     setMobilePullViewport();
     await renderLists();
-    fireEvent.touchStart(document.body, {
+    const surface = screen.getByRole('main');
+    fireEvent.touchStart(surface, {
       touches: [
         {
           clientX: 20,
@@ -550,7 +551,7 @@ describe('BoardListsPage', () => {
         },
       ],
     });
-    fireEvent.touchMove(document.body, {
+    fireEvent.touchMove(surface, {
       touches: [
         {
           clientX: 22,
@@ -558,7 +559,7 @@ describe('BoardListsPage', () => {
         },
       ],
     });
-    fireEvent.touchEnd(document.body, {
+    fireEvent.touchEnd(surface, {
       changedTouches: [
         {
           clientX: 22,

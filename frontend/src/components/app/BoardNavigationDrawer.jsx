@@ -1,18 +1,19 @@
 import NavigationDrawerFooter from '../app-core/NavigationDrawerFooter';
+import GestureDrawer from '../app-core/GestureDrawer';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import { getSessionSnapshot } from '../../services/authentication/sessionState';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Box,
   List,
   ListItemButton,
   ListItemText,
-  SwipeableDrawer,
   Typography,
   Button,
   IconButton,
   Menu,
   MenuItem,
+  useMediaQuery,
 } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import Delete from '@mui/icons-material/Delete';
@@ -43,12 +44,14 @@ export default function BoardNavigationDrawer({
   setDrawerOpen,
   onOpenSettings,
   showSnackbar,
+  drawerGestureRef,
 }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const boardId = matchBoardPath(pathname)?.params.boardId;
   const { accessToken: token, username: currentUsername, email: currentEmail } = useSession();
   const isCurrentSession = useSessionGuard();
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const { boards, loading, loadError, updateBoards } = boardList;
   const [actionError, setError] = useState(null);
@@ -248,15 +251,36 @@ export default function BoardNavigationDrawer({
   const [boardDrawerOpen, setBoardDrawerOpen] = useState(false);
   const toggleBoardDrawer = () => setBoardDrawerOpen((prev) => !prev);
   const drawerWidth = isAdding || editingBoardId !== null ? 300 : 200;
+  const boardListRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const list = boardListRef.current;
+    const current = list?.querySelector('[aria-current="page"]');
+    if (!boardDrawerOpen || !current) return;
+
+    // Board names can wrap as the drawer widens for inline editing.
+    const positionMarker = () => {
+      const { top, height } = current.getBoundingClientRect();
+      const center = top - list.getBoundingClientRect().top + height / 2;
+      list.style.setProperty('--board-center', `${center}px`);
+    };
+    positionMarker();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(positionMarker);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [boardDrawerOpen, boardId, boards, editingBoardId, error]);
 
   return (
-    <SwipeableDrawer
+    <GestureDrawer
+      gestureRef={drawerGestureRef}
       open={open}
       onClose={() => setDrawerOpen(false)}
       onOpen={() => setDrawerOpen(true)}
       anchor="right"
-      disableSwipeToOpen={false}
-      swipeAreaWidth={10}
+      transitionDuration={reduceMotion ? 0 : undefined}
+      disableSwipeToOpen
+      disableDiscovery
       hysteresis={0.08}
       minFlingVelocity={220}
       disableBackdropTransition
@@ -267,10 +291,12 @@ export default function BoardNavigationDrawer({
         className={styles.body}
         sx={(theme) => ({
           width: drawerWidth,
-          transition: theme.transitions.create('width', {
-            duration: theme.transitions.duration.standard,
-            easing: theme.transitions.easing.easeInOut,
-          }),
+          transition: reduceMotion
+            ? 'none'
+            : theme.transitions.create('width', {
+                duration: theme.transitions.duration.standard,
+                easing: theme.transitions.easing.easeInOut,
+              }),
         })}
       >
         <Typography
@@ -298,7 +324,7 @@ export default function BoardNavigationDrawer({
 
             {/* Nested content that opens/closes */}
             <Collapse in={boardDrawerOpen} timeout="auto" unmountOnExit>
-              <List sx={{ pb: 0 }}>
+              <List ref={boardListRef} className={styles.boards} aria-label="Boards" sx={{ pb: 0 }}>
                 <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
 
                 {/* Loading */}
@@ -335,11 +361,7 @@ export default function BoardNavigationDrawer({
                             to={`/board/${board.id}`}
                             aria-current={String(board.id) === boardId ? 'page' : undefined}
                             dense
-                            sx={{
-                              pl: 0,
-                              py: 0.75,
-                              '&[aria-current="page"]': { bgcolor: 'action.selected' },
-                            }}
+                            sx={{ pl: 0, py: 0.75 }}
                           >
                             <ListItemText primary={board.name} />
                           </ListItemButton>
@@ -435,6 +457,6 @@ export default function BoardNavigationDrawer({
         onBoardUpdated={updateSharedBoard}
         showSnackbar={showSnackbar}
       />
-    </SwipeableDrawer>
+    </GestureDrawer>
   );
 }

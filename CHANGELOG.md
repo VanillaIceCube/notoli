@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The [contributor guide](AGENTS.md#commit-attribution) credits Codex in commit messages after verifying that OpenAI Codex is the active agent and helped make the changes.
 - The board drawer now marks the current board with bold text and a slim bar that slides between boards. With reduced motion enabled, the bar moves instantly.
 - Clerk Kent now links to the parent issue below the submission details. Standalone feedback gets no extra line, and triage no longer posts a separate comment.
 - New feedback issues show “PC” instead of “Computer” in the browser and device line.

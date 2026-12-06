@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The board drawer now marks the current board with bold text and a slim bar that slides between boards. With reduced motion enabled, the bar moves instantly.
 - Clerk Kent now links to the parent issue below the submission details. Standalone feedback gets no extra line, and triage no longer posts a separate comment.
 - New feedback issues show “PC” instead of “Computer” in the browser and device line.
 - Release checks now compare shared deployment files with Infrastructure's `main`. The app manifest no longer needs a commit update. [Release checks](deploy/README.md#release-checks)

@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## 2026-12-06
 
+### Fixed
+
+- Pull down on a task title or open space to refresh with less travel. The indicator moves without shifting the list, and the dashboard drawer opens with a shorter left swipe.
+
 ### Changed
 
 - Notoli feedback keeps its original issue URL when Clerk Kent creates or reuses a shared parent and links confirmed sister issues. Simultaneous reports can create duplicate parents for daily triage to resolve. [Feedback triage](docs/FEEDBACK.md#automatic-triage)

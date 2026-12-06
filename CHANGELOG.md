@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- The summary and original feedback on new Clerk Kent issues wrap to fit the page.
 - The pull-to-refresh cue now matches the release threshold on the board and task lists. Existing rows stay visible during a refresh.
 - Deployments now restore the host account’s ownership of the uploaded worker directory before validating the release.
 - The Python release builder now packages Clerk Kent’s signing key directly. Only the release ID goes to the workflow output.

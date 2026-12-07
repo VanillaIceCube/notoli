@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- On mobile, the list and task overflow buttons and Add New buttons support drawer swipes and pull-to-refresh. Tapping still opens the menu or editor.
 - Pull down on a task title or open space to refresh with less travel. The indicator moves without shifting the list, and the dashboard drawer opens with a shorter left swipe.
 
 ### Changed

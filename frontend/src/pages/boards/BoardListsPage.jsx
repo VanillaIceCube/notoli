@@ -268,7 +268,6 @@ export default function BoardListsPage({
       <Paper data-testid={`list-row-${list.id}`} variant="boardRow">
         <Button
           variant="text"
-          data-page-gesture-start
           data-testid={`list-row-button-${list.id}`}
           sx={{
             flexGrow: 1,

@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `DJANGO_FEEDBACK_PUBLIC_ENABLED` now controls public feedback on its own. Background triage remains independent.
+- MCP action reviews now describe board and task changes without referring to meal estimates or a food catalog.
+- The frontend declares `@mui/utils` directly for its accessible labels.
 - Clerk Kent can link Mera Mera no Mi Chest issues to related feedback across JudeVerse applications.
 
 ### Removed

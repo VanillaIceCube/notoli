@@ -8,6 +8,11 @@ All notable changes to this project are documented in this file.
 
 - Clerk Kent can link Mera Mera no Mi Chest issues to related feedback across JudeVerse applications.
 
+### Removed
+
+- Removed PyYAML from the backend development environment. Infrastructure now checks the Compose network, Nginx headers and Uvicorn flags. Django still tests proxy trust on incoming requests.
+- Removed the private feedback submission endpoint. Existing reports and approved handoffs remain available in Django admin. Public GitHub feedback is unchanged.
+
 ## 2026-12-06
 
 ### Fixed

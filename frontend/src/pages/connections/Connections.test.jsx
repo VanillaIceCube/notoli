@@ -324,7 +324,7 @@ const actionPreview = {
     changes: { name: '<img src=x onerror=alert(1)>' },
     current: { name: 'Current record', notes: 'N'.repeat(2200) },
     destructive: true,
-    paid: true,
+    paid: false,
   },
 };
 
@@ -343,7 +343,8 @@ test.each([
     expect(screen.getByText('Signed in as alice')).toBeInTheDocument();
     expect(screen.getByText('Target ID: 42')).toBeInTheDocument();
     expect(screen.getByText(/permanently delete or archive/)).toBeInTheDocument();
-    expect(screen.getByText(/spend AI credits/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Current records' })).toBeVisible();
+    expect(screen.queryByText(/spend AI credits/)).not.toBeInTheDocument();
     expect(screen.getByText(/<img src=x onerror=alert/)).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByText(/Current record/, { selector: 'pre' }).textContent).toContain(

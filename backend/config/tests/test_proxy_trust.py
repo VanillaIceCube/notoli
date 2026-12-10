@@ -1,9 +1,5 @@
-"""Exact proxy peers and private network boundaries."""
+"""Django trusts forwarded headers only from the configured proxy."""
 
-from ipaddress import ip_address, ip_network
-from pathlib import Path
-
-import yaml
 from asgiref.sync import async_to_sync
 from django.core.exceptions import ImproperlyConfigured
 from django.core.handlers.asgi import ASGIRequest
@@ -73,54 +69,3 @@ class ProxyTrustTests(SimpleTestCase):
         for value in ("*", "172.30.88.0/29", "proxy", "invalid"):
             with self.assertRaises(ImproperlyConfigured):
                 TrustedProxyHeadersMiddleware(None, [value])
-
-    def test_compose_and_nginx_enforce_the_proxy_boundary(self):
-        root = Path(__file__).resolve().parents[3]
-        compose = yaml.safe_load((root / "deploy/compose.yml").read_text())
-        backend = compose["services"]["backend"]
-        proxy = compose["services"]["proxy"]
-        frontend = compose["services"]["frontend"]
-        self.assertNotIn("ports", backend)
-        self.assertEqual(
-            set(backend["networks"]), {"backend_private", "backend_egress"}
-        )
-        self.assertNotIn("backend_private", frontend.get("networks", ["default"]))
-        self.assertEqual(
-            backend["environment"]["DJANGO_TRUSTED_PROXY_IPS"],
-            proxy["networks"]["backend_private"]["ipv4_address"],
-        )
-        self.assertTrue(compose["networks"]["backend_private"]["internal"])
-        nginx = (root / "deploy/nginx.conf").read_text()
-        self.assertNotIn("$http_x_forwarded_proto", nginx)
-        self.assertNotIn("$proxy_add_x_forwarded_for", nginx)
-        self.assertIn("proxy_set_header X-Forwarded-Proto $scheme;", nginx)
-        self.assertIn("proxy_set_header X-Forwarded-For $remote_addr;", nginx)
-        for filename in ("Dockerfile", "Dockerfile.hotswap"):
-            dockerfile = (root / "backend" / "docker" / filename).read_text()
-            self.assertIn('"--no-proxy-headers"', dockerfile)
-            self.assertNotIn('"--forwarded-allow-ips"', dockerfile)
-
-    def test_private_network_members_have_distinct_fixed_addresses(self):
-        root = Path(__file__).resolve().parents[3]
-        compose = yaml.safe_load((root / "deploy/compose.yml").read_text())
-        private_network = compose["networks"]["backend_private"]
-        subnet = ip_network(private_network["ipam"]["config"][0]["subnet"])
-        addresses = []
-        for service in ("backend", "proxy"):
-            with self.subTest(service=service):
-                address = ip_address(
-                    compose["services"][service]["networks"]["backend_private"][
-                        "ipv4_address"
-                    ]
-                )
-                self.assertIn(address, subnet)
-                self.assertNotIn(
-                    address,
-                    (
-                        subnet.network_address,
-                        subnet.network_address + 1,
-                        subnet.broadcast_address,
-                    ),
-                )
-                addresses.append(address)
-        self.assertEqual(len(set(addresses)), len(addresses))

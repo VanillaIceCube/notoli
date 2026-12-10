@@ -7,6 +7,8 @@ flexibility of Notion databases. It is designed so my wife, Diana, and I can
 each use our lists in the way that works best for us, from a simple task
 interface to a more structured view.
 
+This JudeVerse app shares its [FullStackTemplate](https://github.com/VanillaIceCube/fullstack-template) foundation with [MacroMapper](https://github.com/VanillaIceCube/macromapper) and [Mera Mera no Mi Chest](https://github.com/VanillaIceCube/mera-mera-no-mi-chest).
+
 ## 🎬 Demo
 
 https://github.com/user-attachments/assets/929ee496-2eb7-4bce-8b15-6010248e86b6

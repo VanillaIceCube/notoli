@@ -38,7 +38,7 @@ When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliA
 | `src/pages/connections/` | Connected Apps, OAuth consent and signed-in action approvals. |
 | `src/pages/boards/` | Route-level list and task views. `BoardListsPage.jsx` lists a board's lists and `ListTasksPage.jsx` owns quick checklist actions. `TaskPage.jsx` handles inline title and description edits, shows `TaskActivity` and opens task properties in a drawer. The drawer and create dialog share the fields in `TaskEditor.jsx`. |
 | `src/hooks/authentication/` | Reactive session access and guards for account or route changes. |
-| `src/hooks/boards/` | The current session's board list and task visibility. |
+| `src/hooks/boards/` | The current session's board list, board details and task visibility. The checklist and note page use `useBoardDetails` to refresh eligible assignees when an editor opens. |
 | `src/hooks/gestures/` | Shared touch recognition for the navigation drawer and page refresh. The drawer and refresh indicator render feedback in `src/components/app-core/`. |
 | `src/hooks/notifications/` | Notification loading and state. Put its HTTP calls under `src/services/notifications/`. |
 | `src/services/authentication/` | Auth requests, post-login return paths for connected apps, and browser session storage. |

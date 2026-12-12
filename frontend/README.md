@@ -42,7 +42,7 @@ Vite’s `base` sets the router and asset prefix independently of the API origin
 
 ## 🗺️ Routes and behavior
 
-Board links use `/board/:boardId` and `/board/:boardId/list/:listId`. The production frontend returns HTTP 404 for unknown paths, including old plural board links. The REST collection remains `/api/boards/`.
+The production frontend returns HTTP 404 for unknown paths, including old plural board links. The REST collection remains `/api/boards/`.
 
 Route pages load through `React.lazy` and the shared `RouteContent` boundary.
 The application shell stays usable while a page loads. Authentication guards
@@ -58,6 +58,7 @@ import shows recovery controls for the next page.
 - `/` opens the last accessible board or the first accessible board by ID
 - `/board/:boardId` shows lists for a board
 - `/board/:boardId/list/:listId` shows tasks for a list
+- `/board/:boardId/task/:taskId` opens a note. The optional `?list=:listId` lets the back button return to the originating list.
 - Public auth routes: `/login`, `/register`, `/forgot-password`, `/reset-password?uid=<...>&token=<...>`
 - `/connections/authorize` displays OAuth consent for a pending application request
 - `/connections` lists and revokes Connected Apps (also available in the profile menu)

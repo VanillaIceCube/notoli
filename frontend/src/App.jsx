@@ -13,7 +13,7 @@ import AppSnackbar from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
 import AppSettings from './components/app/AppSettings';
 import NavigationBridge from './components/app-core/NavigationBridge';
-import { boardRoute, listRoute, matchBoardPath } from './utils/navigation';
+import { boardRoute, listRoute, taskRoute, matchBoardPath } from './utils/navigation';
 import BoardHomeRedirect from './components/app/BoardHomeRedirect';
 
 const Login = lazy(() => import('./pages/authentication/Login'));
@@ -22,6 +22,7 @@ const ForgotPassword = lazy(() => import('./pages/authentication/ForgotPassword'
 const ResetPassword = lazy(() => import('./pages/authentication/ResetPassword'));
 const BoardListsPage = lazy(() => import('./pages/boards/BoardListsPage'));
 const ListTasksPage = lazy(() => import('./pages/boards/ListTasksPage'));
+const TaskPage = lazy(() => import('./pages/boards/TaskPage'));
 const ConnectedApps = lazy(() => import('./pages/connections/Connections'));
 const OAuthConsent = lazy(() =>
   import('./pages/connections/Connections').then((module) => ({ default: module.OAuthConsent })),
@@ -99,6 +100,18 @@ function BoardRoutes({
                   gesturesEnabled={gesturesEnabled}
                   onOpenDrawer={onOpenDrawer}
                   drawerGestureRef={drawerGestureRef}
+                  onPageReady={() => handlePageReady(slot.signature)}
+                  setAppBarHeader={setAppBarHeader}
+                />
+              </AuthenticatedRoute>
+            }
+          />
+          <Route
+            {...taskRoute}
+            element={
+              <AuthenticatedRoute>
+                <TaskPage
+                  active={index === 0}
                   onPageReady={() => handlePageReady(slot.signature)}
                   setAppBarHeader={setAppBarHeader}
                 />

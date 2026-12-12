@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, router, transaction
 from django.db.models import Max, Q
 from django.utils import timezone
 
@@ -126,18 +126,37 @@ class TaskPriority(models.TextChoices):
 
 class TaskQuerySet(models.QuerySet):
     def unassign(self, *, actor=None):
-        return self.update(assignee=None, updated_by=actor, updated_at=timezone.now())
+        from .activity import record_unassignments
+
+        with transaction.atomic(using=self.db):
+            assigned = list(
+                self.filter(assignee__isnull=False)
+                .select_for_update()
+                .select_related("assignee")
+                .order_by("pk")
+            )
+            record_unassignments(assigned, actor, self.db)
+            return (
+                self.model.objects.using(self.db)
+                .filter(pk__in=[task.pk for task in assigned])
+                .update(assignee=None, updated_by=actor, updated_at=timezone.now())
+            )
 
 
 # A task can belong to multiple lists on its board.
 class Task(models.Model):
     STATUS_NOT_STARTED = "Not Started"
     STATUS_IN_PROGRESS = "In Progress"
+    STATUS_BLOCKED = "Blocked"
     STATUS_COMPLETE = "Complete"
+    STATUS_CANCELLED = "Cancelled"
+    CLOSED_STATUSES = (STATUS_COMPLETE, STATUS_CANCELLED)
     STATUS_CHOICES = [
         (STATUS_NOT_STARTED, "Not Started"),
         (STATUS_IN_PROGRESS, "In Progress"),
-        (STATUS_COMPLETE, "Complete"),
+        (STATUS_BLOCKED, "Blocked"),
+        (STATUS_COMPLETE, "Done"),
+        (STATUS_CANCELLED, "Cancelled"),
     ]
 
     # Attributes
@@ -192,7 +211,9 @@ class Task(models.Model):
             if not self.board.eligible_assignees().filter(pk=self.assignee_id).exists():
                 raise ValidationError({"assignee": "Choose a member of this board."})
 
-    def save(self, *args, actor=None, **kwargs):
+    def save(self, *args, actor=None, source="member", **kwargs):
+        from .activity import record_task_save
+
         fields = kwargs.get("update_fields")
         if fields is not None and not fields:
             return super().save(*args, **kwargs)
@@ -200,7 +221,7 @@ class Task(models.Model):
         if fields is not None:
             fields = kwargs["update_fields"] = {*fields, "updated_by", "updated_at"}
         if fields is None or "status" in fields:
-            if self.status != self.STATUS_COMPLETE:
+            if self.status not in self.CLOSED_STATUSES:
                 self.completed_at = None
                 self.completed_by = None
             elif self.completed_at is None:
@@ -208,7 +229,19 @@ class Task(models.Model):
                 self.completed_by = actor
             if fields is not None:
                 fields.update(("completed_at", "completed_by"))
-        return super().save(*args, **kwargs)
+        database = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=database):
+            previous = None
+            if self.pk is not None:
+                previous = (
+                    Task.objects.using(database)
+                    .select_for_update()
+                    .filter(pk=self.pk)
+                    .first()
+                )
+            result = super().save(*args, **kwargs)
+            record_task_save(self, previous, fields, actor, source, database)
+            return result
 
     def __str__(self):
         return self.text
@@ -216,6 +249,22 @@ class Task(models.Model):
     class Meta:
         verbose_name = "Task"
         verbose_name_plural = "Tasks"
+
+
+class TaskActivity(models.Model):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="activity")
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    actor_name = models.TextField()
+    source = models.CharField(max_length=10)
+    kind = models.CharField(max_length=10)
+    body = models.TextField(blank=True)
+    changes = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["task", "id"], name="task_activity_cursor")]
 
 
 class ListTask(models.Model):

@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from django.db.models import prefetch_related_objects
+from django.db.models import Count, prefetch_related_objects
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -11,9 +11,12 @@ from rest_framework.response import Response
 
 from . import services
 from .serializers import (
+    ActivityPageSerializer,
     BoardDetailSerializer,
     BoardSerializer,
+    CommentSerializer,
     ListSerializer,
+    TaskActivitySerializer,
     TaskSerializer,
 )
 
@@ -131,6 +134,8 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
             return services.filter_task_listing(
                 tasks, self.request.user, self.request.query_params
             ).prefetch_related("lists")
+        if self.action == "retrieve":
+            return tasks.annotate(activity_count=Count("activity"))
         return tasks
 
     def perform_create(self, serializer):
@@ -145,6 +150,45 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         services.delete_task(self.request.user, instance)
+
+    @action(detail=True, methods=["get"])
+    def activity(self, request, pk=None):
+        events = self.get_object().activity.all()
+        query = ActivityPageSerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        params = query.validated_data
+        if params["kind"] == "comments":
+            events = events.filter(kind="comment")
+        elif params["kind"] == "history":
+            events = events.exclude(kind="comment")
+        elif params["kind"] == "status":
+            events = events.filter(kind="change", changes__has_key="status")
+        if "before" in params:
+            events = events.filter(pk__lt=params["before"])
+        forward = "after" in params
+        if forward:
+            events = events.filter(pk__gt=params["after"])
+        page_size = 30
+        rows = list(events.order_by("pk" if forward else "-pk")[: page_size + 1])
+        page = rows[:page_size]
+        if not forward:
+            page.reverse()
+        return Response(
+            {
+                "results": TaskActivitySerializer(page, many=True).data,
+                "has_more": len(rows) > page_size,
+            }
+        )
+
+    @action(detail=True, methods=["post"])
+    def comments(self, request, pk=None):
+        task = self.get_object()
+        data = CommentSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        comment = services.add_task_comment(
+            request.user, task, data.validated_data["body"]
+        )
+        return Response(TaskActivitySerializer(comment).data, status=201)
 
     @action(detail=False, methods=["patch"], url_path="reorder")
     def reorder(self, request):

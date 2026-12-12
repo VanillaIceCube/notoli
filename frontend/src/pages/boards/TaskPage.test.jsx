@@ -1,0 +1,202 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { createDeferred, renderWithProviders } from '../../test-helpers/utils';
+import {
+  fetchBoard,
+  fetchTask,
+  fetchTaskActivity,
+  postTaskComment,
+  updateTask,
+} from '../../services/boards/notoliApiClient';
+import TaskPage from './TaskPage';
+
+vi.mock('../../services/boards/notoliApiClient', () => ({
+  fetchBoard: vi.fn(),
+  fetchTask: vi.fn(),
+  fetchTaskActivity: vi.fn(),
+  postTaskComment: vi.fn(),
+  updateTask: vi.fn(),
+}));
+const note = {
+  id: 12,
+  text: 'Review the poster',
+  description: 'Check the proof.',
+  status: 'In Progress',
+  assignee: 8,
+  assignee_name: 'Maya Lane',
+  due_date: '2028-02-29',
+  priority: 'High',
+  created_by_name: 'Alex Chen',
+  lists: [{ id: 7, name: 'Print prep' }],
+  activity_count: 2,
+};
+const events = [
+  {
+    id: 4,
+    kind: 'change',
+    actor_name: 'Maya Lane',
+    created_at: '2026-12-11T09:26:00Z',
+    source: 'mcp',
+    changes: { status: { from: 'Not Started', to: 'In Progress' } },
+  },
+  {
+    id: 5,
+    kind: 'comment',
+    actor_name: 'Sam Rivera',
+    created_at: '2026-12-11T09:32:00Z',
+    body: 'Proof attached.',
+  },
+];
+
+function open() {
+  renderWithProviders(
+    <Routes>
+      <Route
+        path="/board/:boardId/task/:taskId"
+        element={<TaskPage active onPageReady={vi.fn()} setAppBarHeader={vi.fn()} />}
+      />
+    </Routes>,
+    { routeEntries: ['/board/2/task/12?list=7'] },
+  );
+}
+beforeEach(() => {
+  vi.resetAllMocks();
+  fetchBoard.mockResolvedValue({
+    id: 2,
+    name: 'Studio',
+    eligible_assignees: [{ id: 8, display_name: 'Maya Lane' }],
+  });
+  fetchTask.mockResolvedValue(note);
+  fetchTaskActivity.mockResolvedValue({ results: events, has_more: false });
+});
+
+test('edits the title and description inline and saves drawer fields separately', async () => {
+  const user = userEvent.setup();
+  open();
+  expect(await screen.findByRole('heading', { name: note.text })).toBeVisible();
+  updateTask.mockImplementation(async (_id, changes) => changes);
+  await user.click(screen.getByRole('button', { name: 'Edit title' }));
+  const title = screen.getByRole('textbox', { name: 'Title' });
+  await user.clear(title);
+  expect(screen.getByRole('button', { name: 'Save title' })).toBeDisabled();
+  await user.type(title, 'Final proof{Enter}');
+  expect(await screen.findByRole('heading', { name: 'Final proof' })).toBeVisible();
+  const saving = createDeferred();
+  updateTask.mockReturnValueOnce(saving.promise);
+  const description = screen.getByRole('textbox', { name: 'Description' });
+  await user.clear(description);
+  await user.tab();
+  expect(updateTask).toHaveBeenLastCalledWith('12', { description: '' });
+  expect(description).toHaveAttribute('readonly');
+  await act(() => saving.resolve({ description: '' }));
+  expect(description).toHaveValue('');
+  await user.click(screen.getByRole('button', { name: 'Details' }));
+  expect(screen.getByRole('definition', { name: 'Lists' })).toHaveTextContent('Print prep');
+  expect(screen.getByRole('combobox', { name: 'Assignee' })).toHaveTextContent('Maya Lane');
+  await user.click(screen.getByRole('combobox', { name: 'Priority' }));
+  await user.click(screen.getByRole('option', { name: 'No priority' }));
+  expect(updateTask).toHaveBeenLastCalledWith('12', { priority: null });
+  await user.click(screen.getByRole('combobox', { name: 'Status' }));
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'Not Started',
+    'In Progress',
+    'Blocked',
+    'Done',
+    'Cancelled',
+  ]);
+  await user.click(screen.getByRole('option', { name: 'Done' }));
+  expect(updateTask).toHaveBeenLastCalledWith('12', { status: 'Complete' });
+  expect(updateTask).toHaveBeenCalledTimes(4);
+});
+
+test('shows chronological discussion and immutable changes, and keeps an unsent comment in the details drawer', async () => {
+  const user = userEvent.setup();
+  open();
+  const list = await screen.findByRole('list', { name: 'Chronological activity' });
+  const rows = within(list).getAllByRole('listitem');
+  expect(rows[0]).toHaveTextContent('Maya Lane');
+  expect(rows[0]).toHaveTextContent('via MCP');
+  expect(rows[1]).toHaveTextContent('Proof attached.');
+  expect(rows[1]).toHaveTextContent('Sam Rivera commented');
+  expect(within(rows[0]).getByText('Not Started')).toBeVisible();
+  const draft = screen.getByRole('textbox', { name: 'Add a comment' });
+  await user.type(draft, 'Ready for print');
+  await user.click(screen.getByRole('button', { name: 'Details' }));
+  await user.click(screen.getByRole('button', { name: 'Close details' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(draft).toHaveValue('Ready for print');
+  postTaskComment.mockResolvedValue({ ...events[1], id: 8, body: 'Ready for print' });
+  await user.click(screen.getByRole('button', { name: 'Post comment' }));
+  expect(postTaskComment).toHaveBeenCalledExactlyOnceWith('12', 'Ready for print');
+  expect(await within(list).findByText('Ready for print')).toBeVisible();
+  expect(draft).toHaveValue('');
+  expect(updateTask).not.toHaveBeenCalled();
+});
+
+test('merges older history and incoming changes around a locally posted comment', async () => {
+  const user = userEvent.setup();
+  const earlier = { ...events[1], id: 2, body: 'Initial proof.' };
+  const next = {
+    ...events[0],
+    id: 6,
+    changes: { status: { from: 'In Progress', to: 'Complete' } },
+  };
+  const own = { ...events[1], id: 8, body: 'Final proof approved.' };
+  fetchTaskActivity.mockImplementation(async (_id, options) => {
+    if (options.before) return { results: [earlier], has_more: false };
+    if (options.after === 5) return { results: [next, own], has_more: false };
+    return { results: events, has_more: true };
+  });
+  postTaskComment.mockResolvedValue(own);
+  open();
+  await user.click(await screen.findByRole('button', { name: 'Load earlier activity' }));
+  await user.type(screen.getByLabelText('Add a comment'), own.body);
+  await user.click(screen.getByRole('button', { name: 'Post comment' }));
+  await user.type(screen.getByRole('textbox', { name: 'Description' }), '!');
+  updateTask.mockResolvedValue({ description: 'Updated' });
+  await user.tab();
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(5));
+  const rows = screen.getAllByRole('listitem');
+  expect(rows[0]).toHaveTextContent(earlier.body);
+  expect(rows[1]).toHaveTextContent('Not Started');
+  expect(rows[3]).toHaveTextContent('Done');
+  expect(rows[3]).toHaveTextContent('closed this ticket');
+  expect(rows[4]).toHaveTextContent(own.body);
+  fetchTaskActivity.mockRejectedValue(Object.assign(new Error(), { status: 403 }));
+  await user.type(screen.getByRole('textbox', { name: 'Description' }), '!');
+  updateTask.mockResolvedValue({ description: 'Updated' });
+  await user.tab();
+  expect(await screen.findByRole('alert')).toHaveTextContent('You do not have access');
+  expect(screen.queryByText(own.body)).not.toBeInTheDocument();
+});
+
+test.each([
+  [403, 'You do not have access to this note.'],
+  [404, 'Note not found.'],
+])('shows an unavailable direct link on HTTP %s', async (status, message) => {
+  fetchTask.mockRejectedValue(Object.assign(new Error(), { status }));
+  open();
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.queryByRole('button', { name: 'Edit title' })).not.toBeInTheDocument();
+  expect(fetchTaskActivity).not.toHaveBeenCalled();
+});
+
+test('a rejected edit preserves the draft and a write denial leaves only read actions', async () => {
+  const user = userEvent.setup();
+  open();
+  await screen.findByRole('textbox', { name: 'Description' });
+  await user.type(screen.getByRole('textbox', { name: 'Description' }), ' Keep this.');
+  updateTask
+    .mockRejectedValueOnce(new Error('Try again.'))
+    .mockRejectedValueOnce(Object.assign(new Error(), { status: 403 }));
+  await user.tab();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try again.');
+  expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
+    'Check the proof. Keep this.',
+  );
+  await user.click(screen.getByRole('button', { name: 'Retry description' }));
+  await waitFor(() => expect(screen.getByText('This note is read-only.')).toBeVisible());
+  expect(screen.queryByRole('button', { name: 'Edit title' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Post comment' })).not.toBeInTheDocument();
+});

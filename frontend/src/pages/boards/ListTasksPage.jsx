@@ -1,3 +1,4 @@
+import { isClosed } from '../../utils/taskStatus';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 // ListTasksPage loads one list's tasks and adds task-specific completion behavior to board UI.
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
@@ -6,7 +7,9 @@ import { Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
-import { useLocation, useParams } from 'react-router';
+import ArticleOutlined from '@mui/icons-material/ArticleOutlined';
+import { Link, useLocation, useParams } from 'react-router';
+import { taskPath } from '../../utils/navigation';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
@@ -26,10 +29,9 @@ import { rememberLastBoard } from '../../services/boards/lastBoard';
 import { usePageGestures } from '../../hooks/gestures/usePageGestures';
 import useVisibleTasks from '../../hooks/boards/useVisibleTasks';
 
-const TaskDetailsDialog = lazy(() => import('../../components/boards/TaskDetailsDialog'));
+const TaskEditor = lazy(() => import('../../components/boards/TaskEditor'));
 const TASK_STATUS_NOT_STARTED = 'Not Started';
 const TASK_STATUS_COMPLETE = 'Complete';
-const isTaskComplete = (task) => task.status === TASK_STATUS_COMPLETE;
 const formatDocumentTitle = (boardName, listName) =>
   boardName && listName ? `Notoli - ${boardName} - ${listName}` : 'Notoli';
 
@@ -250,7 +252,7 @@ export default function ListTasksPage({
 
   const saveDetails = (fields) => {
     if (!token || !isCurrentSession()) throw new Error('Sign in again to save this task.');
-    return detailTask.id ? updateListTask(detailTask.id, fields) : createListTask(fields);
+    return createListTask(fields);
   };
 
   const toggleTaskCompletion = async (event, taskToToggle) => {
@@ -341,15 +343,14 @@ export default function ListTasksPage({
       );
     }
 
-    const complete = isTaskComplete(task);
+    const complete = isClosed(task.status);
     const checkboxId = `${checklistId}-${task.id}`;
+    const noteUrl = taskPath(boardId, task.id, listId);
     const titleInteractive = settings !== null && !isReordering;
     const titleProps = descriptiveTaskModal
       ? {
-          component: 'button',
-          type: 'button',
-          onClick: () => setDetailTask(task),
-          'aria-haspopup': 'dialog',
+          component: Link,
+          to: noteUrl,
           'aria-label': `View ${task.text}`,
         }
       : { component: 'label', htmlFor: checkboxId, 'data-page-gesture-start': true };
@@ -384,6 +385,17 @@ export default function ListTasksPage({
         >
           {task.text}
         </Typography>
+        {!isReordering && !descriptiveTaskModal && (
+          <IconButton
+            component={Link}
+            to={noteUrl}
+            size="small"
+            color="inherit"
+            aria-label={`View ${task.text}`}
+          >
+            <ArticleOutlined fontSize="small" />
+          </IconButton>
+        )}
         {isReordering ? (
           <IconButton
             size="small"
@@ -469,9 +481,8 @@ export default function ListTasksPage({
       />
       {detailTask && (
         <Suspense fallback={null}>
-          <TaskDetailsDialog
-            key={detailTask.id ?? 'new'}
-            task={tasks.find((task) => task.id === detailTask.id) ?? detailTask}
+          <TaskEditor
+            task={detailTask}
             boardName={boardName || location.state?.boardName}
             listName={listName || location.state?.listName}
             roster={roster}

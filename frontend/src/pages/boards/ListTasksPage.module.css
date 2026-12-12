@@ -21,6 +21,13 @@
   cursor: inherit;
 }
 
-.taskTitle:is(button, label) {
+.taskTitle:is(a, label) {
   cursor: pointer;
+}
+
+.taskTitle:is(a) {
+  text-decoration: none;
+}
+.taskTitle:is(a):hover {
+  text-decoration: underline;
 }

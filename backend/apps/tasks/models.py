@@ -5,6 +5,9 @@ from django.db import models, router, transaction
 from django.db.models import Max, Q
 from django.utils import timezone
 
+from .activity import TaskActivity as TaskActivity
+from .activity import record_task_save, record_unassignments
+
 
 class BoardQuerySet(models.QuerySet):
     def accessible_to(self, user):
@@ -134,8 +137,6 @@ class TaskStatus(models.TextChoices):
 
 class TaskQuerySet(models.QuerySet):
     def unassign(self, *, actor=None):
-        from .activity import record_unassignments
-
         with transaction.atomic(using=self.db):
             assigned = (
                 self.filter(assignee__isnull=False)
@@ -210,8 +211,6 @@ class Task(models.Model):
     def save(
         self, *, actor=None, source="member", using=None, update_fields=None, **kwargs
     ):
-        from .activity import record_task_save
-
         if update_fields is not None:
             if not update_fields:
                 return
@@ -246,22 +245,6 @@ class Task(models.Model):
     class Meta:
         verbose_name = "Task"
         verbose_name_plural = "Tasks"
-
-
-class TaskActivity(models.Model):
-    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="activity")
-    actor = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
-    )
-    actor_name = models.TextField()
-    source = models.CharField(max_length=10)
-    kind = models.CharField(max_length=10)
-    body = models.TextField(blank=True)
-    changes = models.JSONField(default=dict, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        indexes = [models.Index(fields=["task", "id"], name="task_activity_cursor")]
 
 
 class ListTask(models.Model):

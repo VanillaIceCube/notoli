@@ -1,8 +1,25 @@
 """Append-only task discussion and history, shared by REST and MCP writes."""
 
+from django.conf import settings
+from django.db import models
+
 from apps.notifications.services import display_name
 
-from .models import TaskActivity
+
+class TaskActivity(models.Model):
+    task = models.ForeignKey("Task", on_delete=models.CASCADE, related_name="activity")
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    actor_name = models.TextField()
+    source = models.CharField(max_length=10)
+    kind = models.CharField(max_length=10)
+    body = models.TextField(blank=True)
+    changes = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["task", "id"], name="task_activity_cursor")]
 
 
 def entry(task_id, actor, kind, *, source="member", **values):

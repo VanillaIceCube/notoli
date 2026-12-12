@@ -99,6 +99,14 @@ export const fetchTasks = (listId) => requestData(`/api/tasks/?list=${listId}&st
 
 const taskWriteError = (response) => getResponseErrorMessage(response, `HTTP ${response.status}`);
 
+export const fetchTask = (taskId, boardId) => requestData(`/api/tasks/${taskId}/?board=${boardId}`);
+
+export const fetchTaskActivity = (taskId, options) =>
+  requestData(`/api/tasks/${taskId}/activity/?${new URLSearchParams(options)}`);
+
+export const postTaskComment = (taskId, body) =>
+  requestData(`/api/tasks/${taskId}/comments/`, jsonRequest('POST', { body }), taskWriteError);
+
 export const createTask = (listId, fields) =>
   requestData('/api/tasks/', jsonRequest('POST', { ...fields, list: listId }), taskWriteError);
 

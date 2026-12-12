@@ -1,4 +1,4 @@
-// Only the two connection pages can override the existing post-login landing.
+// MCP availability depends on connection routes, including pending consent at login.
 export function connectionReturnTo(value) {
   if (typeof value !== 'string' || !value.startsWith('/')) return null;
   try {
@@ -15,7 +15,13 @@ export function connectionReturnTo(value) {
   return null;
 }
 
+const notePath = /^\/board\/[1-9]\d*\/task\/[1-9]\d*\/?(?:\?list=[1-9]\d*)?$/;
+
+export function loginReturnTo(value) {
+  return typeof value === 'string' && notePath.test(value) ? value : connectionReturnTo(value);
+}
+
 export function loginPath(returnTo) {
-  const destination = connectionReturnTo(returnTo);
+  const destination = loginReturnTo(returnTo);
   return destination ? `/login?next=${encodeURIComponent(destination)}` : '/login';
 }

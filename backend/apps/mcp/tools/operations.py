@@ -13,7 +13,9 @@ from apps.settings import services as account_settings
 from apps.tasks import services as tasks
 from apps.tasks.serializers import (
     BoardSerializer,
+    CommentSerializer,
     ListSerializer,
+    TaskActivitySerializer,
     TaskSerializer,
 )
 
@@ -32,8 +34,7 @@ CHANGE_REJECTED = (
 
 # Closed transport policy: unknown fields cannot become ownership or membership edits.
 NULLABLE_TASK_FIELDS = ("due_date", "assignee", "priority")
-TASK_FIELDS = ("text", "description", *NULLABLE_TASK_FIELDS)
-TASK_UPDATE_FIELDS = (*TASK_FIELDS, "status")
+TASK_FIELDS = ("text", "description", "status", *NULLABLE_TASK_FIELDS)
 ROUTINE = {
     "set_visibility": ("kind", "item_id", "visible"),
     "update_settings": ("auto_hide_timing", "descriptive_task_modal"),
@@ -42,9 +43,10 @@ ROUTINE = {
     "create_list": ("board_id", "name", "description"),
     "update_list": ("list_id", "name", "description"),
     "add_task": ("list_id", *TASK_FIELDS),
-    "update_task": ("list_id", "task_id", *TASK_UPDATE_FIELDS),
+    "update_task": ("list_id", "task_id", *TASK_FIELDS),
     "add_board_task": ("board_id", *TASK_FIELDS),
-    "update_board_task": ("board_id", "task_id", *TASK_UPDATE_FIELDS),
+    "update_board_task": ("board_id", "task_id", *TASK_FIELDS),
+    "add_task_comment": ("board_id", "task_id", "body"),
     "attach_task": ("list_id", "task_id"),
     "reorder_lists": ("board_id", "ordered_ids"),
     "reorder_tasks": ("list_id", "ordered_ids"),
@@ -91,7 +93,7 @@ def validate_arguments(operation, arguments):
             raise OperationError("Use distinct positive IDs, at most 1000.")
         if key == "is_read" and type(value) is not bool:
             raise OperationError("is_read must be boolean.")
-        if key in {"name", "text", "description", "status", "identifier"}:
+        if key in {"name", "text", "description", "status", "identifier", "body"}:
             if value is not None and not isinstance(value, str):
                 raise OperationError("Text fields must be strings.")
     if operation in {"create_board", "create_list", "add_task", "add_board_task"}:
@@ -160,7 +162,7 @@ def _update_list(actor, *, list_id, **arguments):
 
 def _delete_list(actor, *, list_id):
     board_list = accessible_list(actor, list_id)
-    tasks.delete_list(actor, board_list)
+    tasks.delete_list(actor, board_list, source="mcp")
     return {"id": list_id, "action": "deleted"}
 
 
@@ -172,13 +174,13 @@ def _reorder_lists(actor, *, board_id, ordered_ids):
 
 def _create_task_record(actor, fields):
     validated = _validated_fields(TaskSerializer, actor, fields)
-    return tasks.create_task(actor, validated)
+    return tasks.create_task(actor, validated, source="mcp")
 
 
 def _edit_task_record(actor, task, arguments):
-    fields = _changed_fields(arguments, TASK_UPDATE_FIELDS, NULLABLE_TASK_FIELDS)
+    fields = _changed_fields(arguments, TASK_FIELDS, NULLABLE_TASK_FIELDS)
     validated = _validated_fields(TaskSerializer, actor, fields, task)
-    return tasks.update_task(actor, validated, task)
+    return tasks.update_task(actor, validated, task, source="mcp")
 
 
 def _add_task(actor, *, list_id, **arguments):
@@ -218,6 +220,17 @@ def _update_board_task(actor, *, board_id, task_id, **arguments):
     return task_result(_edit_task_record(actor, task, arguments), None)
 
 
+def _add_task_comment(actor, *, board_id, task_id, body):
+    task = task_for(actor, board_id, task_id)
+    fields = _validated_fields(CommentSerializer, actor, {"body": body})
+    comment = tasks.add_task_comment(actor, task, source="mcp", **fields)
+    return {
+        "board_id": board_id,
+        "task_id": task_id,
+        **TaskActivitySerializer(comment).data,
+    }
+
+
 def _delete_task(actor, *, board_id, task_id):
     board = board_for(actor, board_id)
     task = task_for(actor, board.pk, task_id)
@@ -229,7 +242,9 @@ def _attach_task(actor, *, list_id, task_id):
     board_list = accessible_list(actor, list_id)
     task = task_for(actor, board_list.board_id, task_id)
     fields = _validated_fields(TaskSerializer, actor, {"list": board_list.pk}, task)
-    return task_result(tasks.update_task(actor, fields, task), board_list.pk)
+    return task_result(
+        tasks.update_task(actor, fields, task, source="mcp"), board_list.pk
+    )
 
 
 def _set_list_tasks(actor, *, list_id, task_ids):
@@ -240,7 +255,7 @@ def _set_list_tasks(actor, *, list_id, task_ids):
     if visible_tasks.filter(pk__in=task_ids).count() != len(task_ids):
         raise PermissionDenied("Every task must belong to the accessible list's board.")
     fields = _validated_fields(ListSerializer, actor, {"tasks": task_ids}, board_list)
-    tasks.update_list(actor, fields, board_list)
+    tasks.update_list(actor, fields, board_list, source="mcp")
     return {"id": board_list.pk, "ordered_ids": task_ids}
 
 
@@ -313,6 +328,7 @@ _ACTION_HANDLERS = {
     "update_task": _update_task,
     "add_board_task": _add_board_task,
     "update_board_task": _update_board_task,
+    "add_task_comment": _add_task_comment,
     "delete_task": _delete_task,
     "attach_task": _attach_task,
     "set_list_tasks": _set_list_tasks,

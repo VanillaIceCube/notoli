@@ -4,7 +4,7 @@ from pydantic import BaseModel, JsonValue
 from typing_extensions import NotRequired, TypedDict
 
 from apps.settings.models import Settings
-from apps.tasks.models import TaskPriority
+from apps.tasks.models import TaskPriority, TaskStatus
 
 
 class ResultMetadata(TypedDict, total=False):
@@ -61,9 +61,40 @@ class Task(ResultMetadata):
     completed_by: NotRequired[int | None]
     completed_by_name: NotRequired[str | None]
     completed_at: NotRequired[str | None]
-    status: Literal["Not Started", "In Progress", "Complete"]
+    status: TaskStatus
     updated_at: str
     url: str
+
+
+class TaskList(TypedDict):
+    id: int
+    name: str
+
+
+class TaskDetail(Task):
+    board_name: str
+    lists: list[TaskList]
+
+
+class TaskActivity(ResultMetadata):
+    id: int
+    kind: Literal["created", "change", "comment"]
+    actor: int | None
+    actor_name: str
+    source: str
+    created_at: str
+    changes: dict[str, JsonValue]
+    body: str
+
+
+class TaskComment(TaskActivity):
+    board_id: int
+    task_id: int
+
+
+class TaskActivityPage(ResultMetadata):
+    results: list[TaskActivity]
+    next_offset: int | None
 
 
 class BoardPage(ResultMetadata):

@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from ..models import Task
+from ..models import Task, TaskStatus
 from .helpers import TaskApiFixtures
 
 
@@ -22,9 +22,9 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
                 board=self.board, created_by=self.owner, text=label, status=task_status
             )
             for label, task_status in (
-                ("Working", Task.STATUS_IN_PROGRESS),
-                ("Edited after completion", Task.STATUS_COMPLETE),
-                ("Archived", Task.STATUS_COMPLETE),
+                ("Working", TaskStatus.IN_PROGRESS),
+                ("Edited after completion", TaskStatus.COMPLETE),
+                ("Archived", TaskStatus.COMPLETE),
             )
         ]
         self.list.tasks.add(progress, edited, archived)
@@ -183,11 +183,11 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
             status.HTTP_200_OK,
             f"Expected 200 retrieving task, got {retrieve_response.status_code}: {retrieve_response.data}",
         )
-        self.assertEqual(retrieve_response.data.get("status"), Task.STATUS_NOT_STARTED)
+        self.assertEqual(retrieve_response.data.get("status"), TaskStatus.NOT_STARTED)
 
         update_response = self.client.patch(
             f"/api/tasks/{self.task.id}/",
-            {"status": Task.STATUS_COMPLETE},
+            {"status": TaskStatus.COMPLETE},
             format="json",
         )
 
@@ -196,9 +196,9 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
             status.HTTP_200_OK,
             f"Expected 200 updating task status, got {update_response.status_code}: {update_response.data}",
         )
-        self.assertEqual(update_response.data.get("status"), Task.STATUS_COMPLETE)
+        self.assertEqual(update_response.data.get("status"), TaskStatus.COMPLETE)
         self.task.refresh_from_db()
-        self.assertEqual(self.task.status, Task.STATUS_COMPLETE)
+        self.assertEqual(self.task.status, TaskStatus.COMPLETE)
         completed_at = update_response.data["completed_at"]
         self.assertIsNotNone(completed_at)
         url = f"/api/tasks/{self.task.id}/"
@@ -207,11 +207,11 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
         )
         self.assertEqual(edit.data["completed_at"], completed_at)
         reopened = self.client.patch(
-            url, {"status": Task.STATUS_IN_PROGRESS}, format="json"
+            url, {"status": TaskStatus.IN_PROGRESS}, format="json"
         )
         self.assertIsNone(reopened.data["completed_at"])
         finished = self.client.patch(
-            url, {"status": Task.STATUS_COMPLETE}, format="json"
+            url, {"status": TaskStatus.COMPLETE}, format="json"
         )
         self.assertGreater(finished.data["completed_at"], completed_at)
 
@@ -219,7 +219,7 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
         self.client.force_authenticate(user=self.owner)
         response = self.client.patch(
             f"/api/tasks/{self.task.id}/",
-            {"status": Task.STATUS_IN_PROGRESS},
+            {"status": TaskStatus.IN_PROGRESS},
             format="json",
         )
 
@@ -228,7 +228,7 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
             status.HTTP_200_OK,
             f"Expected 200 updating task status to in progress, got {response.status_code}: {response.data}",
         )
-        self.assertEqual(response.data.get("status"), Task.STATUS_IN_PROGRESS)
+        self.assertEqual(response.data.get("status"), TaskStatus.IN_PROGRESS)
 
     def test_only_current_task_route_and_fields_are_available(self):
         self.client.force_authenticate(user=self.owner)

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from ..models import Board, Task
+from ..models import Board, Task, TaskStatus
 
 
 class TaskListingFilterTests(APITestCase):
@@ -19,7 +19,7 @@ class TaskListingFilterTests(APITestCase):
             board=cls.board,
             created_by=cls.owner,
             text="Get oat milk",
-            status=Task.STATUS_COMPLETE,
+            status=TaskStatus.COMPLETE,
         )
         cls.second = Task.objects.create(
             board=cls.board,

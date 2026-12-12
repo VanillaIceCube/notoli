@@ -3,6 +3,7 @@
 # ruff: noqa: E402 -- skip before importing optional OAuth ORM models.
 from datetime import timedelta
 from unittest import SkipTest
+from uuid import uuid4
 
 from django.conf import settings
 
@@ -17,7 +18,7 @@ from django.utils import timezone
 from oauth2_provider.models import AccessToken
 
 from apps.notifications.models import Notification
-from apps.tasks.models import Board, ListTask, Task
+from apps.tasks.models import Board, ListTask, Task, TaskStatus
 from apps.tasks.models import List as TaskList
 
 from .helpers import execute_action as execute
@@ -74,6 +75,14 @@ class TaskToolTests(TestCase):
             status="Complete",
         )
         self.assertEqual(updated["status"], "Complete")
+        history = Task.objects.get(pk=task["id"]).activity.order_by("pk")
+        self.assertEqual(
+            list(history.values_list("kind", "source", "actor_id")),
+            [("created", "mcp", self.user.pk), ("change", "mcp", self.user.pk)],
+        )
+        self.assertEqual(
+            history.last().changes["status"], {"from": "Not Started", "to": "Complete"}
+        )
         self.assertEqual(
             self.call("get_tasks", list_id=self.board_list.pk, limit=50, offset=0)[
                 "results"
@@ -88,6 +97,108 @@ class TaskToolTests(TestCase):
         self.assertEqual(
             events, {Notification.EVENT_TASK_CREATED, Notification.EVENT_TASK_COMPLETED}
         )
+
+    def test_shared_comments_history_and_retries(self):
+        task = self.call(
+            "add_board_task",
+            board_id=self.board.pk,
+            text="Review",
+            status="In Progress",
+        )
+        target = {"board_id": self.board.pk, "task_id": task["id"]}
+        request = {
+            **target,
+            "request_id": str(uuid4()),
+            "body": "  Waiting for feedback  ",
+        }
+        posted = self.call("add_task_comment", **request)
+        self.assertTrue(self.call("add_task_comment", **request)["replayed"])
+        self.assertEqual(posted["actor"], self.user.pk)
+        self.assertEqual(posted["source"], "mcp")
+        self.call(
+            "update_board_task", **target, priority="High", assignee=self.other.pk
+        )
+        closed = self.call("update_board_task", **target, status="Cancelled")
+        self.assertEqual(closed["completed_by"], self.user.pk)
+
+        make_token(self.other, self.app, "reader", scope="notoli:read")
+
+        def read(kind, offset=0):
+            return execute(
+                "reader",
+                "get_task_activity",
+                **target,
+                kind=kind,
+                limit=2,
+                offset=offset,
+            )
+
+        comments = read("comments")["results"]
+        self.assertEqual([row["body"] for row in comments], ["Waiting for feedback"])
+        first = read("history")
+        self.assertEqual(
+            [row["kind"] for row in first["results"]], ["created", "change"]
+        )
+        self.assertEqual(first["next_offset"], 2)
+        changes = first["results"][1]["changes"]
+        self.assertEqual(changes["assignee"]["to"]["id"], self.other.pk)
+        self.assertEqual(changes["priority"]["to"], "High")
+        last = read("history", first["next_offset"])
+        self.assertIsNone(last["next_offset"])
+        self.assertEqual(last, read("status"))
+        self.assertEqual(
+            last["results"][0]["changes"]["status"],
+            {"from": "In Progress", "to": "Cancelled"},
+        )
+        with self.assertRaises(PermissionDenied):
+            execute("reader", "add_task_comment", **target, body="Not allowed")
+
+        self.board.collaborators.remove(self.user)
+        with self.assertRaises(PermissionDenied):
+            self.call("get_task_activity", **target, kind="all", limit=10, offset=0)
+        with self.assertRaises(PermissionDenied):
+            self.call("add_task_comment", **request)
+        with self.assertRaises(PermissionDenied):
+            self.call("add_task_comment", **target, body="No longer shared")
+
+    def test_long_unicode_comments_page_without_losing_text(self):
+        task = self.call(
+            "add_task", list_id=self.board_list.pk, text="Review", status="Complete"
+        )
+        self.assertEqual(task["completed_by"], self.user.pk)
+        target = {"board_id": self.board.pk, "task_id": task["id"]}
+        bodies = ["📚" * 2000, "文" * 2000]
+        for body in bodies:
+            posted = self.call("add_task_comment", **target, body=body)
+            self.assertEqual(posted["body"], body)
+        first = self.call(
+            "get_task_activity", **target, kind="comments", limit=50, offset=0
+        )
+        self.assertEqual(first["results"][0]["body"], bodies[0])
+        self.assertEqual(first["next_offset"], 1)
+        last = self.call(
+            "get_task_activity", **target, kind="comments", limit=50, offset=1
+        )
+        self.assertEqual(last["results"][0]["body"], bodies[1])
+        self.assertIsNone(last["next_offset"])
+
+    def test_comment_validation_and_board_boundary(self):
+        task = self.call("add_task", list_id=self.board_list.pk, text="Review")
+        for body in ("  ", "a" * 2001):
+            with self.assertRaises(ValueError):
+                self.call(
+                    "add_task_comment",
+                    board_id=self.board.pk,
+                    task_id=task["id"],
+                    body=body,
+                )
+        with self.assertRaises(PermissionDenied):
+            self.call(
+                "add_task_comment",
+                board_id=Board.objects.get(owner=self.user).pk,
+                task_id=task["id"],
+                body="Wrong board",
+            )
 
     def test_cross_user_removed_collaborator_and_scope_blocked(self):
         outsider_list = (
@@ -122,9 +233,9 @@ class TaskToolTests(TestCase):
                 board=self.board, created_by=self.user, text=label, status=task_status
             )
             for label, task_status in (
-                ("Older completion", Task.STATUS_COMPLETE),
-                ("Working", Task.STATUS_IN_PROGRESS),
-                ("Recent edit", Task.STATUS_COMPLETE),
+                ("Older completion", TaskStatus.COMPLETE),
+                ("Working", TaskStatus.IN_PROGRESS),
+                ("Recent edit", TaskStatus.COMPLETE),
             )
         ]
         earlier = timezone.now() - timedelta(days=2)

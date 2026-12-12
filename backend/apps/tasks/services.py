@@ -30,7 +30,8 @@ from apps.notifications.services import (
     notify_board_members,
 )
 
-from .models import Board, List, ListTask, Task
+from . import activity
+from .models import Board, List, ListTask, Task, TaskStatus
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -184,12 +185,12 @@ def filter_task_listing(tasks, actor, params):
     if status == "open_or_recent":
         cutoff = timezone.now() - timedelta(hours=24)
         tasks = tasks.filter(
-            ~Q(status=Task.STATUS_COMPLETE) | Q(updated_at__gte=cutoff)
+            ~Q(status__in=Task.CLOSED_STATUSES) | Q(updated_at__gte=cutoff)
         )
     elif status == "open":
-        tasks = tasks.exclude(status=Task.STATUS_COMPLETE)
+        tasks = tasks.exclude(status__in=Task.CLOSED_STATUSES)
     elif status == "closed":
-        tasks = tasks.filter(status=Task.STATUS_COMPLETE)
+        tasks = tasks.filter(status__in=Task.CLOSED_STATUSES)
     elif status != "all":
         raise TaskFilterError("status", "Choose open_or_recent, open, closed, or all.")
 
@@ -252,7 +253,8 @@ def _notify_board_activity(board, actor, event_type, title, message, **context):
         )
 
 
-def _replace_list_tasks(board_list, tasks):
+def _replace_list_tasks(board_list, tasks, actor, source):
+    before = set(board_list.tasks.values_list("pk", flat=True))
     ListTask.objects.filter(list=board_list).delete()
     ListTask.objects.bulk_create(
         [
@@ -260,17 +262,21 @@ def _replace_list_tasks(board_list, tasks):
             for position, task in enumerate(tasks)
         ]
     )
+    activity.record_list_changes(
+        board_list, before, {task.pk for task in tasks}, actor, source
+    )
 
 
 def _add_task_to_list(board_list, task):
     max_position = ListTask.objects.filter(list=board_list).aggregate(Max("position"))[
         "position__max"
     ]
-    ListTask.objects.get_or_create(
+    _, added = ListTask.objects.get_or_create(
         list=board_list,
         task=task,
         defaults={"position": (max_position if max_position is not None else -1) + 1},
     )
+    return added
 
 
 def validate_list_data(data, board_list=None):
@@ -551,7 +557,7 @@ def delete_board(actor, instance):
 
 
 @transaction.atomic
-def create_list(actor, data):
+def create_list(actor, data, *, source="member"):
     _require_actor(actor)
     validate_list_data(data)
     board = get_object_or_404(Board.objects.select_for_update(), pk=data["board"].pk)
@@ -569,7 +575,7 @@ def create_list(actor, data):
     tasks = fields.pop("tasks", None)
     board_list = List.objects.create(**fields)
     if tasks is not None:
-        _replace_list_tasks(board_list, tasks)
+        _replace_list_tasks(board_list, tasks, actor, source)
 
     _notify_board_activity(
         board,
@@ -584,7 +590,7 @@ def create_list(actor, data):
 
 
 @transaction.atomic
-def update_list(actor, data, instance):
+def update_list(actor, data, instance, *, source="member"):
     board_list = _locked_instance(actor, instance, List)
     validate_list_data(data, board_list)
     fields = dict(data)
@@ -593,7 +599,7 @@ def update_list(actor, data, instance):
         setattr(board_list, field, value)
     board_list.save()
     if tasks is not None:
-        _replace_list_tasks(board_list, tasks)
+        _replace_list_tasks(board_list, tasks, actor, source)
 
     _notify_board_activity(
         board_list.board,
@@ -608,7 +614,7 @@ def update_list(actor, data, instance):
 
 
 @transaction.atomic
-def delete_list(actor, instance):
+def delete_list(actor, instance, *, source="member"):
     board_list = _locked_instance(actor, instance, List)
     board = board_list.board
     _notify_board_activity(
@@ -619,21 +625,23 @@ def delete_list(actor, instance):
         f'{display_name(actor)} deleted the list "{board_list.name}".',
         target_path=board_path(board),
     )
+    previous = set(board_list.tasks.values_list("pk", flat=True))
+    activity.record_list_changes(board_list, previous, set(), actor, source)
     board_list.delete()
 
 
-def _save_task(actor, task, fields):
+def _save_task(actor, task, fields, source):
     for field, value in fields.items():
         setattr(task, field, value)
     try:
         task.clean()
     except ModelValidationError as error:
         raise ValidationError(error.message_dict) from error
-    task.save(actor=actor)
+    task.save(actor=actor, source=source)
 
 
 @transaction.atomic
-def create_task(actor, data):
+def create_task(actor, data, *, source="member"):
     validate_task_data(actor, data)
     fields = {**data, "created_by": actor}
     board_list = fields.pop("list", None)
@@ -641,7 +649,7 @@ def create_task(actor, data):
     board = _locked_board(actor, board_id)
     fields["board"] = board
     task = Task()
-    _save_task(actor, task, fields)
+    _save_task(actor, task, fields, source)
     if board_list is not None:
         _add_task_to_list(board_list, task)
 
@@ -661,19 +669,19 @@ def create_task(actor, data):
 
 
 @transaction.atomic
-def update_task(actor, data, instance):
+def update_task(actor, data, instance, *, source="member"):
     task = _locked_instance(actor, instance, Task)
     validate_task_data(actor, data, task)
     previous_status = task.status
     fields = dict(data)
     board_list = fields.pop("list", None)
-    _save_task(actor, task, fields)
-    if board_list is not None:
-        _add_task_to_list(board_list, task)
+    _save_task(actor, task, fields, source)
+    if board_list is not None and _add_task_to_list(board_list, task):
+        activity.record_list_changes(board_list, set(), {task.pk}, actor, source)
 
     board = task.board
     board_list = board_list or first_task_list(task)
-    if previous_status != Task.STATUS_COMPLETE and task.status == Task.STATUS_COMPLETE:
+    if previous_status != TaskStatus.COMPLETE and task.status == TaskStatus.COMPLETE:
         event_type = Notification.EVENT_TASK_COMPLETED
         title = f"Task completed in {board.name}"
         action = "completed"
@@ -709,6 +717,25 @@ def delete_task(actor, instance):
         target_path=board_path(board),
     )
     task.delete()
+
+
+def task_activity(task, kind):
+    events = task.activity.all()
+    if kind == "comments":
+        return events.filter(kind="comment")
+    if kind == "history":
+        return events.exclude(kind="comment")
+    if kind == "status":
+        return events.filter(kind="change", changes__has_key="status")
+    return events
+
+
+@transaction.atomic
+def add_task_comment(actor, instance, body, *, source="member"):
+    task = _locked_instance(actor, instance, Task)
+    comment = activity.entry(task.pk, actor, "comment", body=body, source=source)
+    comment.save()
+    return comment
 
 
 def ordered_ids(value):

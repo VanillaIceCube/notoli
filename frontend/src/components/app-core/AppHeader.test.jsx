@@ -90,6 +90,12 @@ describe('AppHeader', () => {
     renderWithProviders(<AppHeader appBarHeader="Board" setDrawerOpen={setDrawerOpen} />);
     expect(screen.queryByLabelText('back button')).not.toBeInTheDocument();
   });
+  test('the note back button returns to the originating list', async () => {
+    mockUseLocation.mockReturnValue({ pathname: '/board/1/task/5', search: '?list=2' });
+    renderWithProviders(<AppHeader appBarHeader="Board" setDrawerOpen={setDrawerOpen} />);
+    await userEvent.click(screen.getByLabelText('Back to list'));
+    expect(mockNavigate).toHaveBeenCalledWith('/board/1/list/2', { replace: true });
+  });
   test('the list back button navigates to its board', async () => {
     mockUseLocation.mockReturnValue({
       pathname: '/board/1/list/2',

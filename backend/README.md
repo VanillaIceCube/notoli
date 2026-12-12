@@ -64,7 +64,7 @@ Production serves these routes from the subdomain root at `https://notoli.judean
 
 ### Authentication API
 
-Authenticated clients read their own preferences with `GET /api/settings/` and change one or both with `PATCH /api/settings/`. Both return the current settings. The defaults are `{"auto_hide_timing": "off", "descriptive_task_modal": false}`. Auto-hide timing accepts `off`, `immediate`, `5m`, or `24h`. When the modal is off, tapping a task title toggles completion. When it is on, the title opens task details.
+Authenticated clients read their own preferences with `GET /api/settings/` and change one or both with `PATCH /api/settings/`. Both return the current settings. The defaults are `{"auto_hide_timing": "off", "descriptive_task_modal": false}`. Auto-hide timing accepts `off`, `immediate`, `5m`, or `24h`. The descriptive-task preference controls whether tapping a checklist title opens the note page or toggles completion. Both modes provide a page link.
 
 `GET /api/settings/visibility/` returns all accessible boards and lists with their individual visibility flags. Patch the same URL with `{"kind":"list","item_id":42,"visible":false}` to change one preference. Board and list collections apply these preferences to discovery. Direct links retain their usual membership checks. Turning a board back on restores its previous list choices.
 
@@ -113,7 +113,13 @@ Create tasks with a board or list ID and a required title (`text`, up to 255 cha
 
 On a task PATCH, omitted fields keep their values. Each authenticated task save records its actor in read-only `updated_by` and `updated_by_name`, independently of the creator and closer. Historical updates and automatic changes without an identifiable actor have a null editor. Removing a member from a board clears their assignments there.
 
-Completing a task sets the read-only `completed_at`, `completed_by`, and `completed_by_name` fields. Later edits preserve them until the task is reopened. Each viewer’s auto-hide timing uses the completion timestamp. Older completions can have a null closer, and tasks that predate completion tracking use their last update as the completion time.
+Closing a task with `Complete` (shown as Done) or `Cancelled` sets the read-only `completed_at`, `completed_by`, and `completed_by_name` fields. Later edits preserve them until the task is reopened. Each viewer’s auto-hide timing uses the completion timestamp. Older completions can have a null closer, and tasks that predate completion tracking use their last update as the completion time.
+
+### Task activity
+
+Board members can post a comment with `POST /api/tasks/<id>/comments/` and a JSON `body` of 1 to 2,000 characters after trimming. Posting a comment leaves the note's fields and last-edit timestamp intact.
+
+`GET /api/tasks/<id>/activity/` returns the latest 30 entries in chronological order. Each entry includes its author, source, timestamp and, for a field change, previous and new values. Set `kind` to `all`, `comments`, `history`, or `status` (status transitions only). Use `before=<oldest id>` for earlier pages or `after=<newest id>` for new entries. The response contains `results` and `has_more` in the requested direction. History is read-only. Existing notes start recording when the migration ships.
 
 ### Task listing filters
 
@@ -121,7 +127,7 @@ Completing a task sets the read-only `completed_at`, `completed_by`, and `comple
 
 | Parameter | Behavior | Default |
 | --- | --- | --- |
-| `status` | `open` includes Not Started and In Progress. `closed` includes every Complete task. `all` includes the full history. | `open_or_recent`, including all open tasks and any task updated within the past 24 hours |
+| `status` | `open` includes Not Started, In Progress and Blocked. `closed` includes Complete and Cancelled. `all` includes the full history. | `open_or_recent`, including all open tasks and any task updated within the past 24 hours |
 | `search` | Case-insensitive substring in task text or description, up to 255 characters | Any text |
 | `created_by` | `me` or a positive numeric user ID | Any creator |
 | `created_from`, `created_before` | Creation time | Unbounded |

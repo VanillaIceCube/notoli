@@ -6,7 +6,11 @@ from apps.notifications import services as notifications
 from apps.settings import services as account_settings
 from apps.tasks import services as tasks
 from apps.tasks.models import Board, List, ListTask, Task
-from apps.tasks.serializers import UserSummarySerializer
+from apps.tasks.serializers import (
+    TaskActivitySerializer,
+    TaskListSummarySerializer,
+    UserSummarySerializer,
+)
 
 from .results import json_value, notification_result, page, summary, task_result
 
@@ -21,6 +25,7 @@ READ_OPERATIONS = {
     "get_list",
     "list_board_tasks",
     "get_task",
+    "get_task_activity",
     "list_notifications",
     "get_notification",
 }
@@ -104,7 +109,20 @@ def execute(user, operation, **args):
             lambda row: task_result(row, None),
         )
     if operation == "get_task":
-        return task_result(task_for(user, args["board_id"], args["task_id"]), None)
+        task = task_for(user, args["board_id"], args["task_id"])
+        return {
+            **task_result(task, None),
+            "board_name": task.board.name,
+            "lists": TaskListSummarySerializer(task.lists.all(), many=True).data,
+        }
+    if operation == "get_task_activity":
+        task = task_for(user, args["board_id"], args["task_id"])
+        return page(
+            tasks.task_activity(task, args["kind"]).order_by("id"),
+            args["limit"],
+            args["offset"],
+            lambda event: TaskActivitySerializer(event).data,
+        )
     if operation == "get_board_collaborators":
         board = board_for(user, args["board_id"])
         return {

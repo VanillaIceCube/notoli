@@ -13,7 +13,7 @@ import AppSnackbar from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
 import AppSettings from './components/app/AppSettings';
 import NavigationBridge from './components/app-core/NavigationBridge';
-import { boardRoute, listRoute, matchBoardPath } from './utils/navigation';
+import { boardRoute, listRoute, taskRoute, matchBoardPath } from './utils/navigation';
 import BoardHomeRedirect from './components/app/BoardHomeRedirect';
 
 const Login = lazy(() => import('./pages/authentication/Login'));
@@ -22,6 +22,7 @@ const ForgotPassword = lazy(() => import('./pages/authentication/ForgotPassword'
 const ResetPassword = lazy(() => import('./pages/authentication/ResetPassword'));
 const BoardListsPage = lazy(() => import('./pages/boards/BoardListsPage'));
 const ListTasksPage = lazy(() => import('./pages/boards/ListTasksPage'));
+const TaskPage = lazy(() => import('./pages/boards/TaskPage'));
 const ConnectedApps = lazy(() => import('./pages/connections/Connections'));
 const OAuthConsent = lazy(() =>
   import('./pages/connections/Connections').then((module) => ({ default: module.OAuthConsent })),
@@ -36,7 +37,7 @@ function BoardRoutes({
 }) {
   const location = useLocation();
   const currentSignature = `${location.pathname}${location.search}${location.hash}`;
-  // The first page stays visible while the next board or list loads behind it.
+  // Keep the current page visible until the next one is ready.
   const [routeSlots, setRouteSlots] = useState([{ signature: currentSignature, location }]);
 
   useEffect(() => {
@@ -68,48 +69,48 @@ function BoardRoutes({
     [currentSignature],
   );
 
-  return routeSlots.map((slot, index) => (
-    <div key={slot.signature} hidden={index !== 0}>
-      <RouteContent routeKey={slot.signature} onError={() => handlePageReady(slot.signature)}>
-        <Routes location={slot.location}>
-          <Route
-            {...boardRoute}
-            element={
-              <AuthenticatedRoute>
-                <BoardListsPage
-                  settingsRevision={settingsUpdate}
-                  active={index === 0}
-                  gesturesEnabled={gesturesEnabled}
-                  onOpenDrawer={onOpenDrawer}
-                  drawerGestureRef={drawerGestureRef}
-                  onPageReady={() => handlePageReady(slot.signature)}
-                  setAppBarHeader={setAppBarHeader}
-                />
-              </AuthenticatedRoute>
-            }
-          />
+  const gestures = { gesturesEnabled, onOpenDrawer, drawerGestureRef };
+  return routeSlots.map(({ signature, location }, index) => {
+    const page = {
+      active: index === 0,
+      onPageReady: () => handlePageReady(signature),
+      setAppBarHeader,
+    };
+    return (
+      <div key={signature} hidden={!page.active}>
+        <RouteContent routeKey={signature} onError={page.onPageReady}>
+          <Routes location={location}>
+            <Route
+              {...boardRoute}
+              element={
+                <AuthenticatedRoute>
+                  <BoardListsPage {...page} {...gestures} settingsRevision={settingsUpdate} />
+                </AuthenticatedRoute>
+              }
+            />
 
-          <Route
-            {...listRoute}
-            element={
-              <AuthenticatedRoute>
-                <ListTasksPage
-                  settingsUpdate={settingsUpdate}
-                  active={index === 0}
-                  gesturesEnabled={gesturesEnabled}
-                  onOpenDrawer={onOpenDrawer}
-                  drawerGestureRef={drawerGestureRef}
-                  onPageReady={() => handlePageReady(slot.signature)}
-                  setAppBarHeader={setAppBarHeader}
-                />
-              </AuthenticatedRoute>
-            }
-          />
-          <Route path="*" element={<h1>Page not found</h1>} />
-        </Routes>
-      </RouteContent>
-    </div>
-  ));
+            <Route
+              {...listRoute}
+              element={
+                <AuthenticatedRoute>
+                  <ListTasksPage {...page} {...gestures} settingsUpdate={settingsUpdate} />
+                </AuthenticatedRoute>
+              }
+            />
+            <Route
+              {...taskRoute}
+              element={
+                <AuthenticatedRoute>
+                  <TaskPage {...page} />
+                </AuthenticatedRoute>
+              }
+            />
+            <Route path="*" element={<h1>Page not found</h1>} />
+          </Routes>
+        </RouteContent>
+      </div>
+    );
+  });
 }
 
 function ApplicationSession({ showSnackbar }) {

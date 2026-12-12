@@ -10,6 +10,10 @@ All notable changes to this project are documented in this file.
 - Mark tasks Blocked or Cancelled. Completed tasks now appear as Done. Both Done and Cancelled count as closed.
 - Use Notoli MCP to read and post note comments, follow field changes, and set a starting status. Task results link directly to the note, and the Ticket Record includes the board and every attached list.
 
+### Changed
+
+- The README demo follows two people sharing a packing list, assigning a task and deciding what to buy in the note’s comments.
+
 ## 2026-12-09
 
 ### Changed

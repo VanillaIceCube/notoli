@@ -3,10 +3,13 @@
   color: var(--surface-text);
   overflow-wrap: anywhere;
 }
-.header,
 .titleForm,
 .drawerHeading {
   display: flex;
+}
+.header,
+.titleForm,
+.drawerHeading {
   align-items: center;
   border-bottom: 2px solid currentColor;
 }
@@ -15,22 +18,15 @@
   padding-block: 9px 12px;
   min-height: 66px;
 }
-.header::before,
-.header > button {
-  flex: 0 0 40px;
-}
-.header::before {
-  content: '';
+.header {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
 }
 .header h1 {
-  flex: 1;
-  min-width: 0;
+  grid-column: 2;
   font-weight: 700;
   line-height: 1.235;
   letter-spacing: -0.015em;
-  &:only-child {
-    margin-right: 40px;
-  }
 }
 .sectionHeading,
 .sectionHeading h2 {
@@ -83,7 +79,6 @@
   margin-bottom: 10px;
 }
 .drawer:global(.MuiDrawer-paper) {
-  --rule: var(--dialog-rule);
   box-sizing: border-box;
   width: min(420px, 92%);
   padding: 14px 18px 18px;

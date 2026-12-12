@@ -3,10 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-helpers/utils';
 import TaskEditor, { TicketRecord } from './TaskEditor';
 
-function renderDialog(task, props = {}) {
+function renderDialog(props = {}) {
   return renderWithProviders(
     <TaskEditor
-      task={task}
       boardName="Studio"
       listName="Print prep"
       roster={{ members: [], error: '' }}
@@ -87,7 +86,7 @@ test('shows a plain dash for missing people and dates on a completed task', () =
 });
 
 test('shows a plain dash for a new ticket with no ID, board, or list context', () => {
-  renderDialog({}, { boardName: null, listName: null });
+  renderDialog({ boardName: null, listName: null });
 
   for (const name of ['Ticket ID', 'Board', 'Lists']) {
     expect(screen.getByRole('definition', { name })).toHaveTextContent(/^-$/);
@@ -96,7 +95,7 @@ test('shows a plain dash for a new ticket with no ID, board, or list context', (
 
 test('follows the visible field order when tabbing through a new task', async () => {
   const user = userEvent.setup();
-  renderDialog({});
+  renderDialog();
   expect(screen.getByRole('textbox', { name: /Title/ })).toHaveFocus();
   for (const name of ['Description', 'Assignee', 'Priority', 'Status']) {
     await user.tab();
@@ -110,7 +109,7 @@ test('requires a non-blank title and saves a new task with its trimmed title', a
   const user = userEvent.setup();
   const onSave = vi.fn().mockResolvedValue({ id: 27 });
   const onClose = vi.fn();
-  renderDialog({}, { onSave, onClose });
+  renderDialog({ onSave, onClose });
   const submit = screen.getByRole('button', { name: 'Add task' });
   const title = screen.getByRole('textbox', { name: /Title/ });
   await user.type(title, '  ');

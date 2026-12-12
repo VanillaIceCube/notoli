@@ -139,7 +139,7 @@
 .fieldChange svg {
   flex: none;
 }
-.fieldChange[data-boxed] > :is(span, strong) {
+.fieldChange[data-boxed='true'] > :is(span, strong) {
   min-width: 0;
   padding: 3px 8px;
   border: 1px solid var(--dialog-rule);
@@ -152,7 +152,7 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.fieldChange[data-boxed] > strong {
+.fieldChange[data-boxed='true'] > strong {
   color: color-mix(in srgb, var(--surface-text) 68%, var(--page-background));
   background: var(--surface-background);
   border-color: color-mix(in srgb, var(--surface-text) 50%, transparent);
@@ -168,7 +168,7 @@
   white-space: pre-wrap;
   margin: 2px 0 0;
 }
-.textChange div + div {
+.textChange dd + dt {
   margin-top: 8px;
   padding-top: 7px;
   border-top: 1px solid var(--dialog-rule);
@@ -244,10 +244,10 @@
   }
 }
 @container entry (max-width:225px) {
-  .fieldChange[data-boxed] {
+  .fieldChange[data-boxed='true'] {
     gap: 4px;
   }
-  .fieldChange[data-boxed] > :is(span, strong) {
+  .fieldChange[data-boxed='true'] > :is(span, strong) {
     padding-inline: 4px;
     font-size: 0.75rem;
   }

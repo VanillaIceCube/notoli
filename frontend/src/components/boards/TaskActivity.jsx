@@ -16,66 +16,61 @@ import { isClosed, statusLabel } from '../../utils/taskStatus';
 import { fetchTaskActivity, postTaskComment } from '../../services/boards/notoliApiClient';
 import styles from './TaskActivity.module.css';
 
-const labels = {
-  text: 'Title',
-  description: 'Description',
-  status: 'Status',
-  priority: 'Priority',
-  due_date: 'Due date',
-  assignee: 'Assignee',
-  list: 'List',
+const fields = {
+  text: { label: 'Title', icon: EditOutlined },
+  description: { label: 'Description', icon: EditOutlined },
+  status: { label: 'Status', icon: PendingOutlined },
+  priority: { label: 'Priority', icon: OutlinedFlag },
+  due_date: { label: 'Due date', icon: CalendarTodayOutlined },
+  assignee: { label: 'Assignee', icon: PersonOutlineRounded },
+  list: { label: 'List', icon: EditOutlined },
 };
+const sources = { mcp: 'via MCP', system: 'automatically' };
 const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const dueDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 
 function mergeEvents(current, incoming) {
+  if (!current) return incoming;
   const byId = new Map(current.map((event) => [event.id, event]));
   for (const event of incoming) byId.set(event.id, event);
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
-const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-const dueDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
-const fieldIcons = {
-  assignee: PersonOutlineRounded,
-  priority: OutlinedFlag,
-  status: PendingOutlined,
-  due_date: CalendarTodayOutlined,
-};
-
 function valueText(field, value) {
   if (field === 'status') return statusLabel(value);
-  if (field === 'due_date')
-    return value ? dueDate.format(new Date(value + 'T00:00:00Z')) : 'No date';
+  if (field === 'due_date') return value ? dueDate.format(new Date(value)) : 'No date';
   if (field === 'assignee') return value?.name || 'Unassigned';
   if (field === 'priority') return value || 'No priority';
-  return value?.name ?? (value || '—');
+  return value?.name ?? '—';
 }
 
 function describeEvent(event, field) {
   if (event.kind === 'comment') return { action: 'commented' };
-  if (event.kind === 'created')
+  if (event.kind === 'created') {
     return {
       action: 'created this note',
       short: 'created note',
       icon: <AddCircleOutlineRounded />,
     };
+  }
+  const { label, icon: Icon } = fields[field];
+  let icon = <Icon />;
   if (field === 'status') {
     const { from, to } = event.changes.status;
     if (isClosed(to)) {
-      const icon = to === 'Cancelled' ? <HighlightOffRounded /> : <CheckCircleOutlineRounded />;
+      icon = to === 'Cancelled' ? <HighlightOffRounded /> : <CheckCircleOutlineRounded />;
       if (!isClosed(from)) return { action: 'closed this ticket', short: 'closed', icon };
-      return { action: 'changed the status', short: 'edited status', icon };
-    }
-    if (isClosed(from))
+    } else if (isClosed(from)) {
       return { action: 'reopened this ticket', short: 'reopened', icon: <ReplayRounded /> };
+    }
   }
-  const FieldIcon = fieldIcons[field] ?? EditOutlined;
-  const label = (labels[field] ?? field).toLowerCase();
   return {
-    action: 'changed the ' + label,
-    short: 'edited ' + label,
-    icon: <FieldIcon />,
+    action: 'changed the ' + label.toLowerCase(),
+    short: 'edited ' + label.toLowerCase(),
+    compact: '· ' + label,
+    icon,
   };
 }
 
@@ -89,16 +84,35 @@ function initials(name) {
     .toUpperCase();
 }
 
+function FieldChange({ field, change }) {
+  const { from, to } = change;
+  if (field === 'text' || field === 'description') {
+    return (
+      <dl className={styles.textChange}>
+        <dt>Previous</dt>
+        <dd>{from || '—'}</dd>
+        <dt>New</dt>
+        <dd>{to || '—'}</dd>
+      </dl>
+    );
+  }
+  return (
+    <div className={styles.fieldChange} data-boxed={field !== 'list'}>
+      <span>{valueText(field, from)}</span>
+      <ArrowForwardRounded fontSize="inherit" titleAccess="changed to" />
+      <strong>{valueText(field, to)}</strong>
+    </div>
+  );
+}
+
 function ActivityEntry({ event, field }) {
   const comment = event.kind === 'comment';
-  const { action, short, icon } = describeEvent(event, field);
-  const actor = event.actor_name || 'Notoli';
+  const { action, short, compact = short, icon } = describeEvent(event, field);
+  const actor = event.actor_name;
   const date = new Date(event.created_at);
   const today = date.toDateString() === new Date().toDateString();
-  const values = event.changes?.[field];
-  const source =
-    event.source === 'mcp' ? 'via MCP' : event.source === 'system' ? 'automatically' : '';
-  const compact = field && action.startsWith('changed') ? '· ' + labels[field] : short;
+  const source = sources[event.source];
+  const fullDate = timestamp.format(date);
   return (
     <li className={styles.entry}>
       <span className={comment ? styles.avatar : styles.mark} aria-hidden="true">
@@ -118,53 +132,64 @@ function ActivityEntry({ event, field }) {
               <span>{action}</span>
             )}
           </span>
-          <time
-            dateTime={event.created_at}
-            title={timestamp.format(date)}
-            aria-label={timestamp.format(date)}
-          >
+          <time dateTime={event.created_at} title={fullDate} aria-label={fullDate}>
             {!today && <span>{day.format(date)} · </span>}
             {time.format(date)}
           </time>
         </div>
         {source && <span className={styles.source}>{source}</span>}
         {comment && <p>{event.body}</p>}
-        {values &&
-          (field === 'text' || field === 'description' ? (
-            <dl className={styles.textChange}>
-              <div>
-                <dt>Previous</dt>
-                <dd>{valueText(field, values.from)}</dd>
-              </div>
-              <div>
-                <dt>New</dt>
-                <dd>{valueText(field, values.to)}</dd>
-              </div>
-            </dl>
-          ) : (
-            <div
-              className={styles.fieldChange}
-              data-boxed={Object.hasOwn(fieldIcons, field) || undefined}
-            >
-              <span>{valueText(field, values.from)}</span>
-              <ArrowForwardRounded fontSize="inherit" titleAccess="changed to" />
-              <strong>{valueText(field, values.to)}</strong>
-            </div>
-          ))}
+        {field && <FieldChange field={field} change={event.changes[field]} />}
       </div>
     </li>
   );
 }
 
-function Timeline({ taskId, kind, active, revision, posted, onUnavailable }) {
-  const [events, setEvents] = useState([]);
+function Timeline({ events, kind }) {
+  if (!events) return <p>Loading activity…</p>;
+  if (!events.length)
+    return <p>{kind === 'comments' ? 'No comments yet.' : 'No recorded activity yet.'}</p>;
+  return (
+    <ol className={styles.timeline} aria-label="Chronological activity">
+      {events.map((event) => {
+        if (event.kind !== 'change') return <ActivityEntry key={event.id} event={event} />;
+        return Object.keys(event.changes).map((field) => (
+          <ActivityEntry key={event.id + field} event={event} field={field} />
+        ));
+      })}
+    </ol>
+  );
+}
+
+export default function TaskActivity({
+  authorName,
+  taskId,
+  active,
+  updatedAt,
+  writable,
+  onWriteDenied,
+  onUnavailable,
+}) {
+  const [kind, setKind] = useState('all');
+  const [events, setEvents] = useState(null);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
-  // A locally posted comment can arrive before unseen changes from another writer.
-  // Only an ordered server page may advance the polling cursor past those changes.
+  const [draft, setDraft] = useState('');
+  const [posting, setPosting] = useState(false);
+  const [postError, setPostError] = useState('');
+  const busy = posting || loadingOlder;
+  // Only server pages advance the cursor. A posted comment can arrive ahead of other edits.
   const cursorRef = useRef(null);
+
+  function filter(nextKind) {
+    setKind(nextKind);
+    setEvents(null);
+    setHasOlder(false);
+    setError('');
+    cursorRef.current = null;
+  }
+
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -172,16 +197,17 @@ function Timeline({ taskId, kind, active, revision, posted, onUnavailable }) {
     async function sync() {
       let delay = 3500;
       try {
-        const initial = cursorRef.current === null;
-        const options = initial ? { kind } : { kind, after: cursorRef.current };
+        const after = cursorRef.current;
+        const options = after === null ? { kind } : { kind, after };
         const { results, has_more: more } = await fetchTaskActivity(taskId, options);
         if (!live) return;
-        if (initial) setHasOlder(more);
+        if (after === null) setHasOlder(more);
         else if (more) delay = 0;
-        cursorRef.current = results.at(-1)?.id ?? cursorRef.current ?? 0;
-        if (results.length) setEvents((current) => mergeEvents(current, results));
+        cursorRef.current = results.at(-1)?.id ?? after ?? 0;
+        if (after === null || results.length) {
+          setEvents((current) => mergeEvents(current, results));
+        }
         setError('');
-        setReady(true);
       } catch (err) {
         if (!live) return;
         if (err.status === 403 || err.status === 404) {
@@ -189,22 +215,21 @@ function Timeline({ taskId, kind, active, revision, posted, onUnavailable }) {
           return;
         }
         setError('Could not load activity. Retrying…');
-      } finally {
-        if (live) timer = setTimeout(sync, delay);
       }
+      timer = setTimeout(sync, delay);
     }
     void sync();
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [taskId, kind, active, revision, onUnavailable]);
+  }, [taskId, kind, active, updatedAt, onUnavailable]);
 
   async function loadOlder() {
     setLoadingOlder(true);
     try {
       const page = await fetchTaskActivity(taskId, { kind, before: events[0].id });
-      setEvents((current) => mergeEvents(current, page.results));
+      setEvents((current) => [...page.results, ...current]);
       setHasOlder(page.has_more);
       setError('');
     } catch (err) {
@@ -214,95 +239,50 @@ function Timeline({ taskId, kind, active, revision, posted, onUnavailable }) {
       setLoadingOlder(false);
     }
   }
-  const visible = posted.length && kind !== 'history' ? mergeEvents(events, posted) : events;
-  return (
-    <>
-      {error && <Alert severity="warning">{error}</Alert>}
-      {hasOlder && (
-        <Button onClick={loadOlder} disabled={loadingOlder}>
-          Load earlier activity
-        </Button>
-      )}
-      {visible.length ? (
-        <ol className={styles.timeline} aria-label="Chronological activity">
-          {visible.map((event) =>
-            event.kind === 'change' ? (
-              Object.keys(event.changes).map((field) => (
-                <ActivityEntry key={event.id + field} event={event} field={field} />
-              ))
-            ) : (
-              <ActivityEntry key={event.id} event={event} />
-            ),
-          )}
-        </ol>
-      ) : (
-        <p>
-          {ready
-            ? kind === 'comments'
-              ? 'No comments yet.'
-              : 'No recorded activity yet.'
-            : 'Loading activity…'}
-        </p>
-      )}
-    </>
-  );
-}
 
-export default function TaskActivity({
-  authorName,
-  taskId,
-  active,
-  revision,
-  writable,
-  onWriteDenied,
-  onUnavailable,
-}) {
-  const [kind, setKind] = useState('all');
-  const [draft, setDraft] = useState('');
-  const [posting, setPosting] = useState(false);
-  const [posted, setPosted] = useState([]);
-  const [error, setError] = useState('');
   async function submit(event) {
     event.preventDefault();
-    const body = draft.trim();
-    if (!body || posting) return;
     setPosting(true);
+    setPostError('');
     try {
-      const comment = await postTaskComment(taskId, body);
-      setPosted((current) => [...current, comment]);
+      const comment = await postTaskComment(taskId, draft.trim());
+      if (kind === 'history') filter('all');
+      setEvents((current) => mergeEvents(current, [comment]));
       setDraft('');
-      if (kind === 'history') setKind('all');
-      setError('');
     } catch (err) {
-      setError(err.message);
+      setPostError(err.message);
       if (err.status === 403) onWriteDenied();
       if (err.status === 404) onUnavailable(err.status);
     } finally {
       setPosting(false);
     }
   }
+
   return (
     <section id="note-activity" className={styles.activity}>
       <header>
         <h2>
           <HistoryOutlined fontSize="small" /> Activity log
         </h2>
-        <select value={kind} aria-label="Filter activity" onChange={(e) => setKind(e.target.value)}>
+        <select
+          value={kind}
+          aria-label="Filter activity"
+          disabled={busy}
+          onChange={(e) => filter(e.target.value)}
+        >
           <option value="all">All activity</option>
           <option value="comments">Comments</option>
           <option value="history">Field changes</option>
         </select>
       </header>
-      <Timeline
-        key={kind}
-        taskId={taskId}
-        kind={kind}
-        active={active}
-        revision={revision}
-        posted={posted}
-        onUnavailable={onUnavailable}
-      />
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <Alert severity="warning">{error}</Alert>}
+      {hasOlder && (
+        <Button onClick={loadOlder} disabled={busy}>
+          Load earlier activity
+        </Button>
+      )}
+      <Timeline events={events} kind={kind} />
+      {postError && <Alert severity="error">{postError}</Alert>}
       {writable && (
         <form className={styles.composer} onSubmit={submit}>
           <span className={styles.avatar} aria-hidden="true">
@@ -323,7 +303,7 @@ export default function TaskActivity({
               type="submit"
               aria-label="Post comment"
               className={styles.send}
-              disabled={posting || !draft.trim()}
+              disabled={busy || !draft.trim()}
             >
               <SendOutlined fontSize="inherit" />
             </IconButton>

@@ -4,9 +4,7 @@ from pydantic import BaseModel, JsonValue
 from typing_extensions import NotRequired, TypedDict
 
 from apps.settings.models import Settings
-from apps.tasks.models import TaskPriority
-
-TaskStatus = Literal["Not Started", "In Progress", "Blocked", "Complete", "Cancelled"]
+from apps.tasks.models import TaskPriority, TaskStatus
 
 
 class ResultMetadata(TypedDict, total=False):

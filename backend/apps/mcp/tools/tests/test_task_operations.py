@@ -17,7 +17,7 @@ from django.utils import timezone
 from oauth2_provider.models import AccessToken
 
 from apps.notifications.models import Notification
-from apps.tasks.models import Board, ListTask, Task
+from apps.tasks.models import Board, ListTask, Task, TaskStatus
 from apps.tasks.models import List as TaskList
 
 from .helpers import execute_action as execute
@@ -130,9 +130,9 @@ class TaskToolTests(TestCase):
                 board=self.board, created_by=self.user, text=label, status=task_status
             )
             for label, task_status in (
-                ("Older completion", Task.STATUS_COMPLETE),
-                ("Working", Task.STATUS_IN_PROGRESS),
-                ("Recent edit", Task.STATUS_COMPLETE),
+                ("Older completion", TaskStatus.COMPLETE),
+                ("Working", TaskStatus.IN_PROGRESS),
+                ("Recent edit", TaskStatus.COMPLETE),
             )
         ]
         earlier = timezone.now() - timedelta(days=2)

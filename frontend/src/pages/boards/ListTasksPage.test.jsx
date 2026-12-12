@@ -562,16 +562,7 @@ describe('ListTasksPage', () => {
       { id: 8, display_name: 'Lee Mason' },
     ];
     fetchBoardApi.mockResolvedValue({ ...boardFixtures[0], eligible_assignees: members });
-    let saved = { id: 110, status: 'Not Started' };
-    function persist(fields) {
-      saved = { ...saved, ...fields };
-      return Promise.resolve({
-        ...saved,
-        assignee_name: members.find((m) => m.id === saved.assignee)?.display_name ?? null,
-      });
-    }
-    createTask.mockImplementationOnce((_list, fields) => persist(fields));
-    updateTask.mockImplementation((_id, fields) => persist(fields));
+    createTask.mockResolvedValueOnce({ id: 110, text: 'Review draft', status: 'Not Started' });
     const choose = async (label, name) => {
       await userEvent.click(screen.getByRole('combobox', { name: label }));
       await userEvent.click(screen.getByRole('option', { name }));

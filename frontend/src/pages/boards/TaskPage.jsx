@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -17,134 +17,147 @@ import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import KeyboardArrowUpRounded from '@mui/icons-material/KeyboardArrowUpRounded';
 import { useParams } from 'react-router';
 import useSession from '../../hooks/authentication/useSession';
+import useBoardDetails from '../../hooks/boards/useBoardDetails';
 import { TaskProperties, TicketRecord } from '../../components/boards/TaskEditor';
 import TaskActivity from '../../components/boards/TaskActivity';
-import { fetchBoard, fetchTask, updateTask } from '../../services/boards/notoliApiClient';
+import { fetchTask, updateTask } from '../../services/boards/notoliApiClient';
 import styles from './TaskPage.module.css';
+
+function TaskTitle({ text, writable, saving, save }) {
+  const [draft, setDraft] = useState(null);
+  if (!writable || draft === null) {
+    return (
+      <header className={styles.header}>
+        <Typography component="h1" variant="h4" align="center">
+          {text}
+        </Typography>
+        {writable && (
+          <IconButton aria-label="Edit title" color="inherit" onClick={() => setDraft(text)}>
+            <EditOutlined fontSize="small" />
+          </IconButton>
+        )}
+      </header>
+    );
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (await save('text', draft.trim())) setDraft(null);
+  }
+
+  return (
+    <form className={styles.titleForm} onSubmit={submit}>
+      <input
+        aria-label="Title"
+        maxLength={255}
+        required
+        autoFocus
+        value={draft}
+        disabled={saving}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setDraft(null);
+        }}
+      />
+      <IconButton aria-label="Cancel title edit" disabled={saving} onClick={() => setDraft(null)}>
+        <CloseRounded />
+      </IconButton>
+      <IconButton aria-label="Save title" type="submit" disabled={saving || !draft.trim()}>
+        <CheckRounded />
+      </IconButton>
+    </form>
+  );
+}
 
 export default function TaskPage({ active, onPageReady, setAppBarHeader }) {
   const { boardId, taskId } = useParams();
-  const [task, setTask] = useState(null);
-  const [board, setBoard] = useState(null);
   const { username } = useSession();
-  const author = [board?.owner_details, ...(board?.collaborators_details ?? [])].find(
-    (member) => member && member.username === username,
-  );
-  const [rosterError, setRosterError] = useState('');
-  const [error, setError] = useState('');
-  const [loaded, setLoaded] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { board, roster, refresh } = useBoardDetails(boardId);
   const phone = useMediaQuery('(max-width: 540px)');
-  const [title, setTitle] = useState(null);
+  const [task, setTask] = useState(null);
+  const [unavailable, setUnavailable] = useState(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [description, setDescription] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
-  const [revision, setRevision] = useState(0);
   const [writable, setWritable] = useState(true);
-  const writeVersionRef = useRef(0);
-  const unavailable = useCallback((status) => {
-    setTask(null);
+  const taskTitle = unavailable ? null : task?.text;
+  const loaded = Boolean(task || unavailable || refreshFailed);
+
+  function makeReadOnly() {
+    setWritable(false);
     setDrawerOpen(false);
-    setTitle(null);
     setDescription(null);
-    setError(status === 403 ? 'You do not have access to this note.' : 'Note not found.');
-  }, []);
+    setSaveError(null);
+  }
 
   useEffect(() => {
-    let live = true;
+    // Pause polling during a save so an older response cannot replace the edit.
+    if (saving || unavailable) return;
+    let ignore = false;
     let timer;
-    async function refresh() {
-      const version = writeVersionRef.current;
+    async function loadTask() {
       try {
         const latest = await fetchTask(taskId, boardId);
-        if (live && version === writeVersionRef.current) {
-          setTask(latest);
-          setError('');
-        }
+        if (ignore) return;
+        setTask(latest);
+        setRefreshFailed(false);
       } catch (err) {
-        if (!live) return;
+        if (ignore) return;
         if (err.status === 403 || err.status === 404) {
-          unavailable(err.status);
-        } else {
-          setError('Could not refresh this note. Retrying…');
+          setUnavailable(err.status);
+          return;
         }
-      } finally {
-        if (live) {
-          setLoaded(true);
-          timer = setTimeout(refresh, 4000);
-        }
+        setRefreshFailed(true);
       }
+      timer = setTimeout(loadTask, 4000);
     }
-    void refresh();
+    if (loaded) timer = setTimeout(loadTask, 4000);
+    else loadTask();
     return () => {
-      live = false;
+      ignore = true;
       clearTimeout(timer);
     };
-  }, [boardId, taskId, unavailable]);
-
-  useEffect(() => {
-    let live = true;
-    fetchBoard(boardId).then(
-      (value) => {
-        if (live) {
-          setBoard(value);
-          setRosterError('');
-        }
-      },
-      () => {
-        if (live) {
-          setBoard(null);
-          setRosterError('Could not load the board members.');
-        }
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [boardId, drawerOpen]);
+  }, [boardId, taskId, loaded, saving, unavailable]);
 
   useEffect(() => {
     if (loaded) onPageReady();
   }, [loaded, onPageReady]);
+
   useEffect(() => {
     if (active) {
       setAppBarHeader(board?.name ?? '');
-      document.title = task ? `Notoli - ${task.text}` : 'Notoli';
+      document.title = taskTitle ? `Notoli - ${taskTitle}` : 'Notoli';
     }
-  }, [active, board?.name, task, setAppBarHeader]);
+  }, [active, board?.name, taskTitle, setAppBarHeader]);
 
   async function save(field, value) {
-    if (!writable || saving) return;
     setSaveError(null);
-    const clearDraft = () => {
-      if (field === 'text') setTitle(null);
-      if (field === 'description') setDescription(null);
-    };
-    if (task[field] === value) {
-      clearDraft();
-      return;
-    }
+    if (task[field] === value) return true;
     setSaving(true);
-    writeVersionRef.current++;
     try {
-      const updated = await updateTask(taskId, { [field]: value });
-      setTask((previous) => previous && { ...previous, ...updated });
-      clearDraft();
-      setRevision((current) => current + 1);
+      setTask(await updateTask(taskId, { [field]: value }));
+      return true;
     } catch (err) {
-      if (err.status === 403) {
-        setWritable(false);
-        setDescription(null);
-        setDrawerOpen(false);
-        setTitle(null);
-      } else if (err.status === 404) unavailable(err.status);
-      else setSaveError({ field, message: err.message || 'Could not save your change.' });
+      if (err.status === 403) makeReadOnly();
+      else if (err.status === 404) setUnavailable(err.status);
+      else setSaveError({ field, message: err.message });
+      return false;
     } finally {
-      writeVersionRef.current++;
       setSaving(false);
     }
   }
 
+  async function saveDescription() {
+    if (description === null) return;
+    if (await save('description', description)) setDescription(null);
+  }
+
+  const author =
+    board?.owner_details?.username === username
+      ? board.owner_details
+      : board?.collaborators_details?.find((member) => member.username === username);
   const saveMessage = saveError && (
     <Alert severity="error" onClose={() => setSaveError(null)}>
       {saveError.message}
@@ -154,60 +167,19 @@ export default function TaskPage({ active, onPageReady, setAppBarHeader }) {
     <Container component="main" maxWidth="sm" sx={{ pt: 0.5, pb: 2 }}>
       <Paper className={styles.paper} elevation={3}>
         {!loaded && <p role="status">Loading note…</p>}
-        {error && <Alert severity={task ? 'warning' : 'error'}>{error}</Alert>}
-        {task && (
+        {unavailable && (
+          <Alert severity="error">
+            {unavailable === 403 ? 'You do not have access to this note.' : 'Note not found.'}
+          </Alert>
+        )}
+        {refreshFailed && !unavailable && (
+          <Alert severity={task ? 'warning' : 'error'}>
+            Could not refresh this note. Retrying…
+          </Alert>
+        )}
+        {task && !unavailable && (
           <>
-            {title === null ? (
-              <header className={styles.header}>
-                <Typography component="h1" variant="h4" align="center">
-                  {task.text}
-                </Typography>
-                {writable && (
-                  <IconButton
-                    aria-label="Edit title"
-                    color="inherit"
-                    onClick={() => setTitle(task.text)}
-                  >
-                    <EditOutlined fontSize="small" />
-                  </IconButton>
-                )}
-              </header>
-            ) : (
-              <form
-                className={styles.titleForm}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (title.trim()) void save('text', title.trim());
-                }}
-              >
-                <input
-                  aria-label="Title"
-                  maxLength={255}
-                  required
-                  autoFocus
-                  value={title}
-                  disabled={saving}
-                  onChange={(event) => setTitle(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape' && !saving) setTitle(null);
-                  }}
-                />
-                <IconButton
-                  aria-label="Cancel title edit"
-                  disabled={saving}
-                  onClick={() => setTitle(null)}
-                >
-                  <CloseRounded />
-                </IconButton>
-                <IconButton
-                  aria-label="Save title"
-                  type="submit"
-                  disabled={saving || !title.trim()}
-                >
-                  <CheckRounded />
-                </IconButton>
-              </form>
-            )}
+            <TaskTitle text={task.text} writable={writable} saving={saving} save={save} />
             {!writable && <Alert severity="info">This note is read-only.</Alert>}
             <div className={styles.sectionHeading}>
               <h2>
@@ -218,7 +190,10 @@ export default function TaskPage({ active, onPageReady, setAppBarHeader }) {
                 aria-haspopup="dialog"
                 aria-expanded={drawerOpen}
                 endIcon={phone ? <KeyboardArrowUpRounded /> : <ChevronRightRounded />}
-                onClick={() => setDrawerOpen(true)}
+                onClick={() => {
+                  refresh();
+                  setDrawerOpen(true);
+                }}
               >
                 Details
               </Button>
@@ -229,24 +204,22 @@ export default function TaskPage({ active, onPageReady, setAppBarHeader }) {
               className={styles.description}
               placeholder={writable ? 'Add a description…' : 'No description.'}
               readOnly={!writable || saving}
-              value={description ?? task.description ?? ''}
+              value={description ?? task.description}
               onChange={(event) => setDescription(event.target.value)}
-              onBlur={() => {
-                if (description !== null) void save('description', description);
-              }}
+              onBlur={saveDescription}
             />
             {!drawerOpen && saveMessage}
-            {saveError?.field === 'description' && description !== null && writable && (
-              <Button onClick={() => save('description', description)}>Retry description</Button>
+            {saveError?.field === 'description' && (
+              <Button onClick={saveDescription}>Retry description</Button>
             )}
             <TaskActivity
               authorName={author?.display_name || username}
               taskId={taskId}
               active={active}
-              revision={revision}
+              updatedAt={task.updated_at}
               writable={writable}
-              onUnavailable={unavailable}
-              onWriteDenied={() => setWritable(false)}
+              onUnavailable={setUnavailable}
+              onWriteDenied={makeReadOnly}
             />
             <Drawer
               open={drawerOpen}
@@ -273,7 +246,7 @@ export default function TaskPage({ active, onPageReady, setAppBarHeader }) {
               </header>
               <TaskProperties
                 values={task}
-                roster={{ members: board?.eligible_assignees ?? null, error: rosterError }}
+                roster={roster}
                 saving={saving || !writable}
                 edit={save}
               />

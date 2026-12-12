@@ -1,7 +1,5 @@
 """Append-only task discussion and history, shared by REST and MCP writes."""
 
-from datetime import date
-
 from apps.notifications.services import display_name
 
 from .models import TaskActivity
@@ -22,29 +20,34 @@ def member_value(user):
     return {"id": user.pk, "name": display_name(user)} if user else None
 
 
-def field_value(task, field):
-    if field == "assignee":
-        return member_value(task.assignee)
-    value = getattr(task, field)
-    return value.isoformat() if isinstance(value, date) else value
-
-
-def record_task_save(task, previous, saved_fields, actor, source, database):
+def record_task_save(task, previous, update_fields, actor, source):
+    database = task._state.db
     if previous is None:
         entry(task.pk, actor, "created", source=source).save(using=database)
         return
+
     changes = {}
-    for field in ("text", "description", "status", "priority", "due_date", "assignee"):
-        attribute = "assignee_id" if field == "assignee" else field
-        if saved_fields is not None and not {field, attribute}.intersection(
-            saved_fields
-        ):
+    for field in ("text", "description", "status", "priority", "due_date"):
+        if update_fields is not None and field not in update_fields:
             continue
-        if getattr(previous, attribute) == getattr(task, attribute):
-            continue
-        before, after = field_value(previous, field), field_value(task, field)
+        before, after = getattr(previous, field), getattr(task, field)
+        if field == "due_date":
+            before = str(before) if before else None
+            after = str(after) if after else None
         if before != after:
             changes[field] = {"from": before, "to": after}
+
+    saved_assignee = (
+        update_fields is None
+        or "assignee" in update_fields
+        or "assignee_id" in update_fields
+    )
+    if saved_assignee and previous.assignee_id != task.assignee_id:
+        changes["assignee"] = {
+            "from": member_value(previous.assignee),
+            "to": member_value(task.assignee),
+        }
+
     if changes:
         entry(task.pk, actor, "change", source=source, changes=changes).save(
             using=database
@@ -52,36 +55,26 @@ def record_task_save(task, previous, saved_fields, actor, source, database):
 
 
 def record_unassignments(tasks, actor, database):
-    TaskActivity.objects.using(database).bulk_create(
-        [
+    events = []
+    for task in tasks:
+        change = {"from": member_value(task.assignee), "to": None}
+        events.append(
             entry(
-                task.pk,
-                actor,
-                "change",
-                source="system",
-                changes={"assignee": {"from": member_value(task.assignee), "to": None}},
+                task.pk, actor, "change", source="system", changes={"assignee": change}
             )
-            for task in tasks
-        ]
-    )
+        )
+    TaskActivity.objects.using(database).bulk_create(events)
 
 
 def record_list_changes(board_list, before, after, actor, source):
     membership = {"id": board_list.pk, "name": board_list.name}
-    TaskActivity.objects.bulk_create(
-        [
-            entry(
-                task_id,
-                actor,
-                "change",
-                source=source,
-                changes={
-                    "list": {
-                        "from": membership if task_id in before else None,
-                        "to": membership if task_id in after else None,
-                    }
-                },
-            )
-            for task_id in sorted(before ^ after)
-        ]
-    )
+    events = []
+    for task_id in sorted(before.symmetric_difference(after)):
+        change = {
+            "from": membership if task_id in before else None,
+            "to": membership if task_id in after else None,
+        }
+        events.append(
+            entry(task_id, actor, "change", source=source, changes={"list": change})
+        )
+    TaskActivity.objects.bulk_create(events)

@@ -14,7 +14,7 @@ from pydantic import MISSING, Field
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 from apps.mcp.framework.server import create_server as create_framework_server
 from apps.settings.models import Settings
-from apps.tasks.models import TaskPriority
+from apps.tasks.models import TaskPriority, TaskStatus
 
 from .feedback import register_feedback_tools
 from .operations import OperationError
@@ -34,7 +34,6 @@ from .schemas import (
     OrderResult,
     Task,
     TaskPage,
-    TaskStatus,
     VisibilityItem,
     VisibilityPage,
 )

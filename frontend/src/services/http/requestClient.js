@@ -1,4 +1,4 @@
-import { loginReturnTo, loginPath as connectionLoginPath } from '../authentication/authRedirect';
+import { loginReturnTo, loginPath } from '../authentication/authRedirect';
 import {
   clearSession,
   getSessionSnapshot,
@@ -21,15 +21,15 @@ function shouldRedirectToLogin(path) {
 }
 
 function redirectToLogin(returnTo) {
-  const destination = connectionLoginPath(returnTo);
+  const destination = loginPath(returnTo);
   const didNavigate = navigate(destination, { replace: true });
 
   if (didNavigate || typeof window === 'undefined') return;
 
   const publicUrl = import.meta.env.BASE_URL || '/';
   const normalizedBase = publicUrl.replace(/\/+$/, '');
-  const loginPath = normalizedBase ? `${normalizedBase}${destination}` : destination;
-  const loginUrl = `${window.location?.origin ?? ''}${loginPath.startsWith('/') ? '' : '/'}${loginPath}`;
+  const path = normalizedBase + destination;
+  const loginUrl = `${window.location?.origin ?? ''}${path.startsWith('/') ? '' : '/'}${path}`;
   if (window.location?.replace) {
     browserLocation.replace(loginUrl);
   } else {

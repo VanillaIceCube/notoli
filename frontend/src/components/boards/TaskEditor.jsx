@@ -18,19 +18,11 @@ import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import OutlinedFlag from '@mui/icons-material/OutlinedFlag';
 import PendingOutlined from '@mui/icons-material/PendingOutlined';
 import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
-import { taskStatuses, statusLabel, isClosed } from '../../utils/taskStatus';
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
+import { taskStatuses, statusLabel, isClosed } from '../../utils/taskStatus';
 import Calendar from '../app-core/Calendar';
 import styles from './TaskEditor.module.css';
 
-const defaults = {
-  text: '',
-  description: '',
-  status: 'Not Started',
-  assignee: null,
-  priority: null,
-  due_date: null,
-};
 const priorities = ['Low', 'Medium', 'High'];
 const recordDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -48,7 +40,7 @@ function RecordField({ label, children }) {
   );
 }
 
-export function TicketRecord({ task, boardName, listName }) {
+export function TicketRecord({ task = {}, boardName, listName }) {
   const lists = task.lists
     ? task.lists.map((list) => list.name).join(', ') || 'No lists'
     : listName;
@@ -118,7 +110,7 @@ export function TaskProperties({ values, roster, saving, edit }) {
           icon={<PersonOutlineRounded />}
           label="Assignee"
           value={values.assignee ?? ''}
-          disabled={roster.members === null || saving}
+          disabled={!roster.members || saving}
           onChange={(e) => edit('assignee', e.target.value || null)}
         >
           <MenuItem value="">Unassigned</MenuItem>
@@ -152,7 +144,7 @@ export function TaskProperties({ values, roster, saving, edit }) {
         <Field
           icon={<PendingOutlined />}
           label="Status"
-          value={values.status}
+          value={values.status ?? 'Not Started'}
           disabled={saving}
           onChange={(e) => edit('status', e.target.value)}
         >
@@ -164,7 +156,7 @@ export function TaskProperties({ values, roster, saving, edit }) {
         </Field>
         <Calendar
           label="Due date"
-          value={values.due_date}
+          value={values.due_date ?? null}
           disabled={saving}
           onChange={(date) => edit('due_date', date)}
           textFieldProps={{
@@ -179,22 +171,19 @@ export function TaskProperties({ values, roster, saving, edit }) {
   );
 }
 
-function changedFields(snapshot) {
-  const changes = {};
-  for (const [field, draftValue] of Object.entries(snapshot)) {
-    const value = field === 'text' ? draftValue.trim() : draftValue;
-    if (field === 'text' && !value) throw new Error('Enter a title.');
-    if (value !== defaults[field]) changes[field] = value;
-  }
-  return changes;
-}
-
-export default function TaskEditor({ task, boardName, listName, roster, onSave, onClose }) {
+export default function TaskEditor({
+  initialTitle = '',
+  boardName,
+  listName,
+  roster,
+  onSave,
+  onClose,
+}) {
   const titleId = useId();
-  const [draft, setDraft] = useState({});
+  const [draft, setDraft] = useState({ text: initialTitle });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const values = { ...defaults, ...task, ...draft };
+  const title = draft.text.trim();
 
   function edit(field, value) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -202,10 +191,9 @@ export default function TaskEditor({ task, boardName, listName, roster, onSave, 
 
   async function submit(event) {
     event.preventDefault();
-    if (saving) return;
     setSaving(true);
     try {
-      await onSave(changedFields({ ...draft, text: values.text }));
+      await onSave({ ...draft, text: title });
       onClose();
     } catch (err) {
       setError(err.message);
@@ -214,48 +202,6 @@ export default function TaskEditor({ task, boardName, listName, roster, onSave, 
     }
   }
 
-  const form = (
-    <form onSubmit={submit} className={styles.content} aria-label="New task">
-      <div className={styles.row}>
-        <Field
-          label="Title"
-          value={values.text}
-          required
-          autoFocus
-          disabled={saving}
-          onChange={(e) => edit('text', e.target.value)}
-          slotProps={{ input: { maxLength: 255 } }}
-        />
-      </div>
-      <div className={styles.row}>
-        <Field
-          label="Description"
-          value={values.description}
-          multiline
-          minRows={2}
-          maxRows={6}
-          disabled={saving}
-          onChange={(e) => edit('description', e.target.value)}
-        />
-      </div>
-      <TaskProperties values={values} roster={roster} saving={saving} edit={edit} />
-      {error && <Alert severity="error">{error}</Alert>}
-      <TicketRecord task={task} boardName={boardName} listName={listName} />
-      <div className={styles.actions}>
-        <Button onClick={onClose} disabled={saving}>
-          Cancel
-        </Button>
-        <Button
-          variant="contained"
-          disableElevation
-          type="submit"
-          disabled={saving || !values.text.trim()}
-        >
-          {saving ? 'Saving…' : 'Add task'}
-        </Button>
-      </div>
-    </form>
-  );
   return (
     <Dialog
       open
@@ -272,7 +218,43 @@ export default function TaskEditor({ task, boardName, listName, roster, onSave, 
           <CloseRounded fontSize="small" />
         </IconButton>
       </header>
-      <DialogContent className={styles.content}>{form}</DialogContent>
+      <DialogContent className={styles.content}>
+        <form onSubmit={submit} aria-label="New task">
+          <div className={styles.row}>
+            <Field
+              label="Title"
+              value={draft.text}
+              required
+              autoFocus
+              disabled={saving}
+              onChange={(e) => edit('text', e.target.value)}
+              slotProps={{ input: { maxLength: 255 } }}
+            />
+          </div>
+          <div className={styles.row}>
+            <Field
+              label="Description"
+              value={draft.description ?? ''}
+              multiline
+              minRows={2}
+              maxRows={6}
+              disabled={saving}
+              onChange={(e) => edit('description', e.target.value)}
+            />
+          </div>
+          <TaskProperties values={draft} roster={roster} saving={saving} edit={edit} />
+          {error && <Alert severity="error">{error}</Alert>}
+          <TicketRecord boardName={boardName} listName={listName} />
+          <div className={styles.actions}>
+            <Button onClick={onClose} disabled={saving}>
+              Cancel
+            </Button>
+            <Button variant="contained" disableElevation type="submit" disabled={saving || !title}>
+              {saving ? 'Saving…' : 'Add task'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
     </Dialog>
   );
 }

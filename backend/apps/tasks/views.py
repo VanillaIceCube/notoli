@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from django.db.models import Count, prefetch_related_objects
+from django.db.models import prefetch_related_objects
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -134,8 +134,6 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
             return services.filter_task_listing(
                 tasks, self.request.user, self.request.query_params
             ).prefetch_related("lists")
-        if self.action == "retrieve":
-            return tasks.annotate(activity_count=Count("activity"))
         return tasks
 
     def perform_create(self, serializer):
@@ -163,11 +161,12 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
             events = events.exclude(kind="comment")
         elif params["kind"] == "status":
             events = events.filter(kind="change", changes__has_key="status")
-        if "before" in params:
-            events = events.filter(pk__lt=params["before"])
         forward = "after" in params
         if forward:
             events = events.filter(pk__gt=params["after"])
+        elif "before" in params:
+            events = events.filter(pk__lt=params["before"])
+
         page_size = 30
         rows = list(events.order_by("pk" if forward else "-pk")[: page_size + 1])
         page = rows[:page_size]

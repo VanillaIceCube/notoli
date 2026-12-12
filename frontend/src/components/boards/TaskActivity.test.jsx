@@ -9,8 +9,7 @@ vi.mock('../../services/boards/notoliApiClient', () => ({
   postTaskComment: vi.fn(),
 }));
 
-test('shows every changed value, filters and keeps a failed comment draft', async () => {
-  const user = userEvent.setup();
+beforeEach(() => {
   const change = {
     kind: 'change',
     id: 3,
@@ -28,28 +27,59 @@ test('shows every changed value, filters and keeps a failed comment draft', asyn
     results: kind === 'comments' ? [] : [change],
     has_more: false,
   }));
+});
+
+test('shows all changes from a single edit without expanding any rows', async () => {
   renderWithProviders(<TaskActivity active writable taskId="12" authorName="Sam Rivera" />);
   expect(await screen.findByText('Approved')).toBeVisible();
-  for (const value of ['Draft', 'Blocked', 'Cancelled', 'Unassigned', 'Maya Lane'])
-    expect(screen.getByText(value)).toBeVisible();
-  expect(screen.getByText('SR')).toBeVisible();
   const date = new Date('2026-12-14T00:00:00Z').toLocaleDateString(undefined, {
     dateStyle: 'medium',
     timeZone: 'UTC',
   });
-  for (const value of ['Medium', 'High', 'No date', date])
+  for (const value of [
+    'Draft',
+    'Blocked',
+    'Cancelled',
+    'Unassigned',
+    'Maya Lane',
+    'Medium',
+    'High',
+    'No date',
+    date,
+  ]) {
     expect(screen.getByText(value)).toBeVisible();
+  }
   expect(screen.getAllByRole('img', { name: 'changed to' })).toHaveLength(4);
+});
+
+test('keeps a comment draft through filtering and a failed post, then shows the retry once', async () => {
+  const user = userEvent.setup();
+  renderWithProviders(<TaskActivity active writable taskId="12" authorName="Sam Rivera" />);
+  expect(await screen.findByText('Approved')).toBeVisible();
+  expect(screen.getByText('SR')).toBeVisible();
+  const filter = screen.getByLabelText('Filter activity');
   const draft = screen.getByLabelText('Add a comment');
   const send = screen.getByRole('button', { name: 'Post comment' });
   await user.type(draft, '   ');
   expect(send).toBeDisabled();
   await user.type(draft, 'Proof sent');
-  await user.selectOptions(screen.getByLabelText('Filter activity'), 'comments');
+  await user.selectOptions(filter, 'comments');
   expect(await screen.findByText('No comments yet.')).toBeVisible();
   expect(screen.queryByText('Approved')).not.toBeInTheDocument();
   postTaskComment.mockRejectedValueOnce(new Error('Try again'));
   await user.click(send);
   expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
   expect(draft).toHaveValue('   Proof sent');
+  await user.selectOptions(filter, 'history');
+  postTaskComment.mockResolvedValueOnce({
+    id: 4,
+    kind: 'comment',
+    actor_name: 'Sam Rivera',
+    body: 'Proof sent',
+    created_at: '2026-12-11T10:02:00Z',
+  });
+  await user.click(send);
+  expect(filter).toHaveValue('all');
+  expect(await screen.findByText('Proof sent', { selector: 'p' })).toBeVisible();
+  expect(screen.getByText('Approved')).toBeVisible();
 });

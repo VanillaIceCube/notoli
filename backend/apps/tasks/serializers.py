@@ -105,7 +105,6 @@ class ActivityPageSerializer(serializers.Serializer):
 
 
 class TaskSerializer(serializers.ModelSerializer):
-    activity_count = serializers.IntegerField(read_only=True)
     assignee = serializers.IntegerField(
         source="assignee_id",
         min_value=1,

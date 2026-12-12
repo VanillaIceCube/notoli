@@ -31,7 +31,7 @@ from apps.notifications.services import (
 )
 
 from . import activity
-from .models import Board, List, ListTask, Task
+from .models import Board, List, ListTask, Task, TaskStatus
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -681,7 +681,7 @@ def update_task(actor, data, instance, *, source="member"):
 
     board = task.board
     board_list = board_list or first_task_list(task)
-    if previous_status != Task.STATUS_COMPLETE and task.status == Task.STATUS_COMPLETE:
+    if previous_status != TaskStatus.COMPLETE and task.status == TaskStatus.COMPLETE:
         event_type = Notification.EVENT_TASK_COMPLETED
         title = f"Task completed in {board.name}"
         action = "completed"

@@ -1,6 +1,3 @@
-import { isClosed } from '../../utils/taskStatus';
-import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
-// ListTasksPage loads one list's tasks and adds task-specific completion behavior to board UI.
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
 import { Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
@@ -10,6 +7,7 @@ import MoreVert from '@mui/icons-material/MoreVert';
 import ArticleOutlined from '@mui/icons-material/ArticleOutlined';
 import { Link, useLocation, useParams } from 'react-router';
 import { taskPath } from '../../utils/navigation';
+import { isClosed } from '../../utils/taskStatus';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
@@ -21,17 +19,16 @@ import {
   fetchTasks,
   fetchSettings,
   fetchList as fetchListApi,
-  fetchBoard as fetchBoardApi,
   reorderTasks,
   updateTask,
 } from '../../services/boards/notoliApiClient';
 import { rememberLastBoard } from '../../services/boards/lastBoard';
+import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
+import useBoardDetails from '../../hooks/boards/useBoardDetails';
 import { usePageGestures } from '../../hooks/gestures/usePageGestures';
 import useVisibleTasks from '../../hooks/boards/useVisibleTasks';
 
 const TaskEditor = lazy(() => import('../../components/boards/TaskEditor'));
-const TASK_STATUS_NOT_STARTED = 'Not Started';
-const TASK_STATUS_COMPLETE = 'Complete';
 const formatDocumentTitle = (boardName, listName) =>
   boardName && listName ? `Notoli - ${boardName} - ${listName}` : 'Notoli';
 
@@ -49,11 +46,12 @@ export default function ListTasksPage({
   const location = useLocation();
   const { accessToken: token } = useSession();
   const isCurrentSession = useSessionGuard();
-  const [boardName, setBoardName] = useState('');
-  const [listName, setListName] = useState('');
+  const { board, roster, refresh } = useBoardDetails(boardId);
+  const boardName = board?.name || location.state?.boardName || '';
+  const [listName, setListName] = useState(location.state?.listName || '');
   const [tasks, setTasks] = useState([]);
   const [settings, setSettings] = useState(settingsUpdate?.preferences ?? null);
-  const descriptiveTaskModal = settings?.descriptive_task_modal === true;
+  const descriptiveTasks = settings?.descriptive_task_modal;
   const visibleTasks = useVisibleTasks(tasks, settings?.auto_hide_timing ?? 'off');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -64,26 +62,13 @@ export default function ListTasksPage({
   const [newTaskText, setNewTaskText] = useState('');
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editedTaskText, setEditedTaskText] = useState('');
-  const [detailTask, setDetailTask] = useState(null);
-  const [roster, setRoster] = useState({ members: null, error: '' });
+  const [editorOpen, setEditorOpen] = useState(false);
   const actionMenuOpen = Boolean(actionMenuAnchorEl);
 
-  useEffect(() => {
-    if (!detailTask) return;
-    let active = true;
-    setRoster({ members: null, error: '' });
-    fetchBoardApi(boardId).then(
-      (board) => {
-        if (active) setRoster({ members: board.eligible_assignees ?? [], error: '' });
-      },
-      (err) => {
-        if (active) setRoster({ members: null, error: err.message });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [boardId, detailTask]);
+  function openEditor() {
+    refresh();
+    setEditorOpen(true);
+  }
 
   useEffect(() => {
     if (!token) return;
@@ -106,24 +91,17 @@ export default function ListTasksPage({
     };
   }, [token, settingsUpdate]);
 
-  // Preserve the AppBar's existing board-only behavior; its title is unrelated to the browser tab.
   useLayoutEffect(() => {
-    if (!active) return;
-    setAppBarHeader(location.state?.boardName || boardName || '');
-  }, [active, boardId, boardName, location.state?.boardName, setAppBarHeader]);
+    if (active) setAppBarHeader(boardName);
+  }, [active, boardName, setAppBarHeader]);
 
   useEffect(() => {
     if (!active) return;
-    document.title = formatDocumentTitle(
-      location.state?.boardName || boardName,
-      location.state?.listName || listName,
-    );
-  }, [active, boardName, listName, location.state?.boardName, location.state?.listName]);
+    document.title = formatDocumentTitle(boardName, listName);
+  }, [active, boardName, listName]);
 
   useEffect(() => {
-    if (!loading) {
-      onPageReady();
-    }
+    if (!loading) onPageReady();
   }, [loading, onPageReady]);
 
   const loadTasks = useCallback(async () => {
@@ -140,44 +118,14 @@ export default function ListTasksPage({
     }
   }, [token, listId, isCurrentSession]);
 
-  const fetchListName = useCallback(async () => {
-    if (!token || !isCurrentSession()) return;
-    setListName('');
-
-    if (!listId) return;
-    try {
-      const listData = await fetchListApi(listId);
-      setListName(listData?.name ?? '');
-    } catch (err) {
-      setListName('');
-      setError(err.toString());
-    }
-  }, [listId, token, isCurrentSession]);
-
   useEffect(() => {
-    if (!listId) return;
-    let cancelled = false;
-
-    async function loadBoardName() {
-      if (!boardId || !token || !isCurrentSession()) return;
-      try {
-        const boardData = await fetchBoardApi(boardId);
-        if (!cancelled) setBoardName(boardData?.name ?? '');
-      } catch (err) {
-        if (cancelled) return;
-        setBoardName('');
-        setError(err.toString());
-      }
-    }
-
     rememberLastBoard(boardId);
     loadTasks();
-    fetchListName();
-    loadBoardName();
-    return () => {
-      cancelled = true;
-    };
-  }, [boardId, listId, token, loadTasks, fetchListName, isCurrentSession]);
+    fetchListApi(listId).then(
+      (list) => setListName(list.name),
+      (err) => setError(err.toString()),
+    );
+  }, [boardId, listId, loadTasks]);
 
   const closeActionMenu = () => {
     setActionMenuAnchorEl(null);
@@ -202,13 +150,13 @@ export default function ListTasksPage({
   };
 
   async function createListTask(fields) {
+    if (!token || !isCurrentSession()) throw new Error('Sign in again to save this task.');
     const created = await createTask(listId, fields);
     if (isCurrentSession()) {
       setTasks((tasks) => [...tasks, created]);
       setIsAdding(false);
       setNewTaskText('');
     }
-    return created;
   }
 
   async function updateListTask(id, fields) {
@@ -216,11 +164,9 @@ export default function ListTasksPage({
     if (isCurrentSession()) {
       setTasks((tasks) => tasks.map((task) => (task.id === id ? { ...task, ...updated } : task)));
     }
-    return updated;
   }
 
   const addTask = async () => {
-    if (!token || !isCurrentSession()) return;
     if (!newTaskText.trim()) return;
     setError(null);
 
@@ -250,15 +196,10 @@ export default function ListTasksPage({
     }
   };
 
-  const saveDetails = (fields) => {
-    if (!token || !isCurrentSession()) throw new Error('Sign in again to save this task.');
-    return createListTask(fields);
-  };
-
   const toggleTaskCompletion = async (event, taskToToggle) => {
     if (!token || !isCurrentSession()) return;
     event.stopPropagation();
-    const status = event.target.checked ? TASK_STATUS_COMPLETE : TASK_STATUS_NOT_STARTED;
+    const status = event.target.checked ? 'Complete' : 'Not Started';
     setError(null);
     setTasks((prev) =>
       prev.map((task) => (task.id === taskToToggle.id ? { ...task, status } : task)),
@@ -276,8 +217,7 @@ export default function ListTasksPage({
     }
   };
 
-  const editing =
-    isReordering || isAdding || Boolean(editingTaskId) || Boolean(detailTask) || actionMenuOpen;
+  const editing = isReordering || isAdding || Boolean(editingTaskId) || actionMenuOpen;
   const gestures = usePageGestures({
     enabled: gesturesEnabled && !editing,
     active,
@@ -347,7 +287,7 @@ export default function ListTasksPage({
     const checkboxId = `${checklistId}-${task.id}`;
     const noteUrl = taskPath(boardId, task.id, listId);
     const titleInteractive = settings !== null && !isReordering;
-    const titleProps = descriptiveTaskModal
+    const titleProps = descriptiveTasks
       ? {
           component: Link,
           to: noteUrl,
@@ -385,7 +325,7 @@ export default function ListTasksPage({
         >
           {task.text}
         </Typography>
-        {!isReordering && !descriptiveTaskModal && (
+        {!isReordering && !descriptiveTasks && (
           <IconButton
             component={Link}
             to={noteUrl}
@@ -431,7 +371,7 @@ export default function ListTasksPage({
         title={isReordering ? 'Reorder Tasks' : listName}
         fallbackTitle="List tasks"
         loading={loading}
-        error={error}
+        error={error || roster.error}
         hasContent={tasks.length > 0}
         {...gestures}
       >
@@ -458,9 +398,7 @@ export default function ListTasksPage({
           </Button>
         ) : (
           <InlineTextEditor
-            onDetails={
-              descriptiveTaskModal ? () => setDetailTask({ text: newTaskText }) : undefined
-            }
+            onDetails={descriptiveTasks ? openEditor : undefined}
             placeholder="New Task…"
             value={newTaskText}
             onChange={setNewTaskText}
@@ -479,15 +417,15 @@ export default function ListTasksPage({
         onRemove={() => removeTask(selectedTask.id)}
         reorderDisabled={visibleTasks.length < 2}
       />
-      {detailTask && (
+      {editorOpen && (
         <Suspense fallback={null}>
           <TaskEditor
-            task={detailTask}
-            boardName={boardName || location.state?.boardName}
-            listName={listName || location.state?.listName}
+            initialTitle={newTaskText}
+            boardName={boardName}
+            listName={listName}
             roster={roster}
-            onClose={() => setDetailTask(null)}
-            onSave={saveDetails}
+            onClose={() => setEditorOpen(false)}
+            onSave={createListTask}
           />
         </Suspense>
       )}

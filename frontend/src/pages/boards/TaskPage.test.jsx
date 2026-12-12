@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { createDeferred, renderWithProviders } from '../../test-helpers/utils';
@@ -29,7 +29,7 @@ const note = {
   priority: 'High',
   created_by_name: 'Alex Chen',
   lists: [{ id: 7, name: 'Print prep' }],
-  activity_count: 2,
+  updated_at: '2026-12-11T09:26:00Z',
 };
 const events = [
   {
@@ -75,7 +75,7 @@ test('edits the title and description inline and saves drawer fields separately'
   const user = userEvent.setup();
   open();
   expect(await screen.findByRole('heading', { name: note.text })).toBeVisible();
-  updateTask.mockImplementation(async (_id, changes) => changes);
+  updateTask.mockImplementation(async (_id, changes) => ({ ...note, ...changes }));
   await user.click(screen.getByRole('button', { name: 'Edit title' }));
   const title = screen.getByRole('textbox', { name: 'Title' });
   await user.clear(title);
@@ -89,7 +89,7 @@ test('edits the title and description inline and saves drawer fields separately'
   await user.tab();
   expect(updateTask).toHaveBeenLastCalledWith('12', { description: '' });
   expect(description).toHaveAttribute('readonly');
-  await act(() => saving.resolve({ description: '' }));
+  await act(() => saving.resolve({ ...note, text: 'Final proof', description: '' }));
   expect(description).toHaveValue('');
   await user.click(screen.getByRole('button', { name: 'Details' }));
   expect(screen.getByRole('definition', { name: 'Lists' })).toHaveTextContent('Print prep');
@@ -108,6 +108,29 @@ test('edits the title and description inline and saves drawer fields separately'
   await user.click(screen.getByRole('option', { name: 'Done' }));
   expect(updateTask).toHaveBeenLastCalledWith('12', { status: 'Complete' });
   expect(updateTask).toHaveBeenCalledTimes(4);
+});
+
+test('a refresh started before a save cannot overwrite the new description', async () => {
+  const refresh = createDeferred();
+  const save = createDeferred();
+  fetchTask.mockResolvedValueOnce(note).mockReturnValueOnce(refresh.promise);
+  updateTask.mockReturnValueOnce(save.promise);
+  vi.useFakeTimers();
+  try {
+    await act(async () => open());
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(fetchTask).toHaveBeenCalledTimes(2);
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    fireEvent.change(description, { target: { value: 'Approved' } });
+    fireEvent.blur(description);
+    await act(() => save.resolve({ ...note, description: 'Approved' }));
+    expect(description).not.toHaveAttribute('readonly');
+    await act(() => refresh.resolve(note));
+    expect(description).toHaveValue('Approved');
+    expect(updateTask).toHaveBeenCalledExactlyOnceWith('12', { description: 'Approved' });
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('shows chronological discussion and immutable changes, and keeps an unsent comment in the details drawer', async () => {
@@ -154,7 +177,11 @@ test('merges older history and incoming changes around a locally posted comment'
   await user.type(screen.getByLabelText('Add a comment'), own.body);
   await user.click(screen.getByRole('button', { name: 'Post comment' }));
   await user.type(screen.getByRole('textbox', { name: 'Description' }), '!');
-  updateTask.mockResolvedValue({ description: 'Updated' });
+  updateTask.mockResolvedValue({
+    ...note,
+    description: 'Updated',
+    updated_at: '2026-12-11T09:33:00Z',
+  });
   await user.tab();
   await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(5));
   const rows = screen.getAllByRole('listitem');
@@ -165,7 +192,11 @@ test('merges older history and incoming changes around a locally posted comment'
   expect(rows[4]).toHaveTextContent(own.body);
   fetchTaskActivity.mockRejectedValue(Object.assign(new Error(), { status: 403 }));
   await user.type(screen.getByRole('textbox', { name: 'Description' }), '!');
-  updateTask.mockResolvedValue({ description: 'Updated' });
+  updateTask.mockResolvedValue({
+    ...note,
+    description: 'Updated!',
+    updated_at: '2026-12-11T09:34:00Z',
+  });
   await user.tab();
   expect(await screen.findByRole('alert')).toHaveTextContent('You do not have access');
   expect(screen.queryByText(own.body)).not.toBeInTheDocument();

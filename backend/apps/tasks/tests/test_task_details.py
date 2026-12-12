@@ -1,6 +1,6 @@
 from rest_framework.test import APITestCase
 
-from ..models import Board, Task
+from ..models import Board, Task, TaskStatus
 from .helpers import TaskApiFixtures
 
 
@@ -129,7 +129,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         )
         self.assertEqual(created.status_code, 201, created.data)
         self.assertEqual(created.data["completed_by"], self.collaborator.pk)
-        self.task.status = Task.STATUS_COMPLETE
+        self.task.status = TaskStatus.COMPLETE
         self.task.save(update_fields=["status"])
         previous_time = self.task.completed_at
         result = self.client.patch(

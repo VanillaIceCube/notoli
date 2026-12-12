@@ -74,6 +74,21 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
             ["created", "change", "change", "change"],
         )
 
+    def test_partial_save_records_only_persisted_changes(self):
+        self.task.text = "Unsaved title"
+        self.task.assignee = self.owner
+        self.task.due_date = "2028-02-29"
+        self.task.save(actor=self.owner, update_fields=["due_date"])
+        self.task.save(actor=self.owner, update_fields=["due_date", "assignee_id"])
+        _, date, assignment = self.events()["results"]
+        self.assertEqual(
+            date["changes"], {"due_date": {"from": None, "to": "2028-02-29"}}
+        )
+        self.assertEqual(
+            assignment["changes"],
+            {"assignee": {"from": None, "to": {"id": self.owner.pk, "name": "owner"}}},
+        )
+
     def test_membership_diffs_and_automatic_unassignment(self):
         self.client.patch(self.url, {"assignee": self.collaborator.pk}, format="json")
         other = services.create_list(

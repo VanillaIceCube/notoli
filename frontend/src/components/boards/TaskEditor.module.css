@@ -1,6 +1,5 @@
 .paper:global(.MuiDialog-paper) {
   --gutter: clamp(16px, 4vw, 25px);
-  --rule: var(--dialog-rule);
   box-sizing: border-box;
   width: min(490px, calc(100% - 28px));
   max-width: calc(100% - 28px);
@@ -28,7 +27,7 @@
 .header {
   margin-inline: var(--gutter);
   padding: 13px 0 8px;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--dialog-rule);
 }
 
 .paper .title {
@@ -53,7 +52,7 @@
 .row,
 .paired {
   padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--dialog-rule);
 }
 
 .paired {
@@ -116,7 +115,7 @@
 }
 
 .record {
-  border: 1px solid var(--rule);
+  border: 1px solid var(--dialog-rule);
   border-radius: 9px;
   margin-top: 14px;
 }
@@ -138,7 +137,7 @@
 .facts div {
   min-width: 0;
   padding: 7px 0;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--dialog-rule);
 }
 
 .facts > div:first-child {

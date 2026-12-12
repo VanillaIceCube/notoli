@@ -21,6 +21,8 @@ test.each([
   '/\\attacker.example/connections',
   '/login',
   '/board/1',
+  '/board/1/task/2?list=3&next=/login',
+  '/board/1/task/2?list=abc',
   'data:text/html,example',
   null,
 ])('external or unsupported return destinations fall back to ordinary login: %s', (path) => {

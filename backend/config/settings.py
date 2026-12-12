@@ -166,8 +166,8 @@ OAUTH2_PROVIDER = oauth_settings(
     base_url=MCP_BASE_URL,
     scopes={
         MCP_FEEDBACK_SCOPE: "Post your feedback publicly on GitHub Issues",
-        "notoli:read": "Read your accessible Notoli boards, lists, and tasks, including board owner and collaborator IDs, usernames, and email addresses",
-        "notoli:write": "Add and update tasks in your accessible Notoli boards and lists",
+        "notoli:read": "Read your accessible Notoli boards, lists, tasks, comments and change history, including board owner and collaborator IDs, usernames, and email addresses",
+        "notoli:write": "Add and update tasks and post comments in your accessible Notoli boards and lists",
         "notoli:share": "Add collaborators directly to boards you own, granting access to every list and task; removing a collaborator requires your separate approval in Notoli",
         "notoli:organize": "Create and edit boards and lists, reorder lists and tasks, and add list memberships directly; removing any existing list membership requires your separate approval in Notoli",
         "notoli:notifications": "Read your activity notifications and mark them read or unread",

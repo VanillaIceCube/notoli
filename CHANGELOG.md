@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file.
 
 - Open a note from its checklist or share its link. Edit the title and description in place, follow comments and field changes in the activity log, and open Details for the task properties and Ticket Record. Send comments from the lower right of the comment box. Changes to assignee, priority, status and due date show the previous and new values in separate boxes.
 - Mark tasks Blocked or Cancelled. Completed tasks now appear as Done. Both Done and Cancelled count as closed.
+- Use Notoli MCP to read and post note comments, follow field changes, and set a starting status. Task results link directly to the note, and the Ticket Record includes the board and every attached list.
 
 ## 2026-12-09
 

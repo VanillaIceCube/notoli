@@ -298,8 +298,11 @@ class ProductToolTests(TestCase):
             status="Complete",
         )
         self.assertEqual(changed["status"], "Complete")
+        record = self.call("get_task", board_id=self.board.pk, task_id=created["id"])
+        self.assertEqual(record.pop("lists"), [])
+        self.assertEqual(record.pop("board_name"), self.board.name)
         self.assertEqual(
-            self.call("get_task", board_id=self.board.pk, task_id=created["id"]),
+            record,
             {
                 key: value
                 for key, value in changed.items()
@@ -526,6 +529,33 @@ class ProductToolTests(TestCase):
         self.assertEqual(
             required_scopes("clear_notifications"),
             ["notoli:read", "notoli:notifications", "notoli:delete"],
+        )
+
+    def test_mcp_and_rest_share_the_same_discussion(self):
+        task = self.tasks[0]
+        target = {"board_id": self.board.pk, "task_id": task.pk}
+        client = self.approval_client()
+        url = f"/api/tasks/{task.pk}"
+        response = client.post(
+            f"{url}/comments/", {"body": "Ready?"}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 201)
+        self.call("add_task_comment", token="member", **target, body="Yes")
+        comments = self.call(
+            "get_task_activity", **target, kind="comments", limit=50, offset=0
+        )["results"]
+        self.assertEqual(
+            comments, client.get(f"{url}/activity/?kind=comments").json()["results"]
+        )
+        self.assertEqual([row["source"] for row in comments], ["member", "mcp"])
+
+    def test_ticket_record_includes_every_attached_list(self):
+        task = self.call(
+            "get_task", token="member", board_id=self.board.pk, task_id=self.tasks[0].pk
+        )
+        self.assertCountEqual(
+            task["lists"],
+            [{"id": row.pk, "name": row.name} for row in (self.first, self.second)],
         )
 
     def test_removed_creator_loses_access_to_every_product_action(self):

@@ -151,16 +151,11 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def activity(self, request, pk=None):
-        events = self.get_object().activity.all()
+        task = self.get_object()
         query = ActivityPageSerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         params = query.validated_data
-        if params["kind"] == "comments":
-            events = events.filter(kind="comment")
-        elif params["kind"] == "history":
-            events = events.exclude(kind="comment")
-        elif params["kind"] == "status":
-            events = events.filter(kind="change", changes__has_key="status")
+        events = services.task_activity(task, params["kind"])
         forward = "after" in params
         if forward:
             events = events.filter(pk__gt=params["after"])

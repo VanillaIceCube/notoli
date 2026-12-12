@@ -66,6 +66,37 @@ class Task(ResultMetadata):
     url: str
 
 
+class TaskList(TypedDict):
+    id: int
+    name: str
+
+
+class TaskDetail(Task):
+    board_name: str
+    lists: list[TaskList]
+
+
+class TaskActivity(ResultMetadata):
+    id: int
+    kind: Literal["created", "change", "comment"]
+    actor: int | None
+    actor_name: str
+    source: str
+    created_at: str
+    changes: dict[str, JsonValue]
+    body: str
+
+
+class TaskComment(TaskActivity):
+    board_id: int
+    task_id: int
+
+
+class TaskActivityPage(ResultMetadata):
+    results: list[TaskActivity]
+    next_offset: int | None
+
+
 class BoardPage(ResultMetadata):
     results: list[BoardSummary]
     next_offset: int | None

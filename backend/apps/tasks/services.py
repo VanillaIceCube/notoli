@@ -719,10 +719,21 @@ def delete_task(actor, instance):
     task.delete()
 
 
+def task_activity(task, kind):
+    events = task.activity.all()
+    if kind == "comments":
+        return events.filter(kind="comment")
+    if kind == "history":
+        return events.exclude(kind="comment")
+    if kind == "status":
+        return events.filter(kind="change", changes__has_key="status")
+    return events
+
+
 @transaction.atomic
-def add_task_comment(actor, instance, body):
+def add_task_comment(actor, instance, body, *, source="member"):
     task = _locked_instance(actor, instance, Task)
-    comment = activity.entry(task.pk, actor, "comment", body=body)
+    comment = activity.entry(task.pk, actor, "comment", body=body, source=source)
     comment.save()
     return comment
 

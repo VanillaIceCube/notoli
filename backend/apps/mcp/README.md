@@ -67,7 +67,7 @@ establish authorization.
 | `update_settings` | Set `auto_hide_timing` (`off`, `immediate`, `5m`, `24h`), `descriptive_task_modal` (boolean), or both. | read + settings |
 | `list_lists` | Discover ordered lists in a selected board | read |
 | `get_tasks` | Read ordered tasks, IDs, descriptions, and statuses | read |
-| `add_task` | Add one task to a selected list | read + write |
+| `add_task` | Add a task to a list with an optional starting status | read + write |
 | `update_task` | Edit task details or status. `Blocked` is open. `Complete` (Done) and `Cancelled` close the task. | read + write |
 | `get_board_collaborators` | Read a board's owner and paginated collaborators, including IDs and usernames/emails | read |
 | `add_board_collaborator` | Directly add an existing user by exact username/email to a board you own | read + share |
@@ -82,8 +82,10 @@ establish authorization.
 | `delete_list` | Prepare for signed-in approval: Remove a list; keep its tasks in the board/other lists | read + delete |
 | `reorder_lists` | Reorder the complete current list ID set in a board | read + organize |
 | `list_board_tasks` | Page through matching board tasks, including tasks in no list | read |
-| `get_task` | Read one board task by ID | read |
-| `add_board_task` | Create a task without a list membership | read + write |
+| `get_task` | Read a note and its Ticket Record, including the board name, attached lists and direct URL | read |
+| `get_task_activity` | Read comments and recorded changes in chronological order | read |
+| `add_task_comment` | Post a comment as the connected user, visible to everyone on the board | read + write |
+| `add_board_task` | Create a task without a list membership and optionally set its starting status | read + write |
 | `update_board_task` | Edit a board task, including one in no list | read + write |
 | `delete_task` | Prepare for signed-in approval: Permanently delete a task and every list occurrence | read + delete |
 | `attach_task` | Attach an existing task to another list in the same board | read + organize |
@@ -104,7 +106,8 @@ Paginated read tools return `results` and `next_offset`. Default page size is 50
 every current ID exactly once: paginate discovery first. `set_list_tasks` replaces
 the whole membership and order; an empty array empties the list without deleting
 tasks. Task/list boards are immutable, and cross-board attachment is rejected.
-Board-wide task results have `list_id: null` and link to the board. Writes require
+Task URLs open the note directly. List tools include the originating list in the URL.
+Board-wide task results have `list_id: null`. Use `get_task` to see every attached list's ID and name in `lists`. Writes require
 IDs from discovery and preserve normal collaborator notifications. Editing a task
 shared between lists updates all its occurrences. Sharing grants access to
 **every list and task in the board**. Explain that scope and confirm the board
@@ -116,7 +119,11 @@ values matching multiple accounts, including username/email collisions and case
 variants; ask for an unambiguous alternative instead of selecting the first match.
 Normal sharing notifications are preserved.
 
-List and board task tools accept the same `text`, `description`, `due_date`, `assignee`, and `priority` fields as REST. Omit a field on update to keep its value. The backend records the connected user as the editor and, on completion, the closer. [Task field formats, clearing values, and attribution](../../README.md#task-details)
+List and board task tools accept `text`, `description`, `due_date`, `assignee`, `priority` and `status` on creation and update. Status defaults to `Not Started`. Other values are `In Progress`, `Blocked`, `Complete` (shown as Done) and `Cancelled`. Omit a field on update to keep its value. [Task field formats, clearing values, and attribution](../../README.md#task-details)
+
+Pass `board_id` and `task_id` to `get_task_activity`. The default `kind="all"` returns the oldest entries first. Use `comments` for discussion, `history` for creation and changes, or `status` for status transitions. Each entry includes the author, source and timestamp. Follow `next_offset` with the same filter.
+
+To post a comment, send the same IDs, a new `request_id` and a nonblank `body` of up to 2,000 characters to `add_task_comment`. Retrying with the same UUID and arguments returns the original receipt. Comments appear in the note's activity log with the connected user's name and MCP as the source.
 
 Task tools use `text`, `task_id`, and `task_ids` for task content and
 identifiers. Public calls require the current tool and argument names. Clients with a cached tool list must refresh discovery after the rename.
@@ -124,8 +131,8 @@ For a retry begun before the rename, use the equivalent Task tool with the origi
 request UUID and equivalent arguments. Existing approvals retain their original
 confirmation IDs, verified scope, and exact-target checks.
 
-The 38 tools cover public feedback, account settings and normal board, list, task, sharing, ordering, and notification
-actions. `notoli:write` edits tasks; `notoli:organize` creates/edits boards and lists
+The 40 tools cover public feedback, account settings, boards, lists, tasks, comments, sharing, ordering and notifications.
+`notoli:write` edits tasks and posts comments. `notoli:organize` creates/edits boards and lists
 and changes order/membership; `notoli:notifications` reads and marks your activity;
 `notoli:delete` permits permanent deletion. Sharing uses `notoli:share`.
 `notoli:settings` covers completed-task timing and personal visibility. Ordinary discovery honors visibility. For a complete shared list reorder, call `list_lists` with `include_hidden=true`.
@@ -196,8 +203,9 @@ For list membership changes and reordering, read every page of `get_tasks` with 
 
 Typed board, list, task, collaborator, notification, order and count shapes remain
 application-owned. Results use a 32-KiB encoded JSON budget; page contents use
-24 KiB to leave room for board/owner metadata. Text is capped at 4 KiB of UTF-8
-per field, with smaller caps when a single record still needs to fit. Unicode
+24 KiB to leave room for board/owner metadata. Comment bodies can use the full
+2,000 characters when they fit. Other text is capped at 4 KiB of UTF-8 per field.
+Smaller caps apply when a single record still needs to fit. Unicode
 escaping is included in the JSON byte check. Structural limits are six nesting
 levels and 6,000 values; ordered ID results retain all of their up-to-1,000 IDs.
 The transport's JSON-RPC/text wrapper has additional overhead.

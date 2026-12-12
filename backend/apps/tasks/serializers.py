@@ -87,8 +87,11 @@ class TaskActivitySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+COMMENT_MAX_LENGTH = 2000
+
+
 class CommentSerializer(serializers.Serializer):
-    body = serializers.CharField(max_length=2000)
+    body = serializers.CharField(max_length=COMMENT_MAX_LENGTH)
 
 
 class ActivityPageSerializer(serializers.Serializer):

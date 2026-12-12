@@ -16,14 +16,6 @@
   overflow-wrap: anywhere;
 }
 
-.taskTitle:is(a, label) {
+label.taskTitle {
   cursor: pointer;
-}
-
-a.taskTitle {
-  text-decoration: none;
-}
-
-a.taskTitle:hover {
-  text-decoration: underline;
 }

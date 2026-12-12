@@ -32,7 +32,7 @@ https://github.com/user-attachments/assets/53a07d8b-bc2d-47ba-a525-d26ac2fe0f73
 <details open>
 <summary><strong>From Checklist to Conversation</strong></summary>
 
-Tap the note icon beside “Pack tortillas” to open the note. If you prefer to tap the task title, turn on **Descriptive Tasks** in **Settings → Views**.
+Turn on **Descriptive Tasks** in **Settings → Views**, then tap “Pack tortillas” to open the note. Leave the setting off for a simple checklist where tapping a title checks it off.
 
 Andrew asks “Corn or flour?” in a comment. Diana’s reply appears while he has the note open.
 

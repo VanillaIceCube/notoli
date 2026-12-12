@@ -81,27 +81,33 @@ describe('AppHeader', () => {
       pathname: '/board/1/list/2',
     });
     renderWithProviders(<AppHeader appBarHeader="Board" setDrawerOpen={setDrawerOpen} />);
-    expect(screen.getByLabelText('back button')).toBeInTheDocument();
+    expect(screen.getByLabelText('Back to board')).toBeInTheDocument();
   });
   test('when the path does not include /list, it does not show the back button', () => {
     mockUseLocation.mockReturnValue({
       pathname: '/board/1',
     });
     renderWithProviders(<AppHeader appBarHeader="Board" setDrawerOpen={setDrawerOpen} />);
-    expect(screen.queryByLabelText('back button')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Back to board')).not.toBeInTheDocument();
   });
   test('the note back button returns to the originating list', async () => {
     mockUseLocation.mockReturnValue({ pathname: '/board/1/task/5', search: '?list=2' });
-    renderWithProviders(<AppHeader appBarHeader="Board" setDrawerOpen={setDrawerOpen} />);
-    await userEvent.click(screen.getByLabelText('Back to list'));
+    renderWithProviders(<AppHeader appBarHeader="At the lake" setDrawerOpen={setDrawerOpen} />);
+    await userEvent.click(screen.getByText('At the lake'));
     expect(mockNavigate).toHaveBeenCalledWith('/board/1/list/2', { replace: true });
+  });
+  test('a note without a matching list returns to the board', async () => {
+    mockUseLocation.mockReturnValue({ pathname: '/board/1/task/5', search: '?list=99' });
+    renderWithProviders(<AppHeader appBarHeader="" setDrawerOpen={setDrawerOpen} />);
+    await userEvent.click(screen.getByLabelText('Back to board'));
+    expect(mockNavigate).toHaveBeenCalledWith('/board/1', { replace: true });
   });
   test('the list back button navigates to its board', async () => {
     mockUseLocation.mockReturnValue({
       pathname: '/board/1/list/2',
     });
     renderWithProviders(<AppHeader appBarHeader="Board" setDrawerOpen={setDrawerOpen} />);
-    await userEvent.click(screen.getByLabelText('back button'));
+    await userEvent.click(screen.getByLabelText('Back to board'));
     expect(mockNavigate).toHaveBeenCalledWith('/board/1', { replace: true });
   });
   test('when the menu icon is clicked, it toggles setDrawerOpen', async () => {

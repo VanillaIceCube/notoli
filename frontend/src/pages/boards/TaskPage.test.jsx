@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { createDeferred, renderWithProviders } from '../../test-helpers/utils';
 import {
+  getSessionVersion,
+  rotateSessionTokens,
+  startSession,
+} from '../../services/authentication/sessionState';
+import {
   fetchBoard,
+  fetchSettings,
   fetchTask,
   fetchTaskActivity,
   postTaskComment,
@@ -13,6 +19,7 @@ import TaskPage from './TaskPage';
 
 vi.mock('../../services/boards/notoliApiClient', () => ({
   fetchBoard: vi.fn(),
+  fetchSettings: vi.fn(),
   fetchTask: vi.fn(),
   fetchTaskActivity: vi.fn(),
   postTaskComment: vi.fn(),
@@ -49,19 +56,31 @@ const events = [
   },
 ];
 
-function open() {
+function open(route = '/board/2/task/12?list=7', settingsUpdate) {
+  const setAppBarHeader = vi.fn();
   renderWithProviders(
     <Routes>
       <Route
         path="/board/:boardId/task/:taskId"
-        element={<TaskPage active onPageReady={vi.fn()} setAppBarHeader={vi.fn()} />}
+        element={
+          <TaskPage
+            active
+            onPageReady={vi.fn()}
+            setAppBarHeader={setAppBarHeader}
+            settingsUpdate={settingsUpdate}
+          />
+        }
       />
+      <Route path="/board/2/list/7" element={<p>Checklist</p>} />
+      <Route path="/board/2" element={<p>Board</p>} />
     </Routes>,
-    { routeEntries: ['/board/2/task/12?list=7'] },
+    { routeEntries: [route] },
   );
+  return setAppBarHeader;
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  fetchSettings.mockResolvedValue({ descriptive_task_modal: true });
   fetchBoard.mockResolvedValue({
     id: 2,
     name: 'Studio',
@@ -69,6 +88,54 @@ beforeEach(() => {
   });
   fetchTask.mockResolvedValue(note);
   fetchTaskActivity.mockResolvedValue({ results: events, has_more: false });
+});
+
+test.each([
+  ['?list=7', 'Checklist'],
+  ['', 'Board'],
+])(
+  'a disabled note link returns to its parent without loading details (%s)',
+  async (query, parent) => {
+    const preferences = createDeferred();
+    fetchSettings.mockReturnValueOnce(preferences.promise);
+    open('/board/2/task/12' + query, { preferences: { descriptive_task_modal: true } });
+    expect(fetchTask).not.toHaveBeenCalled();
+    await act(async () => preferences.resolve({ descriptive_task_modal: false }));
+    expect(await screen.findByText(parent)).toBeVisible();
+    expect(fetchTask).not.toHaveBeenCalled();
+    expect(fetchTaskActivity).not.toHaveBeenCalled();
+  },
+);
+
+test('a failed initial settings check keeps note content hidden', async () => {
+  fetchSettings.mockRejectedValue(new Error('Offline'));
+  open();
+  expect(await screen.findByText('Checklist')).toBeVisible();
+  expect(fetchTask).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['window focus', () => fireEvent.focus(window)],
+  ['token rotation', () => rotateSessionTokens({ access: 'new' }, getSessionVersion(), 'refresh')],
+])('an open note respects the updated preference after %s', async (_, refresh) => {
+  startSession({ access: 'old', refresh: 'refresh' });
+  open();
+  await screen.findByRole('heading', { name: note.text });
+  fetchSettings.mockResolvedValue({ descriptive_task_modal: false });
+  act(refresh);
+  expect(await screen.findByText('Checklist')).toBeVisible();
+  expect(screen.queryByText(note.text)).not.toBeInTheDocument();
+});
+
+test.each([
+  [7, 'Print prep'],
+  [9, 'Review'],
+  [99, ''],
+])('uses the originating list for list ID %i', async (id, label) => {
+  fetchTask.mockResolvedValue({ ...note, lists: [...note.lists, { id: 9, name: 'Review' }] });
+  const header = open('/board/2/task/12?list=' + id);
+  expect(await screen.findByRole('heading', { name: note.text })).toBeVisible();
+  expect(header).toHaveBeenLastCalledWith(label);
 });
 
 test('edits the title and description inline and saves drawer fields separately', async () => {

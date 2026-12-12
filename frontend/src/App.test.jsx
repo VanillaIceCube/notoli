@@ -1,5 +1,5 @@
 import App from './App';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { Link, MemoryRouter } from 'react-router';
@@ -313,6 +313,33 @@ describe('real session route lifecycle', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  test('a disabled note redirects to a checklist with the latest preference', async () => {
+    const { startSession } = await import('./services/authentication/sessionState');
+    startSession(credentials);
+    window.history.replaceState({}, '', '/board/1/list/2');
+    let enabled = true;
+    const defaultFetch = fetch.getMockImplementation();
+    fetch.mockImplementation(async (url, options) => {
+      if (url.endsWith('/api/settings/')) return reply({ descriptive_task_modal: enabled });
+      if (url.endsWith('/api/boards/1/')) return reply({ id: 1, name: 'Campout' });
+      if (url.endsWith('/api/lists/2/')) return reply({ id: 2, name: 'At the lake' });
+      if (url.includes('/api/tasks/?list=2')) return reply([{ id: 3, text: 'Book a campsite' }]);
+      return defaultFetch(url, options);
+    });
+    render(<SessionApp />);
+    const title = await screen.findByRole('link', { name: 'View Book a campsite' });
+
+    enabled = false;
+    await userEvent.click(title);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/board/1/list/2');
+      expect(screen.getByText('Book a campsite')).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'View Book a campsite' })).not.toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Add New' }));
+    expect(screen.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
   });
 
   async function submitPendingAuthRequest(page) {

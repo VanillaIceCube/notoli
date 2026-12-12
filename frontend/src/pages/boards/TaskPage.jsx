@@ -76,9 +76,16 @@ export default function TaskPage({ settingsUpdate, ...page }) {
   const { boardId } = useParams();
   const [search] = useSearchParams();
   const listId = search.get('list');
+  const disabled = settings && !settings.descriptive_task_modal;
+  const { onPageReady } = page;
+
+  useEffect(() => {
+    // Retire the previous list so the redirect reloads it with the new preference.
+    if (disabled) onPageReady();
+  }, [disabled, onPageReady]);
 
   if (!settings) return <p role="status">Loading note…</p>;
-  if (!settings.descriptive_task_modal) {
+  if (disabled) {
     return <Navigate replace to={taskReturnPath(boardId, listId)} />;
   }
   return <TaskNote {...page} listId={listId} />;

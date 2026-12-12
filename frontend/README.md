@@ -88,11 +88,13 @@ Board management lives in the right sidebar. Open the Board list, use a board ro
 
 #### Tasks
 
-By default, tapping a task title toggles completion. Turn on **Settings → Views → Descriptive Tasks** to open the editable details when tapping a title. The checkbox toggles completion in either mode. **Add New** and **Rename** work inline. Enabling the modal also provides a **Details** button during quick add.
+By default, tapping a task title toggles completion and the note icon opens its page. With **Settings → Views → Descriptive Tasks** enabled, the title links directly to the page and **Details** is also available during quick add. The checkbox, inline rename, and reorder controls keep their usual behavior.
 
-In the modal, Title and Description each have their own row. Assignee and Priority share the next row, followed by Status and Due date. Priority starts unset and can be Low, Medium, or High. In the due-date calendar, open the month or year menu to navigate, then choose a day to set the due date. The footer offers Today and Clear date. On existing tasks, text saves when the field loses focus and selections save immediately. Expand **Ticket Record** for the ticket ID, board, lists, and the people and calendar dates associated with creation, the latest update, and closure.
+Use the pencil to edit the title. The description saves when you leave the field. Open **Details** to change the assignee, priority, status or due date and see the Ticket Record. Changes to these fields save immediately. The drawer opens from the right on desktop and from the bottom on phones.
 
-Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The API also supports `In Progress`.
+**Activity log** shows dated comments and expanded changes, including edits from MCP. Filter by Comments or Field changes. The timeline checks for new entries while open and keeps your draft as updates arrive. **Load earlier activity** retrieves older entries.
+
+Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The page displays `Complete` as **Done**. **Not Started**, **In Progress** and **Blocked** are open. **Done** and **Cancelled** are checked and follow your auto-hide setting.
 
 Authentication and notification requests live in `src/services/authentication/authApiClient.js` and `src/services/notifications/notificationApiClient.js`. The board, list and task client `src/services/boards/notoliApiClient.js` uses `/api/tasks/` with the `text` field.
 

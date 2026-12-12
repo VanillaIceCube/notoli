@@ -4,6 +4,7 @@ import { use, useState } from 'react';
 import {
   AppBar,
   Box,
+  Button,
   Toolbar,
   Typography,
   IconButton,
@@ -16,7 +17,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
-import { matchBoardPath } from '../../utils/navigation';
+import { matchBoardPath, taskReturnPath } from '../../utils/navigation';
 import { logout } from '../../services/http/requestClient';
 import NotificationsMenu from './NotificationsMenu';
 
@@ -35,30 +36,31 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
   const profileSecondary =
     profileEmail || (profilePrimary === 'username' ? 'username@gmail.com' : null);
   const board = matchBoardPath(location.pathname)?.params;
-  const originList = new URLSearchParams(location.search).get('list');
-  const backToList = board?.taskId && /^[1-9]\d*$/.test(originList);
+  const originList =
+    board?.taskId && appBarHeader && new URLSearchParams(location.search).get('list');
   if (AUTH_PATHS.includes(location.pathname)) return null;
 
   return (
     <Box sx={{ flexGrow: 1 }}>
       <AppBar position="static">
         <Toolbar sx={{ width: '100%', maxWidth: 'sm', mx: 'auto' }}>
-          {(board?.listId || board?.taskId) && (
-            <IconButton
-              size="large"
+          {board?.listId || board?.taskId ? (
+            <Button
               color="inherit"
-              aria-label={backToList ? 'Back to list' : 'back button'}
-              onClick={() => {
-                const path = '/board/' + encodeURIComponent(board.boardId);
-                navigate(backToList ? path + '/list/' + originList : path, { replace: true });
-              }}
+              startIcon={<ChevronLeft />}
+              aria-label={originList ? `Back to list ${appBarHeader}` : 'Back to board'}
+              sx={{ minWidth: 0, mr: 'auto', textTransform: 'none' }}
+              onClick={() => navigate(taskReturnPath(board.boardId, originList), { replace: true })}
             >
-              <ChevronLeft />
-            </IconButton>
+              <Typography variant="h6" component="span" noWrap>
+                {appBarHeader || 'Back to board'}
+              </Typography>
+            </Button>
+          ) : (
+            <Typography variant="h6" component="div" noWrap sx={{ flexGrow: 1 }}>
+              {appBarHeader}
+            </Typography>
           )}
-          <Typography variant="h6" component="div" noWrap sx={{ flexGrow: 1 }}>
-            {appBarHeader}
-          </Typography>
           <NotificationsMenu />
           <IconButton
             size="large"

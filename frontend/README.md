@@ -58,7 +58,7 @@ import shows recovery controls for the next page.
 - `/` opens the last accessible board or the first accessible board by ID
 - `/board/:boardId` shows lists for a board
 - `/board/:boardId/list/:listId` shows tasks for a list
-- `/board/:boardId/task/:taskId` opens a note. The optional `?list=:listId` lets the back button return to the originating list.
+- `/board/:boardId/task/:taskId` opens a note when **Descriptive Tasks** is on. With `?list=:listId`, the back button shows the originating list’s name and returns to that list. A link without a list returns to the board.
 - Public auth routes: `/login`, `/register`, `/forgot-password`, `/reset-password?uid=<...>&token=<...>`
 - `/connections/authorize` displays OAuth consent for a pending application request
 - `/connections` lists and revokes Connected Apps (also available in the profile menu)
@@ -89,7 +89,7 @@ Board management lives in the right sidebar. Open the Board list, use a board ro
 
 #### Tasks
 
-By default, tapping a task title toggles completion and the note icon opens its page. With **Settings → Views → Descriptive Tasks** enabled, the title links directly to the page and **Details** is also available during quick add. The checkbox, inline rename, and reorder controls keep their usual behavior.
+By default, tapping a title toggles completion. Note links return to the list or board without opening the note. Turn on **Settings → Views → Descriptive Tasks** to open notes from their titles or shared links and use **Details** during quick add. The checkbox, inline rename and reorder controls work in either mode. Each person on a shared board chooses their own setting.
 
 Use the pencil to edit the title. The description saves when you leave the field. Open **Details** to change the assignee, priority, status or due date and see the Ticket Record. Changes to these fields save immediately. The drawer opens from the right on desktop and from the bottom on phones.
 

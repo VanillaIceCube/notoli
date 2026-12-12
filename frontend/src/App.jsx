@@ -101,7 +101,7 @@ function BoardRoutes({
               {...taskRoute}
               element={
                 <AuthenticatedRoute>
-                  <TaskPage {...page} />
+                  <TaskPage {...page} settingsUpdate={settingsUpdate} />
                 </AuthenticatedRoute>
               }
             />

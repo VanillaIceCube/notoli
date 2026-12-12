@@ -97,6 +97,30 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         )
         self.assertEqual(closed_again.data["completed_by"], self.owner.pk)
 
+    def test_cancelled_closes_and_blocked_reopens(self):
+        for status, closed in (
+            ("Blocked", False),
+            ("Cancelled", True),
+            ("Blocked", False),
+        ):
+            response = self.client.patch(
+                self.task_url, {"status": status}, format="json"
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data["status"], status)
+            self.assertEqual(bool(response.data["completed_at"]), closed)
+            self.assertEqual(
+                response.data["completed_by"], self.collaborator.pk if closed else None
+            )
+            for state in ("open", "closed"):
+                tasks = self.client.get(
+                    "/api/tasks/", {"list": self.list.pk, "status": state}
+                ).data
+                self.assertEqual(
+                    any(item["id"] == self.task.pk for item in tasks),
+                    closed == (state == "closed"),
+                )
+
     def test_completed_on_creation_and_previously_unattributed_completions(self):
         created = self.client.post(
             "/api/tasks/",

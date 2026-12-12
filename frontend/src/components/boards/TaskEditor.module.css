@@ -1,6 +1,5 @@
 .paper:global(.MuiDialog-paper) {
   --gutter: clamp(16px, 4vw, 25px);
-  --rule: var(--dialog-rule);
   box-sizing: border-box;
   width: min(490px, calc(100% - 28px));
   max-width: calc(100% - 28px);
@@ -19,7 +18,7 @@
 }
 
 .header,
-.toggle {
+.recordTitle {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -28,7 +27,7 @@
 .header {
   margin-inline: var(--gutter);
   padding: 13px 0 8px;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--dialog-rule);
 }
 
 .paper .title {
@@ -38,17 +37,13 @@
   letter-spacing: -0.025em;
 }
 
-.feedback {
-  margin-left: auto;
-  font-size: 0.8rem;
-}
-
 .paper .close {
   color: inherit;
+  margin-left: auto;
   margin-right: -6px;
 }
 
-.paper .content {
+.paper > .content {
   min-height: 0;
   padding: 0 var(--gutter) 20px;
   overscroll-behavior: contain;
@@ -57,7 +52,7 @@
 .row,
 .paired {
   padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--dialog-rule);
 }
 
 .paired {
@@ -71,7 +66,13 @@
 }
 
 .content .field :global(.MuiFormLabel-root) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   align-self: start;
+  & svg {
+    font-size: 1rem;
+  }
   margin-bottom: 5px;
   color: var(--surface-text);
   font-size: 0.85rem;
@@ -114,49 +115,17 @@
 }
 
 .record {
-  border: 1px solid var(--rule);
+  border: 1px solid var(--dialog-rule);
   border-radius: 9px;
   margin-top: 14px;
 }
 
-.toggle {
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: inherit;
-  color: inherit;
-  background: transparent;
-  font: inherit;
+.recordTitle {
+  margin: 0;
+  padding: 10px 12px;
   font-size: 0.92rem;
   font-weight: 650;
-  cursor: pointer;
-  text-align: left;
 }
-
-.toggle:hover {
-  background: color-mix(in srgb, var(--surface-text) 6%, transparent);
-}
-
-.toggle:focus-visible {
-  outline: 2px solid var(--surface-text);
-  outline-offset: 2px;
-}
-
-.chevron {
-  margin-left: auto;
-}
-
-.toggle[aria-expanded='true'] .chevron {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .toggle .chevron {
-    transition: transform 220ms ease-in-out;
-  }
-}
-
 .facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -168,7 +137,7 @@
 .facts div {
   min-width: 0;
   padding: 7px 0;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--dialog-rule);
 }
 
 .facts > div:first-child {
@@ -186,9 +155,11 @@
   overflow-wrap: anywhere;
 }
 
-.paper .actions {
+.actions {
+  display: flex;
+  justify-content: flex-end;
   gap: 8px;
-  padding: 0 var(--gutter) 16px;
+  margin-top: 16px;
 }
 
 .actions button {
@@ -199,6 +170,9 @@
 }
 
 @media (max-width: 360px) {
+  .paired:has(:global(.MuiPickersOutlinedInput-root)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .paired {
     gap: 8px;
   }
@@ -215,10 +189,6 @@
 @media (pointer: coarse) {
   .paper .close {
     min-width: 44px;
-    min-height: 44px;
-  }
-
-  .toggle {
     min-height: 44px;
   }
 

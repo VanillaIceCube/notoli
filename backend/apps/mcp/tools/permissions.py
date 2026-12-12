@@ -13,7 +13,13 @@ def required_scopes(operation):
         "set_visibility",
     }:
         scopes.append("notoli:settings")
-    if operation in {"add_task", "update_task", "add_board_task", "update_board_task"}:
+    if operation in {
+        "add_task",
+        "update_task",
+        "add_board_task",
+        "update_board_task",
+        "add_task_comment",
+    }:
         scopes.append("notoli:write")
     if operation in {
         "create_board",

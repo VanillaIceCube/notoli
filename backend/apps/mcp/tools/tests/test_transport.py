@@ -117,6 +117,8 @@ class MCPToolTransportTests(TransactionTestCase):
                             "reorder_lists",
                             "list_board_tasks",
                             "get_task",
+                            "get_task_activity",
+                            "add_task_comment",
                             "add_board_task",
                             "update_board_task",
                             "delete_task",
@@ -263,6 +265,7 @@ class MCPToolTransportTests(TransactionTestCase):
                         ),
                     ):
                         details = {
+                            "status": "Blocked",
                             "due_date": "2028-02-29",
                             "assignee": self.user.pk,
                             "priority": "Medium",
@@ -319,17 +322,39 @@ class MCPToolTransportTests(TransactionTestCase):
                         updated["structuredContent"]["completed_by"], self.user.pk
                     )
                     self.assertTrue(updated["structuredContent"]["completed_at"])
-                    saved_task = await invoke(
-                        "get_task",
-                        {"board_id": board_list.board_id, "task_id": task_id},
+                    target = {"board_id": board_list.board_id, "task_id": task_id}
+                    saved_task = await invoke("get_task", target)
+                    note = saved_task["structuredContent"]
+                    self.assertEqual(
+                        note["lists"], [{"id": board_list.pk, "name": board_list.name}]
                     )
                     self.assertEqual(
-                        saved_task["structuredContent"]["completed_by_name"],
+                        note["url"],
+                        f"{settings.FRONTEND_BASE_URL}/board/{board_list.board_id}/task/{task_id}",
+                    )
+                    self.assertEqual(
+                        updated["structuredContent"]["url"],
+                        f"{note['url']}?list={board_list.pk}",
+                    )
+                    posted = await invoke(
+                        "add_task_comment", {**target, "body": "Ready for review"}
+                    )
+                    self.assertFalse(posted.get("isError"), posted)
+                    feed = await invoke("get_task_activity", target)
+                    self.assertFalse(feed.get("isError"), feed)
+                    events = feed["structuredContent"]["results"]
+                    self.assertEqual(
+                        [event["kind"] for event in events],
+                        ["created", "change", "comment"],
+                    )
+                    self.assertEqual(events[1]["changes"]["status"]["to"], "Complete")
+                    self.assertEqual(events[2]["id"], posted["structuredContent"]["id"])
+                    self.assertEqual(events[2]["body"], "Ready for review")
+                    self.assertEqual(
+                        note["completed_by_name"],
                         updated["structuredContent"]["completed_by_name"],
                     )
-                    self.assertTrue(
-                        saved_task["structuredContent"]["completed_by_name"]
-                    )
+                    self.assertTrue(note["completed_by_name"])
                     invalid = await invoke(
                         "get_tasks", {"list_id": board_list.pk, "limit": 101}
                     )

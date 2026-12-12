@@ -1,8 +1,6 @@
 from django.conf import settings
 from django.db import models
 
-from apps.tasks.models import Board, List, Task
-
 
 class Notification(models.Model):
     EVENT_COLLABORATOR_ADDED = "collaborator_added"
@@ -43,7 +41,7 @@ class Notification(models.Model):
         related_name="sent_notifications",
     )
     board = models.ForeignKey(
-        Board,
+        "notes.Board",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
@@ -51,14 +49,14 @@ class Notification(models.Model):
     )
     board_name = models.CharField(max_length=255, blank=True)
     list = models.ForeignKey(
-        List,
+        "notes.List",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="notifications",
     )
     task = models.ForeignKey(
-        Task,
+        "notes.Task",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

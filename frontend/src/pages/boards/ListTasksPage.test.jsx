@@ -37,7 +37,12 @@ vi.mock('../../services/boards/notoliApiClient', () => ({
 }));
 function LocationDisplay() {
   const location = useLocation();
-  return <div data-testid="location">{location.pathname}</div>;
+  return (
+    <div data-testid="location">
+      {location.pathname}
+      {location.search}
+    </div>
+  );
 }
 async function renderTaskPage(routeEntries = ['/board/1/list/5']) {
   const setAppBarHeader = vi.fn();
@@ -59,7 +64,7 @@ async function renderTaskPage(routeEntries = ['/board/1/list/5']) {
     setAppBarHeader,
   };
 }
-function renderWithTaskModal() {
+function renderWithDescriptiveTasks() {
   fetchSettings.mockResolvedValue({ auto_hide_timing: 'off', descriptive_task_modal: true });
   return renderTaskPage();
 }
@@ -80,7 +85,7 @@ function setMobilePullViewport() {
 }
 describe('ListTasksPage', () => {
   // Load the lazy dialog before timed assertions so each test can run in isolation.
-  beforeAll(() => import('../../components/boards/TaskDetailsDialog'));
+  beforeAll(() => import('../../components/boards/TaskEditor'));
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -337,8 +342,8 @@ describe('ListTasksPage', () => {
     await act(async () =>
       settings.resolve({ auto_hide_timing: 'off', descriptive_task_modal: true }),
     );
-    await user.click(await screen.findByRole('button', { name: 'View test_task_01' }));
-    expect(await screen.findByRole('dialog', { name: 'Task details' })).toBeVisible();
+    await user.click(await screen.findByRole('link', { name: 'View test_task_01' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/board/1/task/101?list=5');
     expect(updateTask).not.toHaveBeenCalled();
   });
 
@@ -352,32 +357,19 @@ describe('ListTasksPage', () => {
     fetchSettings.mockReturnValueOnce(refreshing.promise);
     const preferences = { auto_hide_timing: 'off', descriptive_task_modal: true };
     rerender(<ListTasksPage setAppBarHeader={setAppBarHeader} settingsUpdate={{ preferences }} />);
-    await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
-    expect(await screen.findByRole('dialog', { name: 'Task details' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'View test_task_01' })).toHaveTextContent(
+      'test_task_01',
+    );
     expect(updateTask).not.toHaveBeenCalled();
     await act(async () => refreshing.resolve(preferences));
   });
 
-  test('enabling the modal opens task details in place without changing completion', async () => {
-    await renderWithTaskModal();
-    const locationBefore = screen.getByTestId('location').textContent;
-    await userEvent.click(await screen.findByText('test_task_01'));
-    const detail = await screen.findByRole('dialog', { name: 'Task details' });
-    const dueDate = within(detail).getByRole('group', { name: 'Due date' });
-    expect(within(dueDate).getByRole('spinbutton', { name: 'Month' })).not.toHaveAttribute(
-      'aria-valuenow',
-    );
-    expect(within(detail).getByRole('combobox', { name: 'Priority' })).toHaveTextContent(
-      'No priority',
-    );
-    expect(within(detail).getByText('Unassigned')).toBeVisible();
-    expect(within(detail).queryByText('Closed by')).not.toBeInTheDocument();
-    expect(within(detail).getByRole('textbox', { name: /title/i })).toHaveValue('test_task_01');
-    expect(within(detail).getByRole('button', { name: 'Ticket Record' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(screen.getByTestId('location')).toHaveTextContent(locationBefore);
+  test('the default checklist has a separate note link alongside quick completion', async () => {
+    await renderTaskPage();
+    const link = screen.getByRole('link', { name: 'View test_task_01' });
+    expect(link).toHaveAttribute('href', '/board/1/task/101?list=5');
+    await userEvent.click(link);
+    expect(screen.getByTestId('location')).toHaveTextContent('/board/1/task/101?list=5');
     expect(updateTask).not.toHaveBeenCalled();
   });
   test('when reorder mode is opened, it shows drag handles and hides task actions and add', async () => {
@@ -549,50 +541,33 @@ describe('ListTasksPage', () => {
         due_date: '2028-02-29',
       },
     ]);
-    await renderWithTaskModal();
+    await renderWithDescriptiveTasks();
     const titles = within(screen.getByTestId('task-list'))
-      .getAllByRole('button', { name: /^view /i })
+      .getAllByRole('link', { name: /^view /i })
       .map((row) => row.getAttribute('aria-label'));
     expect(titles).toEqual(['View Someday', 'View Scheduled']);
-    const scheduled = screen.getByRole('button', { name: 'View Scheduled' });
+    const scheduled = screen.getByRole('link', { name: 'View Scheduled' });
     expect(scheduled).toHaveTextContent(/^Scheduled$/);
     expect(screen.queryByText('Lee Mason')).not.toBeInTheDocument();
-    await userEvent.click(scheduled);
-    const detail = await screen.findByRole('dialog', { name: 'Task details' });
-    expect(within(detail).getByText('Lee Mason')).toBeVisible();
-    const dueDate = within(detail).getByRole('group', { name: 'Due date' });
-    expect(within(dueDate).getByRole('spinbutton', { name: 'Month' })).toHaveTextContent('02');
-    expect(within(dueDate).getByRole('spinbutton', { name: 'Day' })).toHaveTextContent('29');
-    expect(within(dueDate).getByRole('spinbutton', { name: 'Year' })).toHaveTextContent('2028');
-    expect(within(detail).queryByLabelText('Due time')).not.toBeInTheDocument();
-    await userEvent.click(within(detail).getByRole('button', { name: 'Close' }));
+    expect(scheduled).toHaveAttribute('href', '/board/1/task/102?list=5');
     await userEvent.click(screen.getByRole('button', { name: 'Task actions for Scheduled' }));
     const menu = within(screen.getByRole('menu'));
     expect(menu.getByRole('menuitem', { name: 'Reorder' })).toBeVisible();
     expect(menu.queryByRole('menuitem', { name: 'Sort by due date' })).not.toBeInTheDocument();
   });
 
-  test('creates with details and saves individual dropdown and text edits in place', async () => {
+  test('creates a note with detailed fields and links the new row to its page', async () => {
     const members = [
       { id: 4, display_name: 'Alex' },
       { id: 8, display_name: 'Lee Mason' },
     ];
     fetchBoardApi.mockResolvedValue({ ...boardFixtures[0], eligible_assignees: members });
-    let saved = { id: 110, status: 'Not Started' };
-    function persist(fields) {
-      saved = { ...saved, ...fields };
-      return Promise.resolve({
-        ...saved,
-        assignee_name: members.find((m) => m.id === saved.assignee)?.display_name ?? null,
-      });
-    }
-    createTask.mockImplementationOnce((_list, fields) => persist(fields));
-    updateTask.mockImplementation((_id, fields) => persist(fields));
+    createTask.mockResolvedValueOnce({ id: 110, text: 'Review draft', status: 'Not Started' });
     const choose = async (label, name) => {
       await userEvent.click(screen.getByRole('combobox', { name: label }));
       await userEvent.click(screen.getByRole('option', { name }));
     };
-    await renderWithTaskModal();
+    await renderWithDescriptiveTasks();
     await userEvent.click(screen.getByRole('button', { name: /add new/i }));
     await userEvent.type(screen.getByPlaceholderText(/new task/i), 'Review draft');
     await userEvent.click(screen.getByRole('button', { name: 'Details' }));
@@ -617,112 +592,10 @@ describe('ListTasksPage', () => {
       assignee: 8,
       priority: 'High',
     });
-    await userEvent.click(screen.getByRole('button', { name: 'View Review draft' }));
-    const savedDueDate = screen.getByRole('group', { name: 'Due date' });
-    expect(within(savedDueDate).getByRole('spinbutton', { name: 'Day' })).toHaveAttribute(
-      'aria-valuenow',
-      '1',
+    expect(await screen.findByRole('link', { name: 'View Review draft' })).toHaveAttribute(
+      'href',
+      '/board/1/task/110?list=5',
     );
-    expect(screen.getByRole('combobox', { name: 'Priority' })).toHaveTextContent('High');
-    await choose('Priority', 'Medium');
-    expect(updateTask).toHaveBeenLastCalledWith(110, { priority: 'Medium' });
-    await choose('Priority', 'No priority');
-    expect(updateTask).toHaveBeenLastCalledWith(110, { priority: null });
-    await choose('Assignee', 'Alex');
-    expect(updateTask).toHaveBeenLastCalledWith(110, { assignee: 4 });
-    await choose('Status', 'In Progress');
-    expect(updateTask).toHaveBeenLastCalledWith(110, { status: 'In Progress' });
-    await choose('Assignee', 'Unassigned');
-    expect(updateTask).toHaveBeenLastCalledWith(110, { assignee: null });
-    await userEvent.clear(screen.getByLabelText('Description'));
-    await userEvent.tab();
-    expect(updateTask).toHaveBeenLastCalledWith(110, { description: '' });
-    await userEvent.click(screen.getByRole('button', { name: 'Open due date calendar' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
-    await waitFor(() => expect(updateTask).toHaveBeenLastCalledWith(110, { due_date: null }));
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  test('keeps a second selection in order while saving and waits before closing', async () => {
-    const original = { ...taskFixtures[0], status: 'Not Started' };
-    fetchTasks.mockResolvedValue([original]);
-    const first = createDeferred(),
-      second = createDeferred();
-    updateTask.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    await renderWithTaskModal();
-    await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
-    const select = await screen.findByRole('combobox', { name: 'Status' });
-    await userEvent.click(select);
-    await userEvent.click(screen.getByRole('option', { name: 'In Progress' }));
-    await userEvent.click(select);
-    await userEvent.click(screen.getByRole('option', { name: 'Not Started' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(updateTask).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('dialog')).toBeVisible();
-    await act(async () => first.resolve({ ...original, status: 'In Progress' }));
-    expect(updateTask).toHaveBeenLastCalledWith(original.id, { status: 'Not Started' });
-    await act(async () => second.resolve(original));
-    expect(updateTask).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  test('shows the current assignment and roster after a member is removed', async () => {
-    const owner = { id: 1, display_name: 'Owner' };
-    fetchBoardApi.mockResolvedValue({
-      ...boardFixtures[0],
-      eligible_assignees: [owner, { id: 8, display_name: 'Lee Mason' }],
-    });
-    fetchTasks.mockResolvedValue([{ ...taskFixtures[0], assignee: 8, assignee_name: 'Lee Mason' }]);
-    const { unmount } = await renderWithTaskModal();
-    await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
-    expect(await screen.findByRole('combobox', { name: 'Assignee' })).toHaveTextContent(
-      'Lee Mason',
-    );
-    unmount();
-    fetchBoardApi.mockResolvedValue({ ...boardFixtures[0], eligible_assignees: [owner] });
-    fetchTasks.mockResolvedValue([{ ...taskFixtures[0], assignee: null, assignee_name: null }]);
-    await renderTaskPage();
-    await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
-    const assignee = screen.getByRole('combobox', { name: 'Assignee' });
-    expect(assignee).toHaveTextContent('Unassigned');
-    await userEvent.click(assignee);
-    expect(screen.getAllByRole('option')).toHaveLength(2);
-    expect(screen.getByRole('option', { name: 'Owner' })).toBeVisible();
-  });
-
-  test('refreshes the roster on open and can discard a rejected assignment', async () => {
-    await renderWithTaskModal();
-    fetchBoardApi.mockResolvedValue({
-      ...boardFixtures[0],
-      eligible_assignees: [{ id: 8, display_name: 'Lee Mason' }],
-    });
-    await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
-    updateTask.mockRejectedValueOnce(new Error('Choose a member of this board.'));
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Assignee' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Lee Mason' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a member of this board.');
-    expect(screen.getByLabelText(/title/i)).toHaveValue('test_task_01');
-    await userEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
-    expect(screen.getByRole('combobox', { name: 'Assignee' })).toHaveTextContent('Unassigned');
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  test('refreshes the open ticket record when a pending completion is confirmed', async () => {
-    const task = taskFixtures[0];
-    fetchTasks.mockResolvedValue([task]);
-    const pending = createDeferred();
-    updateTask.mockReturnValueOnce(pending.promise);
-    await renderWithTaskModal();
-    await userEvent.click(screen.getByRole('checkbox', { name: /mark test_task_01 complete/i }));
-    await userEvent.click(screen.getByRole('button', { name: 'View test_task_01' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Ticket Record' }));
-
-    await act(async () => {
-      pending.resolve({ ...task, status: 'Complete', completed_by_name: 'Maya Lane' });
-    });
-    expect(screen.getByRole('definition', { name: 'Closed by' })).toHaveTextContent('Maya Lane');
   });
 
   test('when create fails, it shows an error message', async () => {

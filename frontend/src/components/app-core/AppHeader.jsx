@@ -35,20 +35,23 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
   const profileSecondary =
     profileEmail || (profilePrimary === 'username' ? 'username@gmail.com' : null);
   const board = matchBoardPath(location.pathname)?.params;
+  const originList = new URLSearchParams(location.search).get('list');
+  const backToList = board?.taskId && /^[1-9]\d*$/.test(originList);
   if (AUTH_PATHS.includes(location.pathname)) return null;
 
   return (
     <Box sx={{ flexGrow: 1 }}>
       <AppBar position="static">
         <Toolbar sx={{ width: '100%', maxWidth: 'sm', mx: 'auto' }}>
-          {board?.listId && (
+          {(board?.listId || board?.taskId) && (
             <IconButton
               size="large"
               color="inherit"
-              aria-label="back button"
-              onClick={() =>
-                navigate('/board/' + encodeURIComponent(board.boardId), { replace: true })
-              }
+              aria-label={backToList ? 'Back to list' : 'back button'}
+              onClick={() => {
+                const path = '/board/' + encodeURIComponent(board.boardId);
+                navigate(backToList ? path + '/list/' + originList : path, { replace: true });
+              }}
             >
               <ChevronLeft />
             </IconButton>

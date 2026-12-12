@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 
 from apps.notifications.services import display_name
+from apps.tasks.serializers import COMMENT_MAX_LENGTH
 
 
 def task_result(task, list_id):
@@ -33,8 +34,8 @@ def task_result(task, list_id):
         else None,
         "completed_at": task.completed_at.isoformat() if task.completed_at else None,
         "updated_at": task.updated_at.isoformat(),
-        "url": f"{settings.FRONTEND_BASE_URL.rstrip('/')}/board/{task.board_id}"
-        + (f"/list/{list_id}" if list_id is not None else ""),
+        "url": f"{settings.FRONTEND_BASE_URL.rstrip('/')}/board/{task.board_id}/task/{task.pk}"
+        + (f"?list={list_id}" if list_id is not None else ""),
     }
 
 
@@ -66,12 +67,19 @@ def bounded_result(value, *, mutation=False, maximum=MAX_RESULT_BYTES, shrink=Tr
         nodes = 0
         truncated = bool(value.get("truncated", False))
 
-        def trim(item, depth=0):
+        def trim(item, depth=0, field=None):
             nonlocal nodes, truncated
             nodes += 1
             if nodes > MAX_NODES or depth > MAX_DEPTH:
                 raise ResultLimitExceeded()
             if isinstance(item, str):
+                # A valid comment can exceed 4 KiB in UTF-8. Try it whole first.
+                if (
+                    field == "body"
+                    and len(item) <= COMMENT_MAX_LENGTH
+                    and text_limit == MAX_TEXT_BYTES
+                ):
+                    return item
                 # Slice before encoding so oversized database text cannot create
                 # a second unbounded temporary string during representation.
                 clipped = (
@@ -84,7 +92,7 @@ def bounded_result(value, *, mutation=False, maximum=MAX_RESULT_BYTES, shrink=Tr
             if isinstance(item, dict):
                 if len(item) > 32:
                     raise ResultLimitExceeded()
-                return {key: trim(child, depth + 1) for key, child in item.items()}
+                return {key: trim(child, depth + 1, key) for key, child in item.items()}
             if isinstance(item, (list, tuple)):
                 if len(item) > 1000:
                     raise ResultLimitExceeded()

@@ -4,7 +4,7 @@ from rest_framework import serializers
 from apps.notifications.services import display_name
 
 from . import services
-from .models import Board, List, Task
+from .models import Board, List, Task, TaskActivity
 
 User = get_user_model()
 
@@ -69,6 +69,42 @@ class TaskListSummarySerializer(serializers.ModelSerializer):
     class Meta:
         model = List
         fields = ("id", "name")
+
+
+class TaskActivitySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TaskActivity
+        fields = (
+            "id",
+            "kind",
+            "actor",
+            "actor_name",
+            "source",
+            "created_at",
+            "changes",
+            "body",
+        )
+        read_only_fields = fields
+
+
+COMMENT_MAX_LENGTH = 2000
+
+
+class CommentSerializer(serializers.Serializer):
+    body = serializers.CharField(max_length=COMMENT_MAX_LENGTH)
+
+
+class ActivityPageSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(
+        choices=("all", "comments", "history", "status"), default="all"
+    )
+    before = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    after = serializers.IntegerField(min_value=0, max_value=2**63 - 1, required=False)
+
+    def validate(self, attrs):
+        if "before" in attrs and "after" in attrs:
+            raise serializers.ValidationError("Choose one activity cursor.")
+        return attrs
 
 
 class TaskSerializer(serializers.ModelSerializer):

@@ -36,9 +36,9 @@ When someone edits task text, `ListTasksPage.jsx` calls `updateTask` in `notoliA
 | `src/components/boards/` | Reusable pieces inside board and list pages, including the page shell, inline editor, row menu and sortable rows. |
 | `src/pages/authentication/` | Route-level login, registration and recovery screens. Register new route paths in `App.jsx`. |
 | `src/pages/connections/` | Connected Apps, OAuth consent and signed-in action approvals. |
-| `src/pages/boards/` | Route-level list and task views. `BoardListsPage.jsx` lists a board's lists and `ListTasksPage.jsx` edits tasks within a list. |
+| `src/pages/boards/` | Route-level list and task views. `BoardListsPage.jsx` lists a board's lists and `ListTasksPage.jsx` owns quick checklist actions. `TaskPage.jsx` handles inline title and description edits, shows `TaskActivity` and opens task properties in a drawer. The drawer and create dialog share the fields in `TaskEditor.jsx`. |
 | `src/hooks/authentication/` | Reactive session access and guards for account or route changes. |
-| `src/hooks/boards/` | The current session's board list and task visibility. |
+| `src/hooks/boards/` | The current session's board list, board details and task visibility. The checklist and note page use `useBoardDetails` to refresh eligible assignees when an editor opens. |
 | `src/hooks/gestures/` | Shared touch recognition for the navigation drawer and page refresh. The drawer and refresh indicator render feedback in `src/components/app-core/`. |
 | `src/hooks/notifications/` | Notification loading and state. Put its HTTP calls under `src/services/notifications/`. |
 | `src/services/authentication/` | Auth requests, post-login return paths for connected apps, and browser session storage. |
@@ -72,7 +72,7 @@ Start at [`triage.run`](../backend/apps/feedback/triage.py) to follow a publishe
 | `apps/` | Django domain packages. In each model-owning app, put the schema in `models.py`, migrations under that app's `migrations/` and behavior regressions under its `tests/`. REST apps keep routes in `urls.py`, request and response shapes in `serializers.py`, and HTTP handling in `views.py`. |
 | `apps/authentication/` | Custom user model, admin registration, registration and onboarding, JWT login and recovery. Keep schema history in `migrations/` and account, onboarding and recovery flows under `tests/`. |
 | `apps/settings/` | Per-account settings API and completed-task timing. Board and list visibility uses the same actor-scoped services in `apps/tasks/` as MCP. |
-| `apps/tasks/` | Board, List, Task and ordered ListTask relationships. Put membership, sharing, ordering, mutations and activity rules used by both REST and MCP in `services.py`. `signals.py` enforces the board boundary on list/task membership changes. Put schema changes in `migrations/` and regressions for access, ordering or the relevant resource in `tests/`. |
+| `apps/tasks/` | Board, List, Task, ordered ListTask relationships and task activity. `activity.py` records field and membership changes within their owning write transactions. Put membership, sharing, ordering, mutations and activity rules used by both REST and MCP in `services.py`. `signals.py` enforces the board boundary on list/task membership changes. Put schema changes in `migrations/` and regressions for access, ordering or the relevant resource in `tests/`. |
 | `apps/notifications/` | Recipient-scoped notifications. `services.py` handles creation, recipient selection and read/clear operations. Put schema changes in `migrations/` and API, event delivery or bulk-operation tests in `tests/`. |
 | `apps/feedback/` | `services.py` handles public submissions from REST and MCP. `publishing.py` publishes and recovers GitHub issues. `tasks.py` queues and retries work. `triage.py` applies a saved or new classification to the report and its related issues. Put behavior tests in `tests/`. |
 | `apps/mcp/` | The MCP guide and packages for the shared framework, Notoli's connector behavior and ChatGPT listing. Use the locations below. |

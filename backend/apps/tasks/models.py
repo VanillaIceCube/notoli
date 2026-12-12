@@ -1,9 +1,12 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, router, transaction
 from django.db.models import Max, Q
 from django.utils import timezone
+
+from .activity import TaskActivity as TaskActivity
+from .activity import record_task_save, record_unassignments
 
 
 class BoardQuerySet(models.QuerySet):
@@ -61,7 +64,7 @@ class Board(models.Model):
     def clear_ineligible_assignments(
         self, member_ids=None, *, actor=None, collaborator_ids=None
     ):
-        assigned = self.tasks.filter(assignee__isnull=False)
+        assigned = self.tasks.all()
         if member_ids is not None:
             assigned = assigned.filter(assignee_id__in=member_ids)
         assigned.exclude(
@@ -124,21 +127,34 @@ class TaskPriority(models.TextChoices):
     HIGH = "High"
 
 
+class TaskStatus(models.TextChoices):
+    NOT_STARTED = "Not Started"
+    IN_PROGRESS = "In Progress"
+    BLOCKED = "Blocked"
+    COMPLETE = "Complete", "Done"
+    CANCELLED = "Cancelled"
+
+
 class TaskQuerySet(models.QuerySet):
     def unassign(self, *, actor=None):
-        return self.update(assignee=None, updated_by=actor, updated_at=timezone.now())
+        with transaction.atomic(using=self.db):
+            assigned = (
+                self.filter(assignee__isnull=False)
+                .select_for_update()
+                .select_related("assignee")
+                .order_by("pk")
+            )
+            record_unassignments(assigned, actor, self.db)
+            return (
+                self.model.objects.using(self.db)
+                .filter(pk__in=[task.pk for task in assigned])
+                .update(assignee=None, updated_by=actor, updated_at=timezone.now())
+            )
 
 
 # A task can belong to multiple lists on its board.
 class Task(models.Model):
-    STATUS_NOT_STARTED = "Not Started"
-    STATUS_IN_PROGRESS = "In Progress"
-    STATUS_COMPLETE = "Complete"
-    STATUS_CHOICES = [
-        (STATUS_NOT_STARTED, "Not Started"),
-        (STATUS_IN_PROGRESS, "In Progress"),
-        (STATUS_COMPLETE, "Complete"),
-    ]
+    CLOSED_STATUSES = (TaskStatus.COMPLETE, TaskStatus.CANCELLED)
 
     # Attributes
     text = models.CharField(max_length=255)
@@ -156,8 +172,8 @@ class Task(models.Model):
     )
     status = models.CharField(
         max_length=20,
-        choices=STATUS_CHOICES,
-        default=STATUS_NOT_STARTED,
+        choices=TaskStatus.choices,
+        default=TaskStatus.NOT_STARTED,
     )
 
     # Scope
@@ -192,23 +208,36 @@ class Task(models.Model):
             if not self.board.eligible_assignees().filter(pk=self.assignee_id).exists():
                 raise ValidationError({"assignee": "Choose a member of this board."})
 
-    def save(self, *args, actor=None, **kwargs):
-        fields = kwargs.get("update_fields")
-        if fields is not None and not fields:
-            return super().save(*args, **kwargs)
+    def save(
+        self, *, actor=None, source="member", using=None, update_fields=None, **kwargs
+    ):
+        if update_fields is not None:
+            if not update_fields:
+                return
+            update_fields = {*update_fields, "updated_by", "updated_at"}
         self.updated_by = actor
-        if fields is not None:
-            fields = kwargs["update_fields"] = {*fields, "updated_by", "updated_at"}
-        if fields is None or "status" in fields:
-            if self.status != self.STATUS_COMPLETE:
+        if update_fields is None or "status" in update_fields:
+            if self.status not in self.CLOSED_STATUSES:
                 self.completed_at = None
                 self.completed_by = None
             elif self.completed_at is None:
                 self.completed_at = timezone.now()
                 self.completed_by = actor
-            if fields is not None:
-                fields.update(("completed_at", "completed_by"))
-        return super().save(*args, **kwargs)
+            if update_fields is not None:
+                update_fields.update(("completed_at", "completed_by"))
+
+        using = using or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            previous = None
+            if self.pk is not None:
+                previous = (
+                    Task.objects.using(using)
+                    .select_for_update()
+                    .filter(pk=self.pk)
+                    .first()
+                )
+            super().save(using=using, update_fields=update_fields, **kwargs)
+            record_task_save(self, previous, update_fields, actor, source)
 
     def __str__(self):
         return self.text

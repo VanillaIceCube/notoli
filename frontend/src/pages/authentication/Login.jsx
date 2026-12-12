@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { login } from '../../services/authentication/authApiClient';
 import { isAuthNetworkError } from '../../services/http/apiResponse';
 import { startSession } from '../../services/authentication/sessionState';
-import { connectionReturnTo } from '../../services/authentication/authRedirect';
+import { loginReturnTo } from '../../services/authentication/authRedirect';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
 import AuthForm, { AuthLink } from '../../components/app-core/AuthForm';
 
@@ -16,7 +16,7 @@ export default function Login({ showSnackbar }) {
   const navigate = useNavigate();
   const isCurrentSession = useSessionGuard({ trackLocation: true });
   const location = useLocation();
-  const returnTo = connectionReturnTo(new URLSearchParams(location.search).get('next'));
+  const returnTo = loginReturnTo(new URLSearchParams(location.search).get('next'));
 
   useEffect(() => {
     const raw = sessionStorage.getItem('pendingSnackbar');

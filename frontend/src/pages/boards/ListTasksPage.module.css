@@ -12,15 +12,18 @@
   align-items: center;
   align-self: stretch;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
   color: inherit;
-  text-align: left;
   overflow-wrap: anywhere;
-  cursor: inherit;
 }
 
-.taskTitle:is(button, label) {
+.taskTitle:is(a, label) {
   cursor: pointer;
+}
+
+a.taskTitle {
+  text-decoration: none;
+}
+
+a.taskTitle:hover {
+  text-decoration: underline;
 }

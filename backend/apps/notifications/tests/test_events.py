@@ -5,7 +5,7 @@ from unittest.mock import patch
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.tasks.models import List, Task
+from apps.tasks.models import List, TaskStatus
 
 from ..models import Notification
 from .helpers import NotificationFixture, User
@@ -304,7 +304,7 @@ class NotificationEventTests(NotificationFixture, APITestCase):
         self.client.force_authenticate(user=self.collaborator)
         response = self.client.patch(
             f"/api/tasks/{self.task.id}/",
-            {"status": Task.STATUS_COMPLETE},
+            {"status": TaskStatus.COMPLETE},
             format="json",
         )
 

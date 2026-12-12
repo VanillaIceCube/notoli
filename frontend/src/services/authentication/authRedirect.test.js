@@ -9,6 +9,12 @@ test('pending consent is preserved without decoding its query', () => {
   expect(new URLSearchParams(loginPath(pending).split('?')[1]).get('next')).toBe(pending);
 });
 
+test('a shared note returns to its original list context after sign-in', () => {
+  const note = '/board/12/task/39?list=8';
+  expect(new URLSearchParams(loginPath(note).split('?')[1]).get('next')).toBe(note);
+  expect(connectionReturnTo(note)).toBeNull();
+});
+
 test.each([
   'https://attacker.example/connections',
   '//attacker.example/connections',

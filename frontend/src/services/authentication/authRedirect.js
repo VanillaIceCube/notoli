@@ -15,7 +15,17 @@ export function connectionReturnTo(value) {
   return null;
 }
 
+export function loginReturnTo(value) {
+  if (
+    typeof value === 'string' &&
+    /^\/board\/[1-9]\d*\/task\/[1-9]\d*\/?(?:\?list=[1-9]\d*)?$/.test(value)
+  ) {
+    return value;
+  }
+  return connectionReturnTo(value);
+}
+
 export function loginPath(returnTo) {
-  const destination = connectionReturnTo(returnTo);
+  const destination = loginReturnTo(returnTo);
   return destination ? `/login?next=${encodeURIComponent(destination)}` : '/login';
 }

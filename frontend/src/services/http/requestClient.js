@@ -1,7 +1,4 @@
-import {
-  connectionReturnTo,
-  loginPath as connectionLoginPath,
-} from '../authentication/authRedirect';
+import { loginReturnTo, loginPath as connectionLoginPath } from '../authentication/authRedirect';
 import {
   clearSession,
   getSessionSnapshot,
@@ -87,8 +84,8 @@ function handleUnauthorized(returnTo) {
   }
 
   const pending =
-    connectionReturnTo(returnTo) ||
-    connectionReturnTo(`${window.location?.pathname || ''}${window.location?.search || ''}`);
+    loginReturnTo(returnTo) ||
+    loginReturnTo(`${window.location?.pathname || ''}${window.location?.search || ''}`);
   clearSession();
   redirectToLogin(pending);
 }

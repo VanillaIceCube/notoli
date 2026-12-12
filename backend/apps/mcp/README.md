@@ -68,7 +68,7 @@ establish authorization.
 | `list_lists` | Discover ordered lists in a selected board | read |
 | `get_tasks` | Read ordered tasks, IDs, descriptions, and statuses | read |
 | `add_task` | Add one task to a selected list | read + write |
-| `update_task` | Edit task details or status. `Complete` finishes the task. | read + write |
+| `update_task` | Edit task details or status. `Blocked` is open. `Complete` (Done) and `Cancelled` close the task. | read + write |
 | `get_board_collaborators` | Read a board's owner and paginated collaborators, including IDs and usernames/emails | read |
 | `add_board_collaborator` | Directly add an existing user by exact username/email to a board you own | read + share |
 | `remove_board_collaborator` | Prepare for signed-in approval: Remove a collaborator by their discovered user ID from a board you own | read + share |

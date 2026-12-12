@@ -74,6 +74,14 @@ class TaskToolTests(TestCase):
             status="Complete",
         )
         self.assertEqual(updated["status"], "Complete")
+        history = Task.objects.get(pk=task["id"]).activity.order_by("pk")
+        self.assertEqual(
+            list(history.values_list("kind", "source", "actor_id")),
+            [("created", "mcp", self.user.pk), ("change", "mcp", self.user.pk)],
+        )
+        self.assertEqual(
+            history.last().changes["status"], {"from": "Not Started", "to": "Complete"}
+        )
         self.assertEqual(
             self.call("get_tasks", list_id=self.board_list.pk, limit=50, offset=0)[
                 "results"

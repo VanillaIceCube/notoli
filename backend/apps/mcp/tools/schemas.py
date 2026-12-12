@@ -6,6 +6,8 @@ from typing_extensions import NotRequired, TypedDict
 from apps.settings.models import Settings
 from apps.tasks.models import TaskPriority
 
+TaskStatus = Literal["Not Started", "In Progress", "Blocked", "Complete", "Cancelled"]
+
 
 class ResultMetadata(TypedDict, total=False):
     truncated: bool
@@ -61,7 +63,7 @@ class Task(ResultMetadata):
     completed_by: NotRequired[int | None]
     completed_by_name: NotRequired[str | None]
     completed_at: NotRequired[str | None]
-    status: Literal["Not Started", "In Progress", "Complete"]
+    status: TaskStatus
     updated_at: str
     url: str
 

@@ -34,6 +34,7 @@ from .schemas import (
     OrderResult,
     Task,
     TaskPage,
+    TaskStatus,
     VisibilityItem,
     VisibilityPage,
 )
@@ -60,7 +61,7 @@ TaskStatusFilter = Annotated[
     Field(
         description=(
             "open_or_recent includes open tasks and tasks updated in the past 24 hours. "
-            "open includes Not Started and In Progress. closed includes every Complete task. "
+            "open includes Not Started, In Progress and Blocked. closed includes Complete and Cancelled. "
             "all includes the full history."
         )
     ),
@@ -341,7 +342,7 @@ def create_server():
         task_id: ID,
         text: Title | None = None,
         description: Description | None = None,
-        status: Literal["Not Started", "In Progress", "Complete"] | None = None,
+        status: TaskStatus | None = None,
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
         priority: TaskPriority | None | MISSING = MISSING,
@@ -637,7 +638,7 @@ def create_server():
         task_id: ID,
         text: Title | None = None,
         description: Description | None = None,
-        status: Literal["Not Started", "In Progress", "Complete"] | None = None,
+        status: TaskStatus | None = None,
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
         priority: TaskPriority | None | MISSING = MISSING,

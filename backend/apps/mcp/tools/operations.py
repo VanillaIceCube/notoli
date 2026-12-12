@@ -160,7 +160,7 @@ def _update_list(actor, *, list_id, **arguments):
 
 def _delete_list(actor, *, list_id):
     board_list = accessible_list(actor, list_id)
-    tasks.delete_list(actor, board_list)
+    tasks.delete_list(actor, board_list, source="mcp")
     return {"id": list_id, "action": "deleted"}
 
 
@@ -172,13 +172,13 @@ def _reorder_lists(actor, *, board_id, ordered_ids):
 
 def _create_task_record(actor, fields):
     validated = _validated_fields(TaskSerializer, actor, fields)
-    return tasks.create_task(actor, validated)
+    return tasks.create_task(actor, validated, source="mcp")
 
 
 def _edit_task_record(actor, task, arguments):
     fields = _changed_fields(arguments, TASK_UPDATE_FIELDS, NULLABLE_TASK_FIELDS)
     validated = _validated_fields(TaskSerializer, actor, fields, task)
-    return tasks.update_task(actor, validated, task)
+    return tasks.update_task(actor, validated, task, source="mcp")
 
 
 def _add_task(actor, *, list_id, **arguments):
@@ -229,7 +229,9 @@ def _attach_task(actor, *, list_id, task_id):
     board_list = accessible_list(actor, list_id)
     task = task_for(actor, board_list.board_id, task_id)
     fields = _validated_fields(TaskSerializer, actor, {"list": board_list.pk}, task)
-    return task_result(tasks.update_task(actor, fields, task), board_list.pk)
+    return task_result(
+        tasks.update_task(actor, fields, task, source="mcp"), board_list.pk
+    )
 
 
 def _set_list_tasks(actor, *, list_id, task_ids):
@@ -240,7 +242,7 @@ def _set_list_tasks(actor, *, list_id, task_ids):
     if visible_tasks.filter(pk__in=task_ids).count() != len(task_ids):
         raise PermissionDenied("Every task must belong to the accessible list's board.")
     fields = _validated_fields(ListSerializer, actor, {"tasks": task_ids}, board_list)
-    tasks.update_list(actor, fields, board_list)
+    tasks.update_list(actor, fields, board_list, source="mcp")
     return {"id": board_list.pk, "ordered_ids": task_ids}
 
 

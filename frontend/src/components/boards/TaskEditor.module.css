@@ -19,7 +19,7 @@
 }
 
 .header,
-.toggle {
+.recordTitle {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -38,17 +38,13 @@
   letter-spacing: -0.025em;
 }
 
-.feedback {
-  margin-left: auto;
-  font-size: 0.8rem;
-}
-
 .paper .close {
   color: inherit;
+  margin-left: auto;
   margin-right: -6px;
 }
 
-.paper .content {
+.paper > .content {
   min-height: 0;
   padding: 0 var(--gutter) 20px;
   overscroll-behavior: contain;
@@ -71,7 +67,13 @@
 }
 
 .content .field :global(.MuiFormLabel-root) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   align-self: start;
+  & svg {
+    font-size: 1rem;
+  }
   margin-bottom: 5px;
   color: var(--surface-text);
   font-size: 0.85rem;
@@ -119,44 +121,12 @@
   margin-top: 14px;
 }
 
-.toggle {
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: inherit;
-  color: inherit;
-  background: transparent;
-  font: inherit;
+.recordTitle {
+  margin: 0;
+  padding: 10px 12px;
   font-size: 0.92rem;
   font-weight: 650;
-  cursor: pointer;
-  text-align: left;
 }
-
-.toggle:hover {
-  background: color-mix(in srgb, var(--surface-text) 6%, transparent);
-}
-
-.toggle:focus-visible {
-  outline: 2px solid var(--surface-text);
-  outline-offset: 2px;
-}
-
-.chevron {
-  margin-left: auto;
-}
-
-.toggle[aria-expanded='true'] .chevron {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .toggle .chevron {
-    transition: transform 220ms ease-in-out;
-  }
-}
-
 .facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -186,9 +156,11 @@
   overflow-wrap: anywhere;
 }
 
-.paper .actions {
+.actions {
+  display: flex;
+  justify-content: flex-end;
   gap: 8px;
-  padding: 0 var(--gutter) 16px;
+  margin-top: 16px;
 }
 
 .actions button {
@@ -199,6 +171,9 @@
 }
 
 @media (max-width: 360px) {
+  .paired:has(:global(.MuiPickersOutlinedInput-root)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .paired {
     gap: 8px;
   }
@@ -215,10 +190,6 @@
 @media (pointer: coarse) {
   .paper .close {
     min-width: 44px;
-    min-height: 44px;
-  }
-
-  .toggle {
     min-height: 44px;
   }
 

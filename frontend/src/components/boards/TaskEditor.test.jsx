@@ -1,11 +1,11 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-helpers/utils';
-import TaskDetailsDialog from './TaskDetailsDialog';
+import TaskEditor, { TicketRecord } from './TaskEditor';
 
 function renderDialog(task, props = {}) {
   return renderWithProviders(
-    <TaskDetailsDialog
+    <TaskEditor
       task={task}
       boardName="Studio"
       listName="Print prep"
@@ -17,8 +17,7 @@ function renderDialog(task, props = {}) {
   );
 }
 
-test('expands and collapses the ticket record with its lists, actors and dates', async () => {
-  const user = userEvent.setup();
+test('always displays the ticket record with its lists, actors and dates', () => {
   const task = {
     id: 27,
     text: 'Proof the cover',
@@ -34,10 +33,8 @@ test('expands and collapses the ticket record with its lists, actors and dates',
     updated_at: '2026-11-30T18:00:00Z',
     completed_at: '2026-11-29T18:00:00Z',
   };
-  renderDialog(task);
-  const toggle = screen.getByRole('button', { name: 'Ticket Record', expanded: false });
-  expect(screen.queryByText('Ticket ID')).not.toBeInTheDocument();
-  await user.click(toggle);
+  renderWithProviders(<TicketRecord task={task} boardName="Studio" listName="Print prep" />);
+  expect(screen.getByRole('heading', { name: 'Ticket Record' })).toBeVisible();
   for (const [name, value] of Object.entries({
     'Ticket ID': '27',
     Board: 'Studio',
@@ -53,25 +50,29 @@ test('expands and collapses the ticket record with its lists, actors and dates',
     'Updated at': task.updated_at,
     'Closed at': task.completed_at,
   })) {
-    const date = new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' });
+    const date = new Date(value).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
     expect(screen.getByRole('definition', { name })).toHaveTextContent(date);
     expect(screen.getByText(date, { selector: 'time' })).toHaveAttribute('datetime', value);
   }
-  await user.click(screen.getByRole('button', { name: 'Ticket Record', expanded: true }));
-  expect(screen.queryByRole('definition', { name: 'Closed by' })).not.toBeInTheDocument();
-  await waitFor(() => expect(screen.queryByText('Ticket ID')).not.toBeInTheDocument());
 });
 
-test('shows a plain dash for missing people and dates on a completed task', async () => {
-  const user = userEvent.setup();
-  renderDialog({
-    id: 27,
-    text: 'Proof the cover',
-    status: 'Complete',
-    completed_by_name: null,
-    completed_at: null,
-  });
-  await user.click(screen.getByRole('button', { name: 'Ticket Record' }));
+test('shows a plain dash for missing people and dates on a completed task', () => {
+  renderWithProviders(
+    <TicketRecord
+      listName="Print prep"
+      task={{
+        id: 27,
+        text: 'Proof the cover',
+        status: 'Complete',
+        completed_by_name: null,
+        completed_at: null,
+      }}
+    />,
+  );
+
   for (const name of [
     'Created by',
     'Created at',
@@ -85,10 +86,9 @@ test('shows a plain dash for missing people and dates on a completed task', asyn
   expect(screen.getByRole('definition', { name: 'Lists' })).toHaveTextContent('Print prep');
 });
 
-test('shows a plain dash for a new ticket with no ID, board, or list context', async () => {
-  const user = userEvent.setup();
+test('shows a plain dash for a new ticket with no ID, board, or list context', () => {
   renderDialog({}, { boardName: null, listName: null });
-  await user.click(screen.getByRole('button', { name: 'Ticket Record' }));
+
   for (const name of ['Ticket ID', 'Board', 'Lists']) {
     expect(screen.getByRole('definition', { name })).toHaveTextContent(/^-$/);
   }

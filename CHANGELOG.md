@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-12
+
+### Fixed
+
+- When you expand Board in the navigation drawer, the marker appears beside the current board without sliding past other board names.
+
 ## 2026-12-11
 
 ### Added

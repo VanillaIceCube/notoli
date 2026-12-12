@@ -45,7 +45,7 @@
     "start": "vite",
     "build": "npm run lint:strict && vite build",
     "test": "vitest run",
-    "test:browser": "vitest run --mode phone -t \"phone calendar|phone connections|feedback dialog layout\"",
+    "test:browser": "vitest run --mode phone -t \"phone calendar|phone connections|feedback dialog layout|phone board indicator\"",
     "lint": "eslint \"src/**/*.{js,jsx}\"",
     "lint:fix": "eslint \"src/**/*.{js,jsx}\" --fix",
     "lint:strict": "eslint \"src/**/*.{js,jsx}\" --max-warnings=0",

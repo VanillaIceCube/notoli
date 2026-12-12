@@ -42,7 +42,7 @@ function valueText(field, value) {
   if (field === 'status') return statusLabel(value);
   if (field === 'due_date') return value ? dueDate.format(new Date(value)) : 'No date';
   if (field === 'assignee') return value?.name || 'Unassigned';
-  if (field === 'priority') return value || 'No priority';
+  if (field === 'priority') return value || '-';
   return value?.name ?? '—';
 }
 

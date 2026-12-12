@@ -10,13 +10,20 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         self.client.force_authenticate(user=self.collaborator)
         self.task_url = f"/api/tasks/{self.task.pk}/"
 
+    def test_new_task_defaults_to_medium_priority(self):
+        response = self.client.post(
+            "/api/tasks/", {"list": self.list.pk, "text": "Review draft"}, format="json"
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["priority"], "Medium")
+
     def test_details_round_trip_and_clear_independently(self):
         details = {
             "text": "Send proposal",
             "description": "Include the estimate.",
             "due_date": "2028-02-29",
             "assignee": self.owner.pk,
-            "priority": "High",
+            "priority": "Very High",
         }
         response = self.client.post(
             "/api/tasks/", {"list": self.list.pk, **details}, format="json"
@@ -39,19 +46,19 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         )
         self.assertEqual(response.data["assignee_name"], self.collaborator.username)
         self.assertEqual(response.data["due_date"], "2028-02-29")
-        self.assertEqual(response.data["priority"], "High")
+        self.assertEqual(response.data["priority"], "Very High")
         response = self.client.patch(
-            url, {"description": "", "assignee": None, "priority": "Low"}, format="json"
+            url,
+            {"description": "", "assignee": None, "priority": "Very Low"},
+            format="json",
         )
-        self.assertEqual(response.data["priority"], "Low")
+        self.assertEqual(response.data["priority"], "Very Low")
         self.assertEqual(response.data["due_date"], "2028-02-29")
         self.assertIsNone(response.data["assignee_name"])
         self.assertEqual(response.data["description"], "")
-        response = self.client.patch(
-            url, {"due_date": None, "priority": None}, format="json"
-        )
+        response = self.client.patch(url, {"due_date": None}, format="json")
         self.assertIsNone(response.data["due_date"])
-        self.assertIsNone(self.client.get(url).data["priority"])
+        self.assertEqual(self.client.get(url).data["priority"], "Very Low")
         self.assertEqual(response.data["text"], "Review proposal")
         self.assertTrue(self.list.tasks.filter(pk=ticket["id"]).exists())
 
@@ -153,6 +160,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         for field, bad_value in (
             ("priority", "Urgent"),
             ("priority", ""),
+            ("priority", None),
             ("due_date", "2027-02-29"),
             ("due_date", "2028-02-29T23:00:00Z"),
             ("due_time", "09:00"),
@@ -175,7 +183,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         )
         self.task.refresh_from_db()
         self.assertIsNone(self.task.assignee_id)
-        self.assertIsNone(self.task.priority)
+        self.assertEqual(self.task.priority, "Medium")
         self.assertEqual(self.task.text, "Owner Task")
 
     def test_removing_member_clears_only_assignments_on_boards_they_leave(self):

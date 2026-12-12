@@ -8,6 +8,11 @@ export function taskPath(boardId, taskId, listId) {
   return `/board/${boardId}/task/${taskId}?list=${listId}`;
 }
 
+export function taskReturnPath(boardId, listId) {
+  const board = '/board/' + encodeURIComponent(boardId);
+  return /^[1-9]\d*$/.test(listId) ? `${board}/list/${listId}` : board;
+}
+
 export function matchBoardPath(pathname) {
   return (
     matchPath(taskRoute, pathname) ||

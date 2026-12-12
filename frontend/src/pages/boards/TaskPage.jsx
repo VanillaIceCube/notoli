@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -15,7 +15,9 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import SubjectOutlined from '@mui/icons-material/SubjectOutlined';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import KeyboardArrowUpRounded from '@mui/icons-material/KeyboardArrowUpRounded';
-import { useParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
+import { taskReturnPath } from '../../utils/navigation';
+import useTaskSettings from '../../hooks/boards/useTaskSettings';
 import useSession from '../../hooks/authentication/useSession';
 import useBoardDetails from '../../hooks/boards/useBoardDetails';
 import { TaskProperties, TicketRecord } from '../../components/boards/TaskEditor';
@@ -69,7 +71,20 @@ function TaskTitle({ text, writable, saving, save }) {
   );
 }
 
-export default function TaskPage({ active, onPageReady, setAppBarHeader }) {
+export default function TaskPage({ settingsUpdate, ...page }) {
+  const settings = useTaskSettings(settingsUpdate);
+  const { boardId } = useParams();
+  const [search] = useSearchParams();
+  const listId = search.get('list');
+
+  if (!settings) return <p role="status">Loading note…</p>;
+  if (!settings.descriptive_task_modal) {
+    return <Navigate replace to={taskReturnPath(boardId, listId)} />;
+  }
+  return <TaskNote {...page} listId={listId} />;
+}
+
+function TaskNote({ active, onPageReady, setAppBarHeader, listId }) {
   const { boardId, taskId } = useParams();
   const { username } = useSession();
   const { board, roster, refresh } = useBoardDetails(boardId);
@@ -83,6 +98,7 @@ export default function TaskPage({ active, onPageReady, setAppBarHeader }) {
   const [saveError, setSaveError] = useState(null);
   const [writable, setWritable] = useState(true);
   const taskTitle = unavailable ? null : task?.text;
+  const listName = task?.lists.find((list) => String(list.id) === listId)?.name;
   const loaded = Boolean(task || unavailable || refreshFailed);
 
   function makeReadOnly() {
@@ -125,12 +141,12 @@ export default function TaskPage({ active, onPageReady, setAppBarHeader }) {
     if (loaded) onPageReady();
   }, [loaded, onPageReady]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (active) {
-      setAppBarHeader(board?.name ?? '');
+      setAppBarHeader(listName ?? '');
       document.title = taskTitle ? `Notoli - ${taskTitle}` : 'Notoli';
     }
-  }, [active, board?.name, taskTitle, setAppBarHeader]);
+  }, [active, listName, taskTitle, setAppBarHeader]);
 
   async function save(field, value) {
     setSaveError(null);

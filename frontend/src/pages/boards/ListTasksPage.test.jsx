@@ -364,13 +364,9 @@ describe('ListTasksPage', () => {
     await act(async () => refreshing.resolve(preferences));
   });
 
-  test('the default checklist has a separate note link alongside quick completion', async () => {
+  test('the default checklist hides all note links', async () => {
     await renderTaskPage();
-    const link = screen.getByRole('link', { name: 'View test_task_01' });
-    expect(link).toHaveAttribute('href', '/board/1/task/101?list=5');
-    await userEvent.click(link);
-    expect(screen.getByTestId('location')).toHaveTextContent('/board/1/task/101?list=5');
-    expect(updateTask).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: /^View / })).not.toBeInTheDocument();
   });
   test('when reorder mode is opened, it shows drag handles and hides task actions and add', async () => {
     await renderTaskPage();

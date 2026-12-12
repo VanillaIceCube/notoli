@@ -4,7 +4,6 @@ import { Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
-import ArticleOutlined from '@mui/icons-material/ArticleOutlined';
 import { Link, useLocation, useParams } from 'react-router';
 import { taskPath } from '../../utils/navigation';
 import { isClosed } from '../../utils/taskStatus';
@@ -17,7 +16,6 @@ import {
   createTask,
   deleteTask,
   fetchTasks,
-  fetchSettings,
   fetchList as fetchListApi,
   reorderTasks,
   updateTask,
@@ -26,6 +24,7 @@ import { rememberLastBoard } from '../../services/boards/lastBoard';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import useBoardDetails from '../../hooks/boards/useBoardDetails';
 import { usePageGestures } from '../../hooks/gestures/usePageGestures';
+import useTaskSettings from '../../hooks/boards/useTaskSettings';
 import useVisibleTasks from '../../hooks/boards/useVisibleTasks';
 
 const TaskEditor = lazy(() => import('../../components/boards/TaskEditor'));
@@ -50,7 +49,7 @@ export default function ListTasksPage({
   const boardName = board?.name || location.state?.boardName || '';
   const [listName, setListName] = useState(location.state?.listName || '');
   const [tasks, setTasks] = useState([]);
-  const [settings, setSettings] = useState(settingsUpdate?.preferences ?? null);
+  const settings = useTaskSettings(settingsUpdate);
   const descriptiveTasks = settings?.descriptive_task_modal;
   const visibleTasks = useVisibleTasks(tasks, settings?.auto_hide_timing ?? 'off');
   const [loading, setLoading] = useState(true);
@@ -69,27 +68,6 @@ export default function ListTasksPage({
     refresh();
     setEditorOpen(true);
   }
-
-  useEffect(() => {
-    if (!token) return;
-    let latest = 0;
-    if (settingsUpdate?.preferences) setSettings(settingsUpdate.preferences);
-    async function refreshSettings() {
-      const request = ++latest;
-      try {
-        const saved = await fetchSettings();
-        if (request === latest) setSettings(saved);
-      } catch {
-        // Keep tasks accessible with the last known preference when offline.
-      }
-    }
-    refreshSettings();
-    window.addEventListener('focus', refreshSettings);
-    return () => {
-      latest++;
-      window.removeEventListener('focus', refreshSettings);
-    };
-  }, [token, settingsUpdate]);
 
   useLayoutEffect(() => {
     if (active) setAppBarHeader(boardName);
@@ -285,15 +263,7 @@ export default function ListTasksPage({
 
     const complete = isClosed(task.status);
     const checkboxId = `${checklistId}-${task.id}`;
-    const noteUrl = taskPath(boardId, task.id, listId);
     const titleInteractive = settings !== null && !isReordering;
-    const titleProps = descriptiveTasks
-      ? {
-          component: Link,
-          to: noteUrl,
-          'aria-label': `View ${task.text}`,
-        }
-      : { component: 'label', htmlFor: checkboxId, 'data-page-gesture-start': true };
 
     return (
       <Paper
@@ -318,23 +288,27 @@ export default function ListTasksPage({
             input: { 'aria-label': `Mark ${task.text} complete` },
           }}
         />
-        <Typography
-          {...(titleInteractive ? titleProps : { component: 'span' })}
-          variant="boardRowTitle"
-          className={styles.taskTitle}
-        >
-          {task.text}
-        </Typography>
-        {!isReordering && !descriptiveTasks && (
-          <IconButton
+        {titleInteractive && descriptiveTasks ? (
+          <Button
             component={Link}
-            to={noteUrl}
-            size="small"
-            color="inherit"
+            to={taskPath(boardId, task.id, listId)}
             aria-label={`View ${task.text}`}
+            sx={{ flexGrow: 1, minWidth: 0, alignSelf: 'stretch', p: 0, textTransform: 'none' }}
           >
-            <ArticleOutlined fontSize="small" />
-          </IconButton>
+            <Typography variant="boardRowTitle" align="left" className={styles.taskTitle}>
+              {task.text}
+            </Typography>
+          </Button>
+        ) : (
+          <Typography
+            component={titleInteractive ? 'label' : 'span'}
+            htmlFor={titleInteractive ? checkboxId : undefined}
+            data-page-gesture-start={titleInteractive || undefined}
+            variant="boardRowTitle"
+            className={styles.taskTitle}
+          >
+            {task.text}
+          </Typography>
         )}
         {isReordering ? (
           <IconButton
@@ -417,7 +391,7 @@ export default function ListTasksPage({
         onRemove={() => removeTask(selectedTask.id)}
         reorderDisabled={visibleTasks.length < 2}
       />
-      {editorOpen && (
+      {descriptiveTasks && editorOpen && (
         <Suspense fallback={null}>
           <TaskEditor
             initialTitle={newTaskText}

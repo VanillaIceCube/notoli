@@ -11,35 +11,43 @@ This JudeVerse app shares its [FullStackTemplate](https://github.com/VanillaIceC
 
 ## 🎬 Demo
 
-https://github.com/user-attachments/assets/929ee496-2eb7-4bce-8b15-6010248e86b6
+Watch Diana and Andrew plan breakfast tacos for six campers. See both sides of the conversation as they decide who’s packing the tortillas.
+
+https://github.com/user-attachments/assets/53a07d8b-bc2d-47ba-a525-d26ac2fe0f73
 
 [Latest Release](https://github.com/VanillaIceCube/notoli/releases/latest)
 
 ## ✨ Features
 
 - Organize tasks into boards and lists, drag them into order, and tap to check them off.
-- Turn on Descriptive Tasks to set an assignee, priority, status, and due date.
 - Share a board and open a notification to jump to the list a collaborator changed.
+- Open a task as a note, edit its description, and share its link with another board member.
+- Assign work, set a priority and due date, and follow comments and field changes in the activity log.
 - Choose which boards and lists you see and when completed tasks disappear.
-- Create an account with email, recover a password, and use ChatGPT to find or update tasks with your permission.
+- Sign up with email or reset a forgotten password by email.
+- Connect ChatGPT to find tasks, read or post comments, and update notes with your permission.
 
 ## 🔍 Feature Highlights
 
 <details open>
-<summary><strong>From Checklist to Task Details</strong></summary>
+<summary><strong>From Checklist to Conversation</strong></summary>
 
-Turn on Descriptive Tasks in Settings to assign “Pack tortillas” and give it a deadline. Expand Ticket Record to see who created, updated, and closed the task.
+Tap the note icon beside “Pack tortillas” to open the note. If you prefer to tap the task title, turn on **Descriptive Tasks** in **Settings → Views**.
 
-<a href="https://github.com/user-attachments/assets/c7c2e98b-0904-4ac0-9362-3abd3104280b"><img src="https://github.com/user-attachments/assets/c7c2e98b-0904-4ac0-9362-3abd3104280b" width="260" alt="Task Details for Pack tortillas shows Diana as assignee, High priority, Complete status, and a December 5 due date."></a> <a href="https://github.com/user-attachments/assets/f1ea0ba0-6182-48d2-b06e-545e5d58fcf5"><img src="https://github.com/user-attachments/assets/f1ea0ba0-6182-48d2-b06e-545e5d58fcf5" width="260" alt="The expanded Ticket Record lists the board and list and shows who created, updated, and closed the task."></a>
+Andrew asks “Corn or flour?” in a comment. Diana’s reply appears while he has the note open.
+
+Open **Details** for the assignee, priority, status, due date and Ticket Record. The activity log shows what changed and who made the change. Filter it to see just comments or field changes.
+
+<img src="https://github.com/user-attachments/assets/31378738-a2b9-40b1-943c-ce3e13d54b85" width="240" alt="Andrew asks which tortillas to pack. Diana replies on the note."> <img src="https://github.com/user-attachments/assets/3c8168d8-e538-435f-ad2d-a83c6e74132b" width="240" alt="The Details drawer shows Andrew as the assignee and Breakfast tacos as the list."> <img src="https://github.com/user-attachments/assets/1b30d5ac-af47-4154-b819-3ea2766f286b" width="240" alt="The activity log shows Andrew closing the task after the conversation.">
 
 </details>
 
 <details>
 <summary><strong>Follow a Shared Board</strong></summary>
 
-When Diana checks off a task on the Campout board, Andrew can open the notification to return to their packing list.
+Diana shares Campout with Andrew. When he checks off “Pack tortillas,” she can open the notification to return to their breakfast list.
 
-<a href="https://github.com/user-attachments/assets/3f20edee-6ace-4df3-9023-7065e6227d7a"><img src="https://github.com/user-attachments/assets/3f20edee-6ace-4df3-9023-7065e6227d7a" width="260" alt="The Campout board lists Andrew as owner and Diana as a collaborator."></a> <a href="https://github.com/user-attachments/assets/1ee56de0-6ef6-4c2f-ae06-72198bdf5548"><img src="https://github.com/user-attachments/assets/1ee56de0-6ef6-4c2f-ae06-72198bdf5548" width="260" alt="Andrew’s notification panel shows that Diana completed Pack tortillas on the Breakfast tacos list."></a>
+<img src="https://github.com/user-attachments/assets/2cf7f371-5466-4ca2-ab61-4231f5ef99a0" width="260" alt="Diana owns Campout and shares the board with Andrew."> <img src="https://github.com/user-attachments/assets/3f1b32c8-e2cf-4d29-b589-574af2d17f4b" width="260" alt="Diana receives a notification that Andrew completed Pack tortillas.">
 
 </details>
 

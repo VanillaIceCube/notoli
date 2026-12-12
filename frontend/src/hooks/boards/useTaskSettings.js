@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react';
 import { fetchSettings } from '../../services/boards/notoliApiClient';
+import useSession from '../authentication/useSession';
 
 export default function useTaskSettings(settingsUpdate) {
+  const { accessToken } = useSession();
   const [settings, setSettings] = useState(null);
 
   useEffect(() => {
-    let latest = 0;
     // A new route must check the account, even if an earlier settings dialog saved a value.
     if (settingsUpdate?.preferences) {
       setSettings((current) => current && settingsUpdate.preferences);
     }
+  }, [settingsUpdate]);
+
+  useEffect(() => {
+    let latest = 0;
     async function refreshSettings() {
       const request = ++latest;
       try {
@@ -26,7 +31,7 @@ export default function useTaskSettings(settingsUpdate) {
       latest++;
       window.removeEventListener('focus', refreshSettings);
     };
-  }, [settingsUpdate]);
+  }, [accessToken, settingsUpdate]);
 
   return settings;
 }

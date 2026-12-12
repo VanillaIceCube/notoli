@@ -3,6 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { createDeferred, renderWithProviders } from '../../test-helpers/utils';
 import {
+  getSessionVersion,
+  rotateSessionTokens,
+  startSession,
+} from '../../services/authentication/sessionState';
+import {
   fetchBoard,
   fetchSettings,
   fetchTask,
@@ -109,11 +114,15 @@ test('a failed initial settings check keeps note content hidden', async () => {
   expect(fetchTask).not.toHaveBeenCalled();
 });
 
-test('a note closes when the saved preference changes in another window', async () => {
+test.each([
+  ['window focus', () => fireEvent.focus(window)],
+  ['token rotation', () => rotateSessionTokens({ access: 'new' }, getSessionVersion(), 'refresh')],
+])('an open note respects the updated preference after %s', async (_, refresh) => {
+  startSession({ access: 'old', refresh: 'refresh' });
   open();
   await screen.findByRole('heading', { name: note.text });
   fetchSettings.mockResolvedValue({ descriptive_task_modal: false });
-  fireEvent.focus(window);
+  act(refresh);
   expect(await screen.findByText('Checklist')).toBeVisible();
   expect(screen.queryByText(note.text)).not.toBeInTheDocument();
 });

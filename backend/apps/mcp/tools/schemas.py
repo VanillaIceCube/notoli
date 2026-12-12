@@ -50,7 +50,7 @@ class Task(ResultMetadata):
     text: str
     description: str
     due_date: NotRequired[str | None]
-    priority: NotRequired[TaskPriority | None]
+    priority: TaskPriority
     assignee: NotRequired[int | None]
     assignee_name: NotRequired[str | None]
     created_by: NotRequired[int]

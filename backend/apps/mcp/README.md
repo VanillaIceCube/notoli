@@ -119,7 +119,7 @@ values matching multiple accounts, including username/email collisions and case
 variants; ask for an unambiguous alternative instead of selecting the first match.
 Normal sharing notifications are preserved.
 
-List and board task tools accept `text`, `description`, `due_date`, `assignee`, `priority` and `status` on creation and update. Status defaults to `Not Started`. Other values are `In Progress`, `Blocked`, `Complete` (shown as Done) and `Cancelled`. Omit a field on update to keep its value. [Task field formats, clearing values, and attribution](../../README.md#task-details)
+List and board task tools accept `text`, `description`, `due_date`, `assignee`, `priority` and `status` on creation and update. Priority defaults to `Medium` and ranges from `Very Low` to `Very High`. Status defaults to `Not Started`. Other values are `In Progress`, `Blocked`, `Complete` (shown as Done) and `Cancelled`. Omit a field on update to keep its value. [Task field formats, clearing values, and attribution](../../README.md#task-details)
 
 Pass `board_id` and `task_id` to `get_task_activity`. The default `kind="all"` returns the oldest entries first. Use `comments` for discussion, `history` for creation and changes, or `status` for status transitions. Each entry includes the author, source and timestamp. Follow `next_offset` with the same filter.
 

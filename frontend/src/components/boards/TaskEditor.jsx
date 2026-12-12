@@ -23,7 +23,7 @@ import { taskStatuses, statusLabel, isClosed } from '../../utils/taskStatus';
 import Calendar from '../app-core/Calendar';
 import styles from './TaskEditor.module.css';
 
-const priorities = ['Low', 'Medium', 'High'];
+const priorities = ['Very Low', 'Low', 'Medium', 'High', 'Very High'];
 const recordDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function formatRecordDate(value) {
@@ -128,11 +128,10 @@ export function TaskProperties({ values, roster, saving, edit }) {
         <Field
           icon={<OutlinedFlag />}
           label="Priority"
-          value={values.priority ?? ''}
+          value={values.priority ?? 'Medium'}
           disabled={saving}
-          onChange={(e) => edit('priority', e.target.value || null)}
+          onChange={(e) => edit('priority', e.target.value)}
         >
-          <MenuItem value="">No priority</MenuItem>
           {priorities.map((priority) => (
             <MenuItem key={priority} value={priority}>
               {priority}

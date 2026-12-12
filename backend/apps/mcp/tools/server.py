@@ -321,7 +321,7 @@ def create_server():
         status: TaskStatus | MISSING = MISSING,
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
-        priority: TaskPriority | None | MISSING = MISSING,
+        priority: TaskPriority | MISSING = MISSING,
     ) -> Task:
         """Add one to-do task to the selected list. Requires notoli:write; not safe to retry blindly."""
         return await call(
@@ -350,7 +350,7 @@ def create_server():
         status: TaskStatus | None = None,
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
-        priority: TaskPriority | None | MISSING = MISSING,
+        priority: TaskPriority | MISSING = MISSING,
     ) -> Task:
         """Update a task from get_tasks; set status to Complete to finish it. Requires notoli:write.
 
@@ -661,7 +661,7 @@ def create_server():
         status: TaskStatus | MISSING = MISSING,
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
-        priority: TaskPriority | None | MISSING = MISSING,
+        priority: TaskPriority | MISSING = MISSING,
     ) -> Task:
         """Create a task in a board without attaching it to a list. Requires notoli:write. Use add_task for normal list tasks."""
         return await call(
@@ -690,7 +690,7 @@ def create_server():
         status: TaskStatus | None = None,
         due_date: DueDate | None | MISSING = MISSING,
         assignee: Assignee | None | MISSING = MISSING,
-        priority: TaskPriority | None | MISSING = MISSING,
+        priority: TaskPriority | MISSING = MISSING,
     ) -> Task:
         """Edit an accessible board task, including one in no list. Requires notoli:write. Edits affect every occurrence."""
         return await call(

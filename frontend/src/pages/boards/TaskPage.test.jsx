@@ -162,8 +162,15 @@ test('edits the title and description inline and saves drawer fields separately'
   expect(screen.getByRole('definition', { name: 'Lists' })).toHaveTextContent('Print prep');
   expect(screen.getByRole('combobox', { name: 'Assignee' })).toHaveTextContent('Maya Lane');
   await user.click(screen.getByRole('combobox', { name: 'Priority' }));
-  await user.click(screen.getByRole('option', { name: 'No priority' }));
-  expect(updateTask).toHaveBeenLastCalledWith('12', { priority: null });
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'Very Low',
+    'Low',
+    'Medium',
+    'High',
+    'Very High',
+  ]);
+  await user.click(screen.getByRole('option', { name: 'Very Low' }));
+  expect(updateTask).toHaveBeenLastCalledWith('12', { priority: 'Very Low' });
   await user.click(screen.getByRole('combobox', { name: 'Status' }));
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
     'Not Started',

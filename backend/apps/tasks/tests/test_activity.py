@@ -66,7 +66,7 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
             ],
         )
         self.assertEqual(
-            transitions[0]["changes"]["priority"], {"from": None, "to": "High"}
+            transitions[0]["changes"]["priority"], {"from": "Medium", "to": "High"}
         )
         self.assertEqual(transitions[0]["actor"], self.collaborator.pk)
         self.assertEqual(

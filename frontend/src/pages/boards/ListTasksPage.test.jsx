@@ -578,7 +578,8 @@ describe('ListTasksPage', () => {
       screen.getByRole('gridcell', { name: new RegExp('February 1, ' + year + '$') }),
     );
     await choose('Assignee', 'Lee Mason');
-    await choose('Priority', 'High');
+    expect(screen.getByRole('combobox', { name: 'Priority' })).toHaveTextContent('Medium');
+    await choose('Priority', 'Very High');
     expect(createTask).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
     expect(createTask).toHaveBeenCalledWith('5', {
@@ -586,7 +587,7 @@ describe('ListTasksPage', () => {
       description: 'Letter to the board',
       due_date: `${year}-02-01`,
       assignee: 8,
-      priority: 'High',
+      priority: 'Very High',
     });
     expect(await screen.findByRole('link', { name: 'View Review draft' })).toHaveAttribute(
       'href',

@@ -130,10 +130,7 @@ class TaskSerializer(serializers.ModelSerializer):
         model = Task
         fields = "__all__"
         read_only_fields = ("created_by",)
-        extra_kwargs = {
-            "board": {"required": False},
-            "priority": {"allow_blank": False},
-        }
+        extra_kwargs = {"board": {"required": False}}
 
     def validate(self, attrs):
         request = self.context.get("request")

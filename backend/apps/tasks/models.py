@@ -122,9 +122,11 @@ class List(models.Model):
 
 
 class TaskPriority(models.TextChoices):
+    VERY_LOW = "Very Low"
     LOW = "Low"
     MEDIUM = "Medium"
     HIGH = "High"
+    VERY_HIGH = "Very High"
 
 
 class TaskStatus(models.TextChoices):
@@ -161,7 +163,7 @@ class Task(models.Model):
     description = models.TextField(blank=True)
     due_date = models.DateField(blank=True, null=True)
     priority = models.CharField(
-        max_length=6, choices=TaskPriority.choices, blank=True, null=True
+        max_length=9, choices=TaskPriority.choices, default=TaskPriority.MEDIUM
     )
     assignee = models.ForeignKey(
         settings.AUTH_USER_MODEL,

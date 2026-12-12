@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Choose Very Low, Low, Medium, High or Very High for task priority. New tasks and existing tasks without a priority default to Medium.
 - Turn on **Descriptive Tasks** to open notes from task titles or shared links. With it off, tapping a title checks or unchecks the task. Task titles now follow the same hover style as list names, and the note’s back button shows the list you came from.
 - The README demo follows two people sharing a packing list, assigning a task and deciding what to buy in the note’s comments.
 

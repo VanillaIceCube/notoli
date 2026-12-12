@@ -254,7 +254,7 @@ class MCPToolTransportTests(TransactionTestCase):
                         "add_task", {"list_id": board_list.pk, "text": "HTTP task"}
                     )
                     self.assertFalse(created.get("isError"), created)
-                    self.assertIsNone(created["structuredContent"]["priority"])
+                    self.assertEqual(created["structuredContent"]["priority"], "Medium")
                     task_id = created["structuredContent"]["id"]
                     for add, edit, scope in (
                         ("add_task", "update_task", {"list_id": board_list.pk}),
@@ -268,7 +268,7 @@ class MCPToolTransportTests(TransactionTestCase):
                             "status": "Blocked",
                             "due_date": "2028-02-29",
                             "assignee": self.user.pk,
-                            "priority": "Medium",
+                            "priority": "Very Low",
                         }
                         added = await invoke(
                             add, {**scope, **details, "text": "Scheduled item"}
@@ -281,7 +281,7 @@ class MCPToolTransportTests(TransactionTestCase):
                             edit, {**target_task, "description": "New context"}
                         )
                         self.assertEqual(
-                            edited["structuredContent"]["priority"], "Medium"
+                            edited["structuredContent"]["priority"], "Very Low"
                         )
                         self.assertEqual(
                             edited["structuredContent"]["assignee"], self.user.pk
@@ -293,21 +293,21 @@ class MCPToolTransportTests(TransactionTestCase):
                             edit, {**target_task, "assignee": 999999}
                         )
                         self.assertTrue(invalid["isError"], invalid)
+                        invalid = await invoke(edit, {**target_task, "priority": None})
+                        self.assertTrue(invalid["isError"], invalid)
                         cleared = await invoke(
                             edit,
                             {
                                 **target_task,
                                 "due_date": None,
                                 "assignee": None,
-                                "priority": None,
+                                "priority": "Very High",
                             },
                         )
-                        for field in (
-                            "due_date",
-                            "priority",
-                            "assignee",
-                            "assignee_name",
-                        ):
+                        self.assertEqual(
+                            cleared["structuredContent"]["priority"], "Very High"
+                        )
+                        for field in ("due_date", "assignee", "assignee_name"):
                             self.assertIsNone(cleared["structuredContent"][field])
                     updated = await invoke(
                         "update_task",

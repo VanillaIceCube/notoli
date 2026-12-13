@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file.
 
 - When you expand Board in the navigation drawer, the marker appears beside the current board without sliding past other board names.
 
+### Changed
+
+- Connected Apps now shows the full client ID below each app name, with Revoke beside the name so it stays in reach on narrow screens.
+
 ## 2026-12-11
 
 ### Added

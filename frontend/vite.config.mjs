@@ -20,7 +20,9 @@ export default defineConfig(({ mode }) => ({
           include: [
             '@testing-library/react',
             '@testing-library/user-event',
+            '@mui/icons-material/ArrowBack',
             '@mui/icons-material/ChatBubbleOutlineOutlined',
+            '@mui/icons-material/LinkOffOutlined',
           ],
         }
       : undefined,

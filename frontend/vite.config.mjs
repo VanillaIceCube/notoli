@@ -77,6 +77,7 @@ export default defineConfig(({ mode }) => ({
     ...(mode === 'phone' && {
       projects: undefined,
       include: [
+        'src/components/app/BoardNavigationDrawer.test.jsx',
         'src/components/app-core/Calendar.test.jsx',
         'src/components/app-core/FeedbackEntry.test.jsx',
         'src/pages/connections/Connections.test.jsx',

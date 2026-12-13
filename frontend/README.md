@@ -186,8 +186,8 @@ npm run format:check
 npm run build
 ```
 
-The phone calendar dismissal test also runs with `npm test`. To check calendar
-dismissal and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
+The phone calendar dismissal test also runs with `npm test`. To check the board drawer indicator,
+calendar dismissal, feedback dialog layout and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
 `npx playwright install chromium` and run `npm run test:browser`.
 
 ## 🛠️ Maintenance

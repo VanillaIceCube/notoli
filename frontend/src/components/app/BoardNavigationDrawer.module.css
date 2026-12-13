@@ -33,7 +33,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .boards::before {
+  :global(.MuiCollapse-entered) .boards::before {
     transition: transform 200ms ease-in-out;
   }
 }

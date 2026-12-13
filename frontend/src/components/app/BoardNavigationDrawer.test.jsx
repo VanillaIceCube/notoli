@@ -145,6 +145,24 @@ describe('BoardNavigationDrawer', () => {
     await userEvent.click(board);
     expect(board).toHaveAttribute('aria-current', 'page');
   });
+  test.runIf(import.meta.env.MODE === 'phone')(
+    'phone board indicator starts on the selected row and slides only after expansion',
+    async () => {
+      await renderDrawer({ route: '/board/2' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Board test_board_02' }));
+
+      const list = screen.getByRole('list', { name: 'Boards' });
+      const current = screen.getByRole('link', { current: 'page' }).getBoundingClientRect();
+      const marker = getComputedStyle(list, '::before');
+      const center = new DOMMatrix(marker.transform).m42 + parseFloat(marker.height) / 2;
+      expect(center).toBeCloseTo(
+        current.top - list.getBoundingClientRect().top + current.height / 2,
+        0,
+      );
+
+      await waitFor(() => expect(marker.transitionProperty).toBe('transform'));
+    },
+  );
   test('the marker follows the current board even when a name wraps', async () => {
     await renderDrawer({ route: '/board/1' });
     await openBoardList();

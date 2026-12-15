@@ -45,6 +45,14 @@ Notoli uses the FullStackTemplate application baseline for Actions permissions, 
 
 This repo owns the **Notoli · AI Reviewers** project. Set `OPENAI_REVIEWERS_PROJECT_ID` to its project ID. Keep the three reviewers’ private keys and OpenAI keys in both this repo’s Actions and Dependabot secret stores. The template lists the exact variable names, secrets and reviewer permissions. [Reviewer identities](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#reviewer-identities)
 
+### Agent switches
+
+Set `AGENT_HUB_REVIEW_PUBLISHING_ENABLED=true` to post PR reviews and `AGENT_HUB_SECURITY_TRIAGE_ENABLED=true` to maintain alert tickets. Enable Clerk Kent with `AGENT_HUB_ISSUE_TRIAGE_ENABLED=true` after configuring access and retiring any Django feedback worker. [Agent switches](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#agent-switches)
+
+### Issue intake
+
+Store `JUDEVERSE_PROJECT_TOKEN`, `CLERK_KENT_PRIVATE_KEY` and `CLERK_KENT_OPENAI_API_KEY` as repository Actions secrets. Create a dedicated Clerk Kent key in this repository’s reviewer project. Set `CLERK_KENT_APP_ID` and `OPENAI_REVIEWERS_PROJECT_ID` as Actions variables. [Board setup](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/SETUP.md#judeverse-project-intake) · [Clerk Kent setup](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake)
+
 ### Application credentials
 
 Keep local Django settings in the ignored `backend/.env` for native runs or `deploy/.env` for Docker. The deployed app owns its signing key, email delivery configuration and MCP issuer. Configure production client registration and owner consent separately from an app release. [Backend settings](../backend/README.md) · [MCP configuration](../backend/apps/mcp/README.md)

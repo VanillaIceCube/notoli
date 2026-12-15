@@ -15,12 +15,11 @@ dependencies = [
     "uvicorn==0.56.0",
     "django-anymail==15.3",
     "pyjwt[crypto]==2.15.1",
-    "django-tasks-db==0.13.0",
 ]
 
 [dependency-groups]
 dev = [
-    "ruff==0.17.6",
+    "ruff==0.17.7",
 ]
 
 [tool.uv]

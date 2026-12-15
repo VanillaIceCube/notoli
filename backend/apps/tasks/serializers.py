@@ -4,7 +4,8 @@ from rest_framework import serializers
 from apps.notifications.services import display_name
 
 from . import services
-from .models import Board, List, Task, TaskActivity
+from .activity import TaskActivity
+from .models import Board, List, Task
 
 User = get_user_model()
 

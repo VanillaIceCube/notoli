@@ -1,7 +1,7 @@
 from rest_framework.test import APITestCase
 
 from .. import services
-from ..models import TaskActivity
+from ..activity import TaskActivity
 from .helpers import TaskApiFixtures
 
 

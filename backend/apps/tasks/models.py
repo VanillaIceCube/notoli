@@ -5,7 +5,6 @@ from django.db import models, router, transaction
 from django.db.models import Max, Q
 from django.utils import timezone
 
-from .activity import TaskActivity as TaskActivity
 from .activity import record_task_save, record_unassignments
 
 

@@ -15,9 +15,18 @@ Notoli owns boards, lists, tasks, collaboration, activity notifications and the 
 | `.github/workflows/` | Use GitHub Actions YAML for triggers, permissions and reusable workflow calls. `ci-orchestrator.yml` wires PR checks, `ci-auto-merge.yml` calls the Dependabot policy, and `alert-*.yml` routes security feeds. Document changed checks in [WORKFLOWS.md](WORKFLOWS.md). `ci-deploy.yml` is rendered from Infrastructure's release template. |
 | [docs/](./) | Keep repository-wide guides here. This guide covers file placement. [SETUP.md](SETUP.md) covers configuration and [TICKETS.md](TICKETS.md) covers issue tracking. Put pipeline diagrams in [WORKFLOWS.md](WORKFLOWS.md) and automation upkeep in [MAINTENANCE.md](MAINTENANCE.md). |
 
-Use JavaScript for executable GitHub automation helpers. A shared CI gate or scanner belongs in Infrastructure. Reviewer and alert-triage logic belongs in AgentHub. Both repositories place reusable helpers in `.github/scripts/` and keep each action's JavaScript beside its `action.yml`.
+The app owns workflow triggers, permissions, credentials and job order. Call Infrastructure for shared CI checks and Agent Hub for reviews and issue triage. For app-specific automation, put each reusable step and its private helpers in `.github/actions/<name>/`. Use `.github/scripts/` for shared utilities and standalone commands. Workflows can call existing tools directly, including the Python bundle builder in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](WORKFLOWS.md)
 
-Notoli currently tracks workflow YAML and Dependabot configuration under `.github/`. For a helper unique to this repository, add `.github/scripts/<name>.js` and wire its `.test.js` into CI. Keep workflow and action metadata in YAML, fixtures and configuration in their data formats, and instructions in Markdown. Workflow steps may invoke tools from their owning directories, as the generated deployment workflow does with Python in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](WORKFLOWS.md)
+Place each workflow test directly in [`.github/tests/`](../.github/tests/). For example, `triage-project.yml` pairs with [`triage-project.test.js`](../.github/tests/triage-project.test.js). Keep shared test data in `.github/tests/fixtures/`.
+
+If the app adds local actions or scripts, group tests by source under `.github/tests/workflows/`, `.github/tests/actions/` and `.github/tests/scripts/`. Keep one matching `<name>.test.js` per workflow, action implementation and script.
+
+Run the local workflow tests and shared CI checks from the app root with Node 24, Bash, `jq` and a sibling Infrastructure checkout.
+
+```sh
+npm ci --prefix ../infrastructure/.github --ignore-scripts --no-audit --no-fund
+node ../infrastructure/.github/scripts/run-automation-tests.js
+```
 
 <a id="frontend"></a>
 
@@ -60,9 +69,9 @@ Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `N
 
 ## 🐍 Backend
 
-The feedback app publishes explicit public submissions through the configured GitHub App installation. Django records the publication claim and queues its recovery task in one transaction when triage is enabled. The worker resumes from the issue’s saved classification after a partial failure. Infrastructure verifies Backlog on the JudeVerse project through its existing project workflow. Staff can still review stored private reports and approved handoffs in Django admin. [Setup and review procedure](FEEDBACK.md)
+The feedback app publishes explicit public submissions through the GitHub App and returns the GitHub issue URL directly. Each submission is independent. Staff can still review private reports and approved handoffs. [Setup and review procedure](FEEDBACK.md)
 
-Start at [`triage.run`](../backend/apps/feedback/triage.py) to follow a published report. [`classification.py`](../backend/apps/feedback/classification.py) searches public issues and saves the model’s selections by repository and issue number. [`parents.py`](../backend/apps/feedback/parents.py) checks recent issues for an existing parent or a previous submission before creating a parent. [`links.py`](../backend/apps/feedback/links.py) verifies parent, peer and dependency links. [`branches.py`](../backend/apps/feedback/branches.py) checks published branches and records verified URLs.
+The [project workflow](../.github/workflows/triage-project.yml) sends the issue number and repository to [Agent Hub](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake), which owns AI triage, parent matching and relationship updates.
 
 | Location under `backend/` | Where to put a change |
 | --- | --- |
@@ -74,7 +83,7 @@ Start at [`triage.run`](../backend/apps/feedback/triage.py) to follow a publishe
 | `apps/settings/` | Per-account settings API and completed-task timing. Board and list visibility uses the same actor-scoped services in `apps/tasks/` as MCP. |
 | `apps/tasks/` | Board, List, Task, ordered ListTask relationships and task activity. `activity.py` records field and membership changes within their owning write transactions. Put membership, sharing, ordering, mutations and activity rules used by both REST and MCP in `services.py`. `signals.py` enforces the board boundary on list/task membership changes. Put schema changes in `migrations/` and regressions for access, ordering or the relevant resource in `tests/`. |
 | `apps/notifications/` | Recipient-scoped notifications. `services.py` handles creation, recipient selection and read/clear operations. Put schema changes in `migrations/` and API, event delivery or bulk-operation tests in `tests/`. |
-| `apps/feedback/` | `services.py` handles public submissions from REST and MCP. `publishing.py` publishes and recovers GitHub issues. `tasks.py` queues and retries work. `triage.py` applies a saved or new classification to the report and its related issues. Put behavior tests in `tests/`. |
+| `apps/feedback/` | `services.py` handles public submissions from REST and MCP. `publishing.py` creates the issue and returns its number. Put behavior tests in `tests/`. |
 | `apps/mcp/` | The MCP guide and packages for the shared framework, Notoli's connector behavior and ChatGPT listing. Use the locations below. |
 
 ### MCP
@@ -96,8 +105,7 @@ Notoli owns the OAuth issuer, credentials, grants, signed-in action approval and
 | --- | --- |
 | `deploy/` | `compose.hotswap.yml` mounts editable source, `compose.yml` runs built images behind local HTTPS, and `nginx.conf` routes local requests between services. Commit local defaults to `.env.example` and keep machine-specific values in ignored `.env`. Keep local and production instructions together in `deploy/README.md`. |
 | `deploy/production/` | `app.json` owns Notoli's domain, trusted proxy, networks, readiness probes and environment contract. `compose.yml` describes the app services. The shared gateway and certificates belong to Infrastructure. |
-| [deploy/production/workers/](../deploy/production/workers/) | Infrastructure supplies the host worker modules included in each release bundle. `feedback_worker.py` prepares the Django worker, stops it before the SQLite backup and starts it after web readiness checks pass. The worker runs `triage_feedback` in `backend/apps/feedback/tasks.py`. |
 | `deploy/tests/unit/` | Isolated release guards, such as readiness retry behavior and failure messages. The tracked tests are synchronized from Infrastructure's `deploy/tests/unit/`. |
 | `deploy/tests/integration/` | Release bundle contracts, host preflight, startup and disposable Docker/SQLite checks. The tracked tests are synchronized from Infrastructure's `deploy/tests/integration/`. |
 
-For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Synchronize the launcher, workers, builder, tests and rendered `.github/workflows/ci-deploy.yml` with Infrastructure's `main`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Deployment guide](../deploy/README.md)
+For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Synchronize the launcher, builder, tests and rendered `.github/workflows/ci-deploy.yml` with Infrastructure's `main`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Deployment guide](../deploy/README.md)

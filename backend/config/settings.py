@@ -27,6 +27,14 @@ if extra_hosts:
 # ASGI validates the actual proxy peer before accepting forwarded metadata.
 SECURE_PROXY_SSL_HEADER = None
 USE_X_FORWARDED_HOST = False
+TRUSTED_PROXY_IPS = [
+    address.strip()
+    for address in os.getenv("DJANGO_TRUSTED_PROXY_IPS", "").split(",")
+    if address.strip()
+]
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
 FRONTEND_BASE_URL = os.getenv(
     "DJANGO_FRONTEND_BASE_URL", "http://localhost:3000"
 ).rstrip("/")
@@ -135,11 +143,6 @@ MCP_RESOURCE_URL = f"{MCP_BASE_URL}/mcp"
 MCP_SERVER_FACTORY = (
     os.getenv("DJANGO_MCP_SERVER_FACTORY") or "apps.mcp.tools.server.create_server"
 )
-TRUSTED_PROXY_IPS = [
-    address.strip()
-    for address in os.getenv("DJANGO_TRUSTED_PROXY_IPS", "").split(",")
-    if address.strip()
-]
 MCP_CONSENT_SALT = "notoli.mcp.consent"
 MCP_FEEDBACK_SCOPE = "notoli:feedback"
 MCP_REQUIRED_SCOPES = ["notoli:read"]
@@ -160,8 +163,6 @@ OAUTH2_PROVIDER = oauth_settings(
 )
 if MCP_ENABLED:
     INSTALLED_APPS += ["oauth2_provider"]
-SESSION_COOKIE_SECURE = not DEBUG
-CSRF_COOKIE_SECURE = not DEBUG
 
 
 DATABASES = {

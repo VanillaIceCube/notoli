@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-15
+
+### Changed
+
+- The [backend setup guide](backend/README.md) now starts Uvicorn from the repository root. Shared tests check REST, MCP discovery and proxy trust with the connector enabled and disabled.
+
 ## 2026-12-14
 
 ### Added

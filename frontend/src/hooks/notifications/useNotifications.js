@@ -207,7 +207,7 @@ export default function useNotifications(api, getErrorMessage = fallbackError) {
       async () => (current) => ({
         notifications: current.notifications.map((item) => ({ ...item, is_read: true })),
       }),
-      'Could not update notifications.',
+      'Could not mark all as read.',
     );
 
   const clearAll = () =>

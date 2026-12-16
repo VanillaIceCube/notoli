@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-helpers/utils';
 import BoardShareDialog from './BoardShareDialog';
@@ -85,7 +85,15 @@ describe('BoardShareDialog', () => {
       });
     });
     expect(onBoardUpdated).toHaveBeenCalledWith(updatedBoard);
-    expect(await screen.findByText('Riley now has access.')).toBeInTheDocument();
+    const dialog = within(screen.getByRole('dialog'));
+    const alert = await dialog.findByRole('alert');
+    expect(alert).toHaveTextContent('Riley now has access.');
+    const field = dialog.getByLabelText('Username or email address');
+    await userEvent.click(field);
+    await userEvent.tab();
+    expect(within(alert).getByRole('button', { name: 'Close' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(dialog.queryByRole('alert')).not.toBeInTheDocument());
     expect(screen.getByLabelText('Username or email address')).toHaveValue('');
   });
   test('retries a failed invitation with the original identifier', async () => {
@@ -98,7 +106,7 @@ describe('BoardShareDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(addBoardCollaborator).toHaveBeenLastCalledWith(4, { identifier: 'Riley' });
     expect(field).toHaveValue('');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Riley now has access.');
   });
   test('shows an error instead of adding duplicate collaborators', async () => {
     renderDialog();
@@ -153,7 +161,9 @@ describe('BoardShareDialog', () => {
     await waitFor(() => {
       expect(removeBoardCollaborator).toHaveBeenCalledWith(4, 2);
     });
-    expect(await screen.findByText('Collaborator User’s access was removed.')).toBeInTheDocument();
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+      'Collaborator User’s access was removed.',
+    );
     expect(onBoardUpdated).toHaveBeenCalledWith(updatedBoard);
   });
   test('retries removal on the affected row without losing the invitation draft', async () => {

@@ -125,10 +125,6 @@ function ApplicationSession() {
   const [settingsView, setSettingsView] = useState(null);
   const [settingsUpdate, setSettingsUpdate] = useState(null);
 
-  const showSessionSnackbar = (severity, message) => {
-    if (isCurrentSession()) showSnackbar(severity, message);
-  };
-
   return (
     <>
       <NavigationBridge />
@@ -151,7 +147,6 @@ function ApplicationSession() {
           setDrawerOpen(false);
           setSettingsView('settings');
         }}
-        showSnackbar={showSessionSnackbar}
       />
       <AppSettings
         open={settingsView !== null}

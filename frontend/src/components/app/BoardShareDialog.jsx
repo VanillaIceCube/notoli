@@ -1,4 +1,4 @@
-import { useSnackbar } from '../app-core/AppSnackbar';
+import { useSnackbarState } from '../app-core/AppSnackbar';
 import RequestStatus from '../app-core/RequestStatus';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import { useMemo, useState } from 'react';
@@ -81,7 +81,7 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
   const collaborators = useMemo(() => board?.collaborators_details || [], [board]);
   const { username: currentUsername, email: currentEmail } = useSession();
   const isCurrentSession = useSessionGuard();
-  const { showSnackbar } = useSnackbar();
+  const { showSnackbar, hideSnackbar, snackbar } = useSnackbarState();
   const isOwner = Boolean(
     owner &&
     ((currentUsername && owner.username === currentUsername) ||
@@ -101,6 +101,7 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
     if (busy || !isCurrentSession() || !trimmed || !board || !isOwner) return;
 
     if (error?.duplicate) return;
+    hideSnackbar();
     const matchesIdentifier = (user) =>
       user.username?.toLowerCase() === trimmed.toLowerCase() ||
       user.email?.toLowerCase() === trimmed.toLowerCase();
@@ -142,6 +143,7 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
 
     if (busy) return;
     setError(null);
+    hideSnackbar();
     setRemoving(true);
     try {
       const updated = await removeBoardCollaborator(board.id, collaborator.id);
@@ -174,6 +176,7 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
         paper: { className: 'notebook-dialog' },
       }}
     >
+      {snackbar}
       <DialogTitle className={styles.header}>
         <Box component="span">
           <Typography component="span" className={styles.eyebrow}>
@@ -189,7 +192,7 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
         <Stack spacing={2}>
           <Box sx={{ borderBottom: 1, borderColor: 'divider', pb: 1 }}>
             <Typography variant="subtitle2">People with access</Typography>
-            <Box aria-live="polite" className={isOwner ? styles.ownerList : undefined}>
+            <Box className={isOwner ? styles.ownerList : undefined}>
               {people.map(({ user, role }) => (
                 <AccessRow
                   key={user.id}

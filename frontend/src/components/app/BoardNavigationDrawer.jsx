@@ -1,3 +1,4 @@
+import { useSnackbarState } from '../app-core/AppSnackbar';
 import RequestStatus from '../app-core/RequestStatus';
 import NavigationDrawerFooter from '../app-core/NavigationDrawerFooter';
 import GestureDrawer from '../app-core/GestureDrawer';
@@ -47,9 +48,9 @@ export default function BoardNavigationDrawer({
   open,
   setDrawerOpen,
   onOpenSettings,
-  showSnackbar,
   drawerGestureRef,
 }) {
+  const { showSnackbar, hideSnackbar, snackbar } = useSnackbarState();
   const [lastIssue, setLastIssue] = useState(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -92,7 +93,7 @@ export default function BoardNavigationDrawer({
 
       setIsAdding(false);
       setNewBoardName('');
-      showSnackbar?.('success', `Board "${created.name}" created!`);
+      showSnackbar('success', `Board "${created.name}" created!`);
     } catch (err) {
       if (!isCurrentSession()) return;
       setError(err?.message || err?.toString() || 'Unable to create board.');
@@ -132,7 +133,7 @@ export default function BoardNavigationDrawer({
         setDrawerOpen(false);
         navigate('/');
       }
-      showSnackbar?.('success', 'Board removed from your view. Restore it in Settings.');
+      showSnackbar('success', 'Board removed from your view. Restore it in Settings.');
     } catch {
       if (isCurrentSession()) setError('Couldn’t hide this board. Try again.');
     }
@@ -162,7 +163,7 @@ export default function BoardNavigationDrawer({
       updateBoards((prev) => prev.map((board) => (board.id === updated.id ? updated : board)));
 
       closeEdit();
-      showSnackbar?.('success', `Board renamed to "${updated.name}".`);
+      showSnackbar('success', `Board renamed to "${updated.name}".`);
     } catch (err) {
       if (!isCurrentSession()) return;
       setError(err?.message || err?.toString() || 'Unable to update board.');
@@ -179,6 +180,7 @@ export default function BoardNavigationDrawer({
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
 
   const openShareDialog = (board) => {
+    hideSnackbar();
     setSharingBoard(board);
     setShareDialogOpen(true);
     handleTripleDotClose();
@@ -210,7 +212,7 @@ export default function BoardNavigationDrawer({
       if (!isCurrentSession()) return;
 
       updateBoards((prev) => prev.filter((board) => board.id !== id));
-      showSnackbar?.('success', 'Board deleted.');
+      showSnackbar('success', 'Board deleted.');
       if (String(id) === String(boardId)) {
         navigate('/');
       }
@@ -245,7 +247,7 @@ export default function BoardNavigationDrawer({
     return () => observer.disconnect();
   }, [boardDrawerOpen, boardId, boards, editingBoardId, error]);
 
-  return (
+  const drawer = (
     <GestureDrawer
       gestureRef={drawerGestureRef}
       open={open}
@@ -261,6 +263,7 @@ export default function BoardNavigationDrawer({
       ModalProps={{ keepMounted: true }}
       slotProps={{ paper: { className: styles.paper } }}
     >
+      {open && snackbar}
       <Box className={styles.body}>
         <Typography
           variant="h4"
@@ -444,5 +447,13 @@ export default function BoardNavigationDrawer({
         onBoardUpdated={updateSharedBoard}
       />
     </GestureDrawer>
+  );
+
+  // Hiding the current board closes the drawer and navigates to another board.
+  return (
+    <>
+      {drawer}
+      {!open && snackbar}
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import RequestStatus from '../app-core/RequestStatus';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import { useMemo, useState } from 'react';
 import {
@@ -68,14 +69,8 @@ function AccessRow({ user, role, canRemove, removing, saving, onRemove }) {
   );
 }
 
-export default function BoardShareDialog({
-  open,
-  board,
-  onClose,
-  onExited,
-  onBoardUpdated,
-  showSnackbar,
-}) {
+export default function BoardShareDialog({ open, board, onClose, onExited, onBoardUpdated }) {
+  const [error, setError] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [savingAdd, setSavingAdd] = useState(false);
   const [removingUserId, setRemovingUserId] = useState(null);
@@ -95,12 +90,13 @@ export default function BoardShareDialog({
   ];
 
   const showError = (message) => {
-    if (isCurrentSession()) showSnackbar?.('error', message);
+    if (isCurrentSession()) setError(message);
   };
 
   const handleAdd = async () => {
     const trimmed = identifier.trim();
-    if (!isCurrentSession() || !trimmed || !board || !isOwner) return;
+    if (savingAdd || removingUserId || !isCurrentSession() || !trimmed || !board || !isOwner)
+      return;
 
     const duplicate = collaborators.some(
       (collaborator) =>
@@ -119,6 +115,7 @@ export default function BoardShareDialog({
       return;
     }
 
+    setError('');
     setSavingAdd(true);
     try {
       const updated = await addBoardCollaborator(board.id, { identifier: trimmed });
@@ -142,6 +139,8 @@ export default function BoardShareDialog({
     )
       return;
 
+    if (savingAdd || removingUserId) return;
+    setError('');
     setRemovingUserId(collaborator.id);
     try {
       const updated = await removeBoardCollaborator(board.id, collaborator.id);
@@ -202,7 +201,10 @@ export default function BoardShareDialog({
                   size="small"
                   placeholder="Username or email address"
                   value={identifier}
-                  onChange={(event) => setIdentifier(event.target.value)}
+                  onChange={(event) => {
+                    setIdentifier(event.target.value);
+                    setError('');
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') handleAdd();
                   }}
@@ -232,6 +234,7 @@ export default function BoardShareDialog({
             <Typography variant="body2">Sharing is read-only for collaborators.</Typography>
           )}
 
+          {error && <RequestStatus error>{error}</RequestStatus>}
           <Box>
             <Typography
               variant="subtitle2"

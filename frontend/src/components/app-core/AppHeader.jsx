@@ -121,7 +121,7 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
                 logout();
               }}
             >
-              Logout
+              Sign out
             </MenuItem>
           </Menu>
           <IconButton

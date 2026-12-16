@@ -29,10 +29,10 @@ export default function Login({ showSnackbar }) {
     try {
       const payload = JSON.parse(raw);
       const severity = payload?.severity || 'error';
-      const message = payload?.message || 'Please log in again.';
+      const message = payload?.message || 'Please sign in again.';
       showSnackbar(severity, message);
     } catch (_err) {
-      showSnackbar('error', 'Please log in again.');
+      showSnackbar('error', 'Please sign in again.');
     }
   }, [showSnackbar]);
 
@@ -57,7 +57,7 @@ export default function Login({ showSnackbar }) {
     } catch (err) {
       // A session storage failure can also advance the session version.
       if (!acceptedResponse && !isCurrentSession()) return;
-      showSnackbar('error', isAuthNetworkError(err) ? 'Network error :(' : 'Login failed :(');
+      showSnackbar('error', isAuthNetworkError(err) ? 'Network error :(' : 'Sign-in failed.');
       console.error(err);
     } finally {
       setIsSubmitting(false);
@@ -66,15 +66,15 @@ export default function Login({ showSnackbar }) {
 
   return (
     <AuthForm
-      title="Login"
+      title="Sign in"
       onSubmit={handleLogin}
       isSubmitting={isSubmitting}
-      submitLabel={isSubmitting ? 'Logging in...' : 'Login'}
+      submitLabel={isSubmitting ? 'Signing in…' : 'Sign in'}
       footer={
         <>
-          <AuthLink to="/forgot-password">Forgot Password?</AuthLink>
+          <AuthLink to="/forgot-password">Forgot password?</AuthLink>
           {' | '}
-          <AuthLink to="/register">Create Account!</AuthLink>
+          <AuthLink to="/register">Create account</AuthLink>
         </>
       }
     >

@@ -182,7 +182,7 @@ describe('requestClient', () => {
     expect(sessionStorage.getItem('refreshToken')).toBeNull();
     expect(JSON.parse(sessionStorage.getItem('pendingSnackbar'))).toEqual({
       severity: 'error',
-      message: 'Your session expired. Please log in again.',
+      message: 'Your session expired. Please sign in again.',
     });
     expect(mockNavigate).toHaveBeenCalledWith('/login', {
       replace: true,
@@ -313,7 +313,7 @@ describe('requestClient', () => {
     expect(sessionStorage.getItem('email')).toBeNull();
     expect(JSON.parse(sessionStorage.getItem('pendingSnackbar'))).toEqual({
       severity: 'success',
-      message: 'Logout Successful :)',
+      message: 'Signed out.',
     });
     expect(mockNavigate).toHaveBeenCalledWith('/login', {
       replace: true,
@@ -714,9 +714,7 @@ describe('reactive session ownership', () => {
       expect(messages).toEqual([
         expect.objectContaining({
           message:
-            action === 'logout'
-              ? 'Logout Successful :)'
-              : 'Your session expired. Please log in again.',
+            action === 'logout' ? 'Signed out.' : 'Your session expired. Please sign in again.',
         }),
       ]);
       unsubscribe();

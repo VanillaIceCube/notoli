@@ -165,7 +165,7 @@ test('signed-out users use existing login, preserve the exact request, and retur
   await userEvent.type(screen.getByLabelText('Password'), 'password');
   await userEvent.click(
     screen.getByRole('button', {
-      name: 'Login',
+      name: 'Sign in',
     }),
   );
   expect(await screen.findByText('Signed in as alice')).toBeInTheDocument();
@@ -180,7 +180,7 @@ test('an external login next parameter cannot redirect the user off-site', async
   await userEvent.type(screen.getByLabelText('Password'), 'password');
   await userEvent.click(
     screen.getByRole('button', {
-      name: 'Login',
+      name: 'Sign in',
     }),
   );
   await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/));
@@ -228,6 +228,16 @@ test('failed approval displays the server error without following a callback', a
   expect(await screen.findByRole('alert')).toHaveTextContent('invalid_consent');
   expect(connections.followOAuthCallback).not.toHaveBeenCalled();
 });
+test('retries the first connected apps load in place', async () => {
+  connections.loadConnections.mockRejectedValueOnce(new Error('No connection'));
+  renderFlow('/connections');
+  expect(await screen.findByRole('alert')).toHaveTextContent('No connection');
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('button', { name: 'Revoke ChatGPT' })).toBeEnabled();
+  expect(connections.loadConnections).toHaveBeenCalledTimes(2);
+  expect(connections.revokeConnection).not.toHaveBeenCalled();
+});
+
 test('Connected Apps lists and revokes an application', async () => {
   renderFlow('/connections');
   expect(await screen.findByRole('heading', { level: 2, name: 'ChatGPT' })).toBeVisible();
@@ -242,6 +252,7 @@ test('Connected Apps lists and revokes an application', async () => {
   );
   expect(await screen.findByText('No connected apps.')).toBeInTheDocument();
   expect(connections.revokeConnection).toHaveBeenCalledWith(1);
+  expect(await screen.findByRole('alert')).toHaveTextContent('App disconnected.');
 });
 test.runIf(import.meta.env.MODE === 'phone')(
   'phone connections wrap the client ID below the app name and Revoke',
@@ -400,7 +411,7 @@ test('signed-out action review returns through existing login with only the opaq
   expect(connections.loadActionApproval).not.toHaveBeenCalled();
   await userEvent.type(screen.getByLabelText('Email'), 'alice@example.com');
   await userEvent.type(screen.getByLabelText('Password'), 'password');
-  await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   await screen.findByText('Signed in as alice');
   expect(screen.getByTestId('location')).toHaveTextContent(`/connections/authorize${actionQuery}`);
   expect(connections.decideActionApproval).not.toHaveBeenCalled();

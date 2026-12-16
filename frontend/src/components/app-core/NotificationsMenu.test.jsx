@@ -62,6 +62,51 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  test('retries the failed action on the same item without reloading the inbox', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('accessToken', 'access');
+    const items = [
+      { id: 7, title: 'First', message: 'Welcome', is_read: true },
+      { id: 9, title: 'Second', message: 'Ready', is_read: true },
+    ];
+    fetchNotifications.mockResolvedValue(jsonResponse(items));
+    clearNotification
+      .mockResolvedValueOnce(jsonResponse(null, false))
+      .mockResolvedValueOnce(jsonResponse(null));
+    renderWithProviders(<NotificationsMenu />);
+    await user.click(screen.getByLabelText('notifications'));
+    const remove = await screen.findAllByRole('button', { name: /^Delete notification:/ });
+    await user.click(remove[1]);
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /^Delete notification:/ })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /^Delete notification:/ })).toHaveLength(1),
+    );
+    expect(clearNotification.mock.calls).toEqual([[9], [9]]);
+    expect(fetchNotifications).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  test('confirms clearing notifications only after a successful retry', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('accessToken', 'access');
+    fetchNotifications.mockResolvedValue(
+      jsonResponse([{ id: 7, title: 'Welcome', message: 'Ready', is_read: true }]),
+    );
+    clearAllNotifications
+      .mockResolvedValueOnce(jsonResponse(null, false))
+      .mockResolvedValueOnce(jsonResponse({ deleted: 1 }));
+    renderWithProviders(<NotificationsMenu />);
+    await user.click(screen.getByLabelText('notifications'));
+    await user.click(await screen.findByRole('button', { name: 'Clear all' }));
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('Notifications cleared.');
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Notifications cleared.')).toBeVisible();
+    expect(clearAllNotifications).toHaveBeenCalledTimes(2);
+    expect(fetchNotifications).toHaveBeenCalledOnce();
+  });
+
   test('marks one notification as read in place before offering to delete it', async () => {
     sessionStorage.setItem('accessToken', 'access');
     const user = userEvent.setup();
@@ -227,6 +272,7 @@ describe('NotificationsMenu', () => {
       }),
     );
     expect(clearAllNotifications).toHaveBeenCalledWith();
+    await userEvent.click(await screen.findByRole('button', { name: 'notifications' }));
     expect(await screen.findByText('No notifications yet.')).toBeInTheDocument();
   });
   test.each(['network', 'malformed'])(

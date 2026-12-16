@@ -403,7 +403,7 @@ describe('BoardNavigationDrawer', () => {
     });
     expect(await screen.findByText('new-user')).toBeInTheDocument();
   });
-  test('when adding a missing collaborator fails, it shows the error in a snackbar', async () => {
+  test('when adding a missing collaborator fails, it shows the error in the sharing dialog', async () => {
     const showSnackbar = vi.fn();
     addBoardCollaborator.mockRejectedValueOnce(
       new Error('No user found for that username or email.'),
@@ -427,13 +427,11 @@ describe('BoardNavigationDrawer', () => {
         name: /^add$/i,
       }),
     );
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith(
-        'error',
-        'No user found for that username or email.',
-      );
-    });
-    expect(screen.queryByText('No user found for that username or email.')).not.toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No user found for that username or email.');
+    expect(screen.getByRole('dialog')).toContainElement(alert);
+    expect(screen.getByLabelText(/username or email address/i)).toHaveValue('missing@example.com');
+    expect(showSnackbar).not.toHaveBeenCalled();
   });
   test('when the owner removes a collaborator from the drawer share modal, the modal list updates', async () => {
     removeBoardCollaborator.mockResolvedValueOnce({

@@ -54,16 +54,12 @@ export default function ResetPassword({ showSnackbar }) {
       title="Choose a new password"
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
-      submitLabel={isSubmitting ? 'Resetting...' : 'Reset Password'}
-      footer={
-        <>
-          Back to <AuthLink to="/login">Login</AuthLink>
-        </>
-      }
+      submitLabel={isSubmitting ? 'Resetting…' : 'Reset password'}
+      footer={<AuthLink to="/login">Back to sign in</AuthLink>}
     >
       <TextField
         fullWidth
-        label="New Password"
+        label="New password"
         type="password"
         name="new-password"
         autoComplete="new-password"
@@ -72,7 +68,7 @@ export default function ResetPassword({ showSnackbar }) {
       />
       <TextField
         fullWidth
-        label="Confirm Password"
+        label="Confirm password"
         type="password"
         name="confirm-password"
         autoComplete="new-password"

@@ -1,10 +1,11 @@
+import RequestStatus from '../app-core/RequestStatus';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Container, Paper, Typography } from '@mui/material';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
 import { getPreferredBoardId } from '../../services/boards/lastBoard';
 
-export default function BoardHomeRedirect({ boardList, showSnackbar, onOpenVisibility }) {
+export default function BoardHomeRedirect({ boardList, onOpenVisibility }) {
   const navigate = useNavigate();
   const isCurrentSession = useSessionGuard();
   const handledRef = useRef(false);
@@ -18,22 +19,28 @@ export default function BoardHomeRedirect({ boardList, showSnackbar, onOpenVisib
       retry();
       return;
     }
-    if (loadError) {
-      handledRef.current = true;
-      showSnackbar(
-        'error',
-        Number.isInteger(loadError.status) ? 'Board load failed :(' : 'Network error :(',
-      );
-      return;
-    }
+    if (loadError) return;
     const boardId = getPreferredBoardId(boards);
     if (boardId) {
       handledRef.current = true;
       navigate(`/board/${boardId}`, { replace: true });
     }
-  }, [boards, loading, loadError, retry, navigate, isCurrentSession, showSnackbar]);
+  }, [boards, loading, loadError, retry, navigate, isCurrentSession]);
 
-  if (loading || loadError || boards.length) return null;
+  if (loading || loadError) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 3 }}>
+        <Paper sx={{ p: 2 }}>
+          {loading ? (
+            <RequestStatus>Loading boards…</RequestStatus>
+          ) : (
+            <RequestStatus onRetry={retry}>Couldn’t load boards.</RequestStatus>
+          )}
+        </Paper>
+      </Container>
+    );
+  }
+  if (boards.length) return null;
   return (
     <Container maxWidth="sm">
       <Paper sx={{ p: 2 }}>

@@ -125,16 +125,21 @@ function ApplicationSession() {
   const [settingsView, setSettingsView] = useState(null);
   const [settingsUpdate, setSettingsUpdate] = useState(null);
 
-  const showSessionSnackbar = (severity, message) => {
-    if (isCurrentSession()) showSnackbar(severity, message);
-  };
-
   return (
     <>
       <NavigationBridge />
-      <AppHeader appBarHeader={appBarHeader} setDrawerOpen={setDrawerOpen} />
+      <AppHeader
+        boards={boardList.boards}
+        appBarHeader={appBarHeader}
+        setDrawerOpen={setDrawerOpen}
+      />
       <BoardNavigationDrawer
         boardList={boardList}
+        selectingBoard={location.pathname === '/'}
+        onOpenVisibility={() => {
+          setDrawerOpen(false);
+          setSettingsView('visibility');
+        }}
         open={drawerOpen}
         setDrawerOpen={setDrawerOpen}
         drawerGestureRef={drawerGestureRef}
@@ -142,7 +147,6 @@ function ApplicationSession() {
           setDrawerOpen(false);
           setSettingsView('settings');
         }}
-        showSnackbar={showSessionSnackbar}
       />
       <AppSettings
         open={settingsView !== null}
@@ -170,10 +174,7 @@ function ApplicationSession() {
             path="/"
             element={
               <AuthenticatedRoute>
-                <BoardHomeRedirect
-                  boardList={boardList}
-                  onOpenVisibility={() => setSettingsView('visibility')}
-                />
+                <BoardHomeRedirect boardList={boardList} setDrawerOpen={setDrawerOpen} />
               </AuthenticatedRoute>
             }
           />

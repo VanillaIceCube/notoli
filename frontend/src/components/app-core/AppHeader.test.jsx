@@ -92,7 +92,16 @@ describe('AppHeader', () => {
   });
   test('the note back button returns to the originating list', async () => {
     mockUseLocation.mockReturnValue({ pathname: '/board/1/task/5', search: '?list=2' });
-    renderWithProviders(<AppHeader appBarHeader="At the lake" setDrawerOpen={setDrawerOpen} />);
+    renderWithProviders(
+      <AppHeader
+        boards={[{ id: 1, name: 'Weekend plans' }]}
+        appBarHeader="At the lake"
+        setDrawerOpen={setDrawerOpen}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Back to list At the lake' })).toHaveTextContent(
+      /^At the lake$/,
+    );
     await userEvent.click(screen.getByText('At the lake'));
     expect(mockNavigate).toHaveBeenCalledWith('/board/1/list/2', { replace: true });
   });

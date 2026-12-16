@@ -336,7 +336,7 @@ describe('real session route lifecycle', () => {
       expect(screen.getByText('Book a campsite')).toBeVisible();
       expect(screen.queryByRole('link', { name: 'View Book a campsite' })).not.toBeInTheDocument();
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Add New' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
     expect(screen.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
   });
 
@@ -470,36 +470,69 @@ describe('real session route lifecycle', () => {
     expect(fetch.mock.calls.filter(([url]) => url.endsWith('/api/boards/'))).toHaveLength(1);
   });
 
-  test('returning home retries an earlier failed board list request', async () => {
+  test('an empty home opens board visibility and creation controls in the drawer', async () => {
     const { startSession } = await import('./services/authentication/sessionState');
     startSession(credentials);
     window.history.replaceState({}, '', '/');
     const defaultFetch = fetch.getMockImplementation();
-    const list = vi
-      .fn()
-      .mockResolvedValueOnce(reply({}, 503))
-      .mockResolvedValueOnce(reply([{ id: 12, name: 'Recovered' }]));
     fetch.mockImplementation((url, ...options) => {
-      if (url.endsWith('/api/boards/')) return list();
-      if (url.endsWith('/api/boards/12/'))
-        return Promise.resolve(reply({ id: 12, name: 'Recovered' }));
+      if (url.endsWith('/api/boards/')) return Promise.resolve(reply([]));
+      if (url.endsWith('/api/settings/visibility/')) {
+        return Promise.resolve(
+          reply({ boards: [{ id: 3, name: 'Hidden board', visible: false }], lists: [] }),
+        );
+      }
       return defaultFetch(url, ...options);
     });
     render(<SessionApp />);
-    expect(await screen.findByText('Couldn’t load boards.')).toBeVisible();
-    expect(list).toHaveBeenCalledTimes(1);
-    act(() => {
-      window.history.pushState({}, '', '/login');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
-    act(() => {
-      window.history.pushState({}, '', '/');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
-    expect(await screen.findByRole('heading', { name: 'Recovered' })).toBeVisible();
-    expect(list).toHaveBeenCalledTimes(2);
+    const drawer = await screen.findByRole('navigation', { name: 'Board navigation' });
+    expect(drawer).toHaveTextContent('No boards in your view.');
+    expect(screen.queryByRole('main', { hidden: true })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add board' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Board/List Visibility' }));
+    expect(await screen.findByRole('dialog', { name: 'Board/List Visibility' })).toBeVisible();
+    expect(await screen.findByText('Hidden board')).toBeVisible();
   });
+
+  test.each(['drawer retry', 'returning home'])(
+    'recovers a failed board lookup through %s',
+    async (recovery) => {
+      const { startSession } = await import('./services/authentication/sessionState');
+      startSession(credentials);
+      window.history.replaceState({}, '', '/');
+      const defaultFetch = fetch.getMockImplementation();
+      const list = vi
+        .fn()
+        .mockResolvedValueOnce(reply({}, 503))
+        .mockResolvedValueOnce(reply([{ id: 12, name: 'Recovered' }]));
+      fetch.mockImplementation((url, ...options) => {
+        if (url.endsWith('/api/boards/')) return list();
+        if (url.endsWith('/api/boards/12/'))
+          return Promise.resolve(reply({ id: 12, name: 'Recovered' }));
+        return defaultFetch(url, ...options);
+      });
+      render(<SessionApp />);
+      const drawer = await screen.findByRole('navigation', { name: 'Board navigation' });
+      expect(drawer).toHaveTextContent('Couldn’t load boards.');
+      expect(screen.queryByRole('main', { hidden: true })).not.toBeInTheDocument();
+      expect(list).toHaveBeenCalledTimes(1);
+      if (recovery === 'drawer retry') {
+        await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      } else {
+        act(() => {
+          window.history.pushState({}, '', '/login');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        });
+        expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+        act(() => {
+          window.history.pushState({}, '', '/');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        });
+      }
+      expect(await screen.findByRole('heading', { name: 'Recovered' })).toBeVisible();
+      expect(list).toHaveBeenCalledTimes(2);
+    },
+  );
 
   test('shows the queued logout message after the session shell and lazy Login change', async () => {
     const { startSession } = await import('./services/authentication/sessionState');

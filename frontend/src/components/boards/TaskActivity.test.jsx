@@ -78,7 +78,7 @@ test('keeps a comment draft through filtering and a failed post, then shows the 
     body: 'Proof sent',
     created_at: '2026-12-11T10:02:00Z',
   });
-  await user.click(send);
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
   expect(filter).toHaveValue('all');
   expect(await screen.findByText('Proof sent', { selector: 'p' })).toBeVisible();
   expect(screen.getByText('Approved')).toBeVisible();

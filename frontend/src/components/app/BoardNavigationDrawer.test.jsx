@@ -6,7 +6,7 @@ import {
   startSession,
 } from '../../services/authentication/sessionState';
 vi.mock('@mui/material', async () => await vi.importActual('@mui/material'));
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import BoardNavigationDrawer from './BoardNavigationDrawer';
 import { boardFixtures } from '../../test-helpers/fixtures';
@@ -45,16 +45,15 @@ function SessionDrawer(props) {
   const { version } = useSession();
   return <DrawerWithBoards key={version} {...props} />;
 }
-async function renderDrawer({ open = true, showSnackbar = vi.fn(), route = '/' } = {}) {
+async function renderDrawer({ open = true, route = '/' } = {}) {
   const setDrawerOpen = vi.fn();
-  const view = renderWithProviders(
-    <SessionDrawer open={open} setDrawerOpen={setDrawerOpen} showSnackbar={showSnackbar} />,
-    { routeEntries: [route] },
-  );
+  const view = renderWithProviders(<SessionDrawer open={open} setDrawerOpen={setDrawerOpen} />, {
+    routeEntries: [route],
+  });
   await waitFor(() => {
     expect(fetchBoardsApi).toHaveBeenCalledWith();
   });
-  return { ...view, setDrawerOpen, showSnackbar };
+  return { ...view, setDrawerOpen };
 }
 async function openBoardList() {
   await userEvent.click(
@@ -74,7 +73,7 @@ describe('BoardNavigationDrawer', () => {
   });
   test('omits account settings when signed out on /login/', () => {
     sessionStorage.clear();
-    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} showSnackbar={vi.fn()} />, {
+    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} />, {
       routeEntries: ['/login/'],
     });
     expect(screen.getByText('notoli')).toBeVisible();
@@ -98,7 +97,7 @@ describe('BoardNavigationDrawer', () => {
     fetchBoardsApi.mockRejectedValueOnce(new Error('HTTP 500'));
     await renderDrawer();
     await openBoardList();
-    expect(await screen.findByText('Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load boards.')).toBeInTheDocument();
   });
   test('when refreshing boards fails, it keeps the existing board list visible', async () => {
     await renderDrawer();
@@ -115,7 +114,7 @@ describe('BoardNavigationDrawer', () => {
     expect(screen.getByText('test_board_01')).toBeInTheDocument();
     expect(screen.getByText('test_board_02')).toBeInTheDocument();
     deferred.reject(new Error('HTTP 500'));
-    expect(await screen.findByText('Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load boards.')).toBeInTheDocument();
     expect(screen.getByText('test_board_01')).toBeInTheDocument();
     expect(screen.getByText('test_board_02')).toBeInTheDocument();
   });
@@ -223,12 +222,12 @@ describe('BoardNavigationDrawer', () => {
       }),
     ).not.toBeInTheDocument();
   });
-  test('when Add New is clicked, it shows the new board input', async () => {
+  test('when Add board is clicked, it shows the new board input', async () => {
     await renderDrawer();
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     expect(screen.getByPlaceholderText('New Board Name...')).toBeInTheDocument();
@@ -242,7 +241,7 @@ describe('BoardNavigationDrawer', () => {
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     const input = screen.getByPlaceholderText('New Board Name...');
@@ -340,11 +339,9 @@ describe('BoardNavigationDrawer', () => {
     expect(screen.getByText('People with access')).toBeInTheDocument();
     expect(screen.getByText('owner')).toBeInTheDocument();
     expect(screen.getByText('owner@example.com')).toBeInTheDocument();
-    expect(screen.getByText('OW')).toBeInTheDocument();
     expect(screen.getByText('Owner')).toBeInTheDocument();
     expect(screen.getByText('collab')).toBeInTheDocument();
     expect(screen.getByText('collab@example.com')).toBeInTheDocument();
-    expect(screen.getByText('CO')).toBeInTheDocument();
     expect(screen.getByText('Collaborator')).toBeInTheDocument();
     expect(screen.queryByText(/username:/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/email:/i)).not.toBeInTheDocument();
@@ -404,13 +401,10 @@ describe('BoardNavigationDrawer', () => {
     expect(await screen.findByText('new-user')).toBeInTheDocument();
   });
   test('when adding a missing collaborator fails, it shows the error in the sharing dialog', async () => {
-    const showSnackbar = vi.fn();
     addBoardCollaborator.mockRejectedValueOnce(
       new Error('No user found for that username or email.'),
     );
-    await renderDrawer({
-      showSnackbar,
-    });
+    await renderDrawer();
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[1]);
     await userEvent.click(
@@ -431,7 +425,7 @@ describe('BoardNavigationDrawer', () => {
     expect(alert).toHaveTextContent('No user found for that username or email.');
     expect(screen.getByRole('dialog')).toContainElement(alert);
     expect(screen.getByLabelText(/username or email address/i)).toHaveValue('missing@example.com');
-    expect(showSnackbar).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
   test('when the owner removes a collaborator from the drawer share modal, the modal list updates', async () => {
     removeBoardCollaborator.mockResolvedValueOnce({
@@ -484,52 +478,45 @@ describe('BoardNavigationDrawer', () => {
       }),
     ).not.toBeInTheDocument();
   });
-  test('when creating a board fails with a custom backend error, it shows snackbar and drawer error', async () => {
-    const showSnackbar = vi.fn();
+  test('when creating a board fails, it shows the error only in the drawer', async () => {
     createBoard.mockRejectedValueOnce(new Error('Board limit reached.'));
-    await renderDrawer({
-      showSnackbar,
-    });
+    await renderDrawer();
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     const input = screen.getByPlaceholderText('New Board Name...');
     await userEvent.type(input, 'New Board{enter}');
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('error', 'Board limit reached.');
-    });
-    expect(await screen.findByText('Error: Board limit reached.')).toBeInTheDocument();
+    expect(await screen.findByText('Board limit reached.')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
   test('when creating a board succeeds, it notifies via snackbar', async () => {
-    const showSnackbar = vi.fn();
     createBoard.mockResolvedValueOnce({
       id: 99,
       name: 'Fresh Board',
     });
-    await renderDrawer({
-      showSnackbar,
-    });
+    await renderDrawer();
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     const input = screen.getByPlaceholderText('New Board Name...');
     await userEvent.type(input, 'Fresh Board{enter}');
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('success', 'Board "Fresh Board" created!');
-    });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Board "Fresh Board" created!');
+    await userEvent.tab();
+    expect(within(alert).getByRole('button', { name: 'Close' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.getByRole('navigation', { name: 'Board navigation' })).toBeVisible();
   });
-  test('when renaming a board fails with a custom backend error, it shows snackbar', async () => {
-    const showSnackbar = vi.fn();
+  test('when renaming a board fails, it shows the error only in the drawer', async () => {
     updateBoard.mockRejectedValueOnce(new Error('Only the owner can rename this board.'));
-    await renderDrawer({
-      showSnackbar,
-    });
+    await renderDrawer();
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[0]);
     await userEvent.click(
@@ -540,19 +527,15 @@ describe('BoardNavigationDrawer', () => {
     const input = screen.getByRole('textbox');
     await userEvent.clear(input);
     await userEvent.type(input, 'Renamed Board{enter}');
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('error', 'Only the owner can rename this board.');
-    });
+    expect(await screen.findByText('Only the owner can rename this board.')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
   test('when renaming a board succeeds, it notifies via snackbar', async () => {
-    const showSnackbar = vi.fn();
     updateBoard.mockResolvedValueOnce({
       id: 1,
       name: 'Renamed Board',
     });
-    await renderDrawer({
-      showSnackbar,
-    });
+    await renderDrawer();
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[0]);
     await userEvent.click(
@@ -563,16 +546,11 @@ describe('BoardNavigationDrawer', () => {
     const input = screen.getByRole('textbox');
     await userEvent.clear(input);
     await userEvent.type(input, 'Renamed Board{enter}');
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('success', 'Board renamed to "Renamed Board".');
-    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Board renamed to "Renamed Board".');
   });
-  test('when removing a board fails with a custom backend error, it shows snackbar', async () => {
-    const showSnackbar = vi.fn();
+  test('when removing a board fails, it shows the error only in the drawer', async () => {
     deleteBoard.mockRejectedValueOnce(new Error('Cannot delete primary board.'));
-    await renderDrawer({
-      showSnackbar,
-    });
+    await renderDrawer();
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[0]);
     await userEvent.click(
@@ -580,17 +558,14 @@ describe('BoardNavigationDrawer', () => {
         name: /remove/i,
       }),
     );
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('error', 'Cannot delete primary board.');
-    });
+    expect(await screen.findByText('Cannot delete primary board.')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
   test('when the active board is removed, it redirects to root route and notifies via snackbar', async () => {
-    const showSnackbar = vi.fn();
     deleteBoard.mockResolvedValueOnce(undefined);
 
     await renderDrawer({
       route: '/board/1',
-      showSnackbar,
     });
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[0]);
@@ -599,14 +574,12 @@ describe('BoardNavigationDrawer', () => {
         name: /remove/i,
       }),
     );
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('success', 'Board deleted.');
-    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Board deleted.');
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
   test('when unauthenticated, it does not call board API endpoints', async () => {
     sessionStorage.removeItem('accessToken');
-    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} showSnackbar={vi.fn()} />);
+    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} />);
     await waitFor(() => {
       expect(fetchBoardsApi).not.toHaveBeenCalled();
     });
@@ -615,14 +588,11 @@ describe('BoardNavigationDrawer', () => {
     });
   });
   test('when token is removed before submission, onAdd does not call createBoard', async () => {
-    const showSnackbar = vi.fn();
-    await renderDrawer({
-      showSnackbar,
-    });
+    await renderDrawer();
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     const input = screen.getByPlaceholderText('New Board Name...');
@@ -632,7 +602,8 @@ describe('BoardNavigationDrawer', () => {
     // Trigger onAdd via enter or button
     await userEvent.keyboard('{enter}');
     expect(createBoard).not.toHaveBeenCalled();
-    expect(showSnackbar).toHaveBeenCalledWith('error', 'Authentication required.');
+    expect(await screen.findByText('Authentication required.')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
   test('a late board list response cannot replace the new account board label', async () => {
     const pending = createDeferred();
@@ -654,7 +625,7 @@ describe('BoardNavigationDrawer', () => {
   test('a delete finishing after account replacement cannot navigate or show a stale snackbar', async () => {
     const pending = createDeferred();
     deleteBoard.mockReturnValueOnce(pending.promise);
-    const { showSnackbar } = await renderDrawer({ route: '/board/1' });
+    await renderDrawer({ route: '/board/1' });
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[0]);
     await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
@@ -664,7 +635,7 @@ describe('BoardNavigationDrawer', () => {
       pending.resolve(undefined);
     });
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(showSnackbar).not.toHaveBeenCalled();
+    expect(screen.queryByText('Board deleted.')).not.toBeInTheDocument();
   });
 });
 
@@ -681,7 +652,7 @@ describe('BoardNavigationDrawer menu transitions', () => {
   async function openMenu() {
     sessionStorage.setItem('accessToken', 'fixture');
     sessionStorage.setItem('username', 'owner');
-    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} showSnackbar={vi.fn()} />);
+    renderWithProviders(<SessionDrawer open setDrawerOpen={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Board' }));
     const icon = (await screen.findAllByTestId('MoreVertIcon'))[0];
     const trigger = icon.closest('button') || icon;

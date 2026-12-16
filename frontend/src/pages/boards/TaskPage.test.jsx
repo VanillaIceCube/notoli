@@ -138,6 +138,22 @@ test.each([
   expect(header).toHaveBeenLastCalledWith(label);
 });
 
+test('a failed title save keeps the draft until the user cancels', async () => {
+  const user = userEvent.setup();
+  open();
+  updateTask.mockRejectedValueOnce(Object.assign(new Error('HTTP 503'), { status: 503 }));
+  await user.click(await screen.findByRole('button', { name: 'Edit title' }));
+  const title = screen.getByRole('textbox', { name: 'Title' });
+  await user.clear(title);
+  await user.type(title, 'Final proof{Enter}');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save title.');
+  expect(title).toHaveValue('Final proof');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Cancel title edit' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: note.text })).toBeVisible();
+});
+
 test('edits the title and description inline and saves drawer fields separately', async () => {
   const user = userEvent.setup();
   open();
@@ -229,6 +245,24 @@ test('shows chronological discussion and immutable changes, and keeps an unsent 
   expect(await within(list).findByText('Ready for print')).toBeVisible();
   expect(draft).toHaveValue('');
   expect(updateTask).not.toHaveBeenCalled();
+});
+
+test('retries a failed comment with the edited draft', async () => {
+  const user = userEvent.setup();
+  open();
+  const draft = await screen.findByLabelText('Add a comment');
+  postTaskComment
+    .mockRejectedValueOnce(new Error('Couldn’t post comment.'))
+    .mockResolvedValueOnce({ ...events[1], id: 8, body: 'Ready now' });
+  await user.type(draft, 'Ready');
+  await user.click(screen.getByRole('button', { name: 'Post comment' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t post comment.');
+  expect(draft).toHaveValue('Ready');
+  await user.type(draft, ' now');
+  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(postTaskComment).toHaveBeenLastCalledWith('12', 'Ready now');
+  await waitFor(() => expect(draft).toHaveValue(''));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 test('merges older history and incoming changes around a locally posted comment', async () => {

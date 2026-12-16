@@ -57,7 +57,7 @@ test('allows retry after load failure and restores the saved option after a fail
   saveSettings.mockRejectedValueOnce(new Error('offline'));
   render(<AppSettings open onClose={vi.fn()} />);
   await user.click(await screen.findByRole('button', { name: 'Retry' }));
-  expect(screen.getByRole('heading', { name: 'Views' })).toHaveFocus();
+  expect(screen.getByRole('group', { name: 'Task preferences' })).toHaveFocus();
   const timing = screen.getByRole('combobox', { name: /Auto-hide/ });
   await waitFor(() => expect(timing).toBeEnabled());
   await user.click(timing);
@@ -69,9 +69,7 @@ test('allows retry after load failure and restores the saved option after a fail
 test('the Views switch saves independently and restores its value after a failed save', async () => {
   const user = userEvent.setup();
   render(<AppSettings open />);
-  expect(
-    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-  ).toEqual(['Views', 'Visibility']);
+  expect(screen.getByRole('group', { name: 'Task preferences' })).toBeVisible();
   const toggle = screen.getByRole('switch', { name: 'Descriptive Tasks' });
   await waitFor(() => expect(toggle).toBeEnabled());
   expect(toggle).not.toBeChecked();

@@ -1,63 +1,91 @@
-.paper:global(.MuiDialog-paper) {
-  width: min(480px, calc(100vw - 32px));
-  border: 2.5px solid var(--page-background);
-  border-radius: 8px;
-  box-shadow: 0 18px 50px rgb(0 0 0 / 22%);
-  color: var(--surface-text);
-}
-
 .header:global(.MuiDialogTitle-root) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 20px 24px 8px;
-  font-weight: bold;
+  gap: 12px;
+  margin-inline: var(--gutter);
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 1.375rem;
+  overflow-wrap: anywhere;
+}
+
+.header .eyebrow {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.header + .content:global(.MuiDialogContent-root) {
+  padding: 16px var(--gutter) 22px;
+  container-type: inline-size;
 }
 
 .accessRow {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 12px;
-  padding: 10px 0;
+  gap: 8px;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.ownerList .accessRow {
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+}
+.accessRow + .accessRow {
+  border-top: 1px solid var(--rule);
+}
+.accessRow button {
+  width: 44px;
+  height: 44px;
+}
+.accessRow .retry,
+.removalError {
+  color: #8a3025;
+}
+.removalError {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.role:global(.MuiTypography-root) {
+  font-weight: 550;
+  padding: 3px 8px;
+  border: 1px solid var(--rule);
+  background: var(--notebook-inset);
+  border-radius: 6px;
+}
+.duplicate {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 0.875rem;
+  color: #8a3025;
+}
+.duplicate svg {
+  flex: none;
+}
+.invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
 }
 
-.avatar:global(.MuiAvatar-root) {
-  width: 36px;
-  height: 36px;
-  background: var(--surface-text);
-  color: var(--surface-background);
-  font-size: 0.82rem;
-  font-weight: bold;
-}
-
-.role:global(.MuiChip-root) {
-  border-color: var(--surface-text);
-  color: inherit;
-  font-weight: bold;
-}
-
-.role:global(.MuiChip-filled) {
-  background: color-mix(in srgb, var(--surface-text) 16%, transparent);
-}
-
-.divider:global(.MuiDivider-root) {
-  border-color: var(--surface-text);
-  opacity: 0.45;
-}
-
-.inviteField:global(.MuiTextField-root) {
-  background: transparent;
-}
-
-.inviteField :global(.MuiOutlinedInput-root) {
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--page-text) 22%, transparent);
-  color: var(--surface-text);
-}
-
-.inviteField :global(.MuiOutlinedInput-notchedOutline),
-.inviteField :global(.MuiOutlinedInput-root):hover :global(.MuiOutlinedInput-notchedOutline) {
-  border-color: var(--surface-text);
+@container (max-width: 300px) {
+  .role:global(.MuiTypography-root) {
+    padding-inline: 5px;
+  }
+  .accessRow {
+    gap: 4px;
+  }
+  .invite button {
+    padding-inline: 8px;
+  }
 }

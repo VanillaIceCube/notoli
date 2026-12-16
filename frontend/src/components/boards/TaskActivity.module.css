@@ -1,3 +1,9 @@
+.activity {
+  margin-top: 16px;
+}
+.activity > :is(p, button) {
+  margin-left: var(--row-indent);
+}
 .activity header,
 .activity h2,
 .byline,
@@ -12,12 +18,18 @@
   justify-content: space-between;
 }
 .activity header {
-  border-bottom: 1px solid currentColor;
+  border-bottom: 1px solid var(--dialog-rule);
   padding-bottom: 2px;
 }
 .activity h2 {
+  display: grid;
+  grid-template-columns: var(--row-indent) auto;
+  gap: 0;
   font-size: 1.0625rem;
   margin: 0;
+}
+.activity h2 svg {
+  margin-left: 5px;
 }
 .activity select {
   background: transparent;
@@ -37,25 +49,25 @@
   margin: 12px 0 0;
   padding: 0;
 }
+.entry {
+  position: relative;
+}
+.entry:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  bottom: -10px;
+  width: 2px;
+  background: #786c49;
+}
 .entry,
 .composer {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
   align-items: start;
-  gap: 10px;
-  position: relative;
-}
-.entry:not(:last-child) {
-  padding-bottom: 10px;
-}
-.entry:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  width: 1px;
-  background: var(--dialog-rule);
-  left: 15px;
-  top: 40px;
-  bottom: -5px;
+  column-gap: calc(var(--row-indent) - 30px);
+  margin-top: 10px;
 }
 .mark,
 .avatar {
@@ -63,8 +75,12 @@
   place-items: center;
   height: 30px;
   width: 30px;
-  margin-top: 8px;
   border-radius: 50%;
+}
+.mark {
+  box-sizing: border-box;
+  border: 1px solid #786c49;
+  background: var(--dialog-field-fill);
 }
 .mark svg {
   font-size: 1.15rem;
@@ -75,30 +91,17 @@
   font-weight: 650;
   font-size: 0.75rem;
 }
-.change,
-.comment {
+.entryBody {
   container: entry / inline-size;
-  border: 1px solid var(--dialog-rule);
-  border-radius: 9px;
-  padding: 7px 11px;
-  background: color-mix(in srgb, var(--surface-background) 84%, var(--page-text));
+  border-bottom: 1px solid var(--note-rule);
+  padding-bottom: 11px;
   font-size: 0.875rem;
   line-height: 1.45;
   min-width: 0;
 }
-.comment {
-  background: var(--dialog-field-fill);
-  padding-bottom: 11px;
-}
 .byline {
   min-height: 30px;
   white-space: nowrap;
-}
-.byline:not(:only-child) {
-  min-height: 32px;
-  padding-bottom: 3px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--surface-text) 38%, transparent);
 }
 .author {
   min-width: 0;
@@ -127,7 +130,7 @@
 .compact {
   display: none;
 }
-.comment p {
+.entryBody p {
   white-space: pre-wrap;
   margin: 0;
   font-size: 0.94rem;
@@ -139,23 +142,9 @@
 .fieldChange svg {
   flex: none;
 }
-.fieldChange[data-boxed='true'] > :is(span, strong) {
+.fieldChange > :is(span, strong) {
   min-width: 0;
-  padding: 3px 8px;
-  border: 1px solid var(--dialog-rule);
-  border-radius: 5px;
-  color: var(--surface-text);
-  background: color-mix(in srgb, var(--surface-background) 58%, var(--page-text));
-  font-size: 0.8125rem;
-  line-height: 1.35;
-  text-align: center;
-  text-wrap: balance;
   overflow-wrap: anywhere;
-}
-.fieldChange[data-boxed='true'] > strong {
-  color: color-mix(in srgb, var(--surface-text) 68%, var(--page-background));
-  background: var(--surface-background);
-  border-color: color-mix(in srgb, var(--surface-text) 50%, transparent);
 }
 .textChange {
   margin: 0 0 4px;
@@ -173,14 +162,11 @@
   padding-top: 7px;
   border-top: 1px solid var(--dialog-rule);
 }
-.composer {
-  margin-top: 10px;
-}
 .commentBox {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
   align-items: end;
-  border: 1px solid var(--dialog-field-outline);
+  border: 1px solid var(--dialog-rule);
   border-radius: 9px;
   background: var(--dialog-field-fill);
 }
@@ -192,6 +178,8 @@
   width: 100%;
   min-width: 0;
   min-height: 90px;
+  field-sizing: content;
+  box-sizing: border-box;
   padding: 10px 0 10px 10px;
   border: 0;
   background: transparent;
@@ -244,13 +232,6 @@
   }
 }
 @container entry (max-width:225px) {
-  .fieldChange[data-boxed='true'] {
-    gap: 4px;
-  }
-  .fieldChange[data-boxed='true'] > :is(span, strong) {
-    padding-inline: 4px;
-    font-size: 0.75rem;
-  }
   .byline {
     font-size: 0.75rem;
     gap: 4px;
@@ -260,24 +241,49 @@
   }
 }
 @media (max-width: 360px) {
-  .entry,
-  .composer {
-    gap: 6px;
-  }
-  .comment,
-  .change {
-    padding-inline: 7px;
-  }
   .activity select {
     font-size: 0.8rem;
   }
   .activity h2 {
-    font-size: 1rem;
-    gap: 4px;
+    font-size: 0.9375rem;
   }
 }
 @media (pointer: coarse) {
   .activity select {
+    min-height: 44px;
+  }
+}
+
+.draftError {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8a3025;
+  min-height: 36px;
+  padding-block: 3px;
+  font-size: 1rem;
+}
+.draftError span[role='alert'] {
+  flex: 1;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.draftError button {
+  flex-shrink: 0;
+  min-height: 36px;
+  font-weight: 650;
+}
+.commentBox:has([aria-invalid='true']) {
+  border-color: #8a3025;
+  grid-template-columns: minmax(0, 1fr);
+}
+.commentBox textarea[aria-invalid='true'] {
+  padding: 10px;
+  min-height: 60px;
+}
+@media (pointer: coarse) {
+  .draftError button {
     min-height: 44px;
   }
 }

@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-16
+
+### Changed
+
+- Notoli confirms when you hide or delete a list, delete a task, or change board access. Board errors appear once in the drawer.
+- If removing a collaborator fails, retry from their row without losing your invitation draft.
+- Boards, lists and notes show ruled loading rows. Failed title and comment edits can be retried beside the draft. Sharing keeps roles beside names, and account forms use inset fields with consistent underlines.
+- The board selector stays the same width while editing. Empty and new rows have margin icons, and list numbers stay visible when renaming.
+- Loading and error messages sit on the page under their headings. Task activity has a connecting line, and failed title edits keep the message beside the draft.
+- Board selection and recovery happen in the drawer. Board, list and task headers show a single left-aligned title. The task title stays inside the notebook margin while editing.
+- Boards now show numbered lists on ruled paper. Sharing and account forms use the same notebook styling.
+
+### Fixed
+
+- The Notoli logo and name align vertically in the board header and on account forms.
+- Screen readers can find board and sharing confirmations while the drawer or dialog stays open. Keyboard users can dismiss each message without closing the panel.
+- Long list names wrap on phones. Retry a failed board or list load in place without losing the rows already on screen.
+
 ## 2026-12-15
 
 ### Changed

@@ -33,33 +33,33 @@ test('validates a keyboard-opened form and keeps the draft after a network error
   const description = dialog.getByRole('textbox', { name: 'Description' });
   expect(description.labels[0].textContent.trim()).toBe('Description');
   expect(description).toBeRequired();
-  await user.type(description, 'The confirmation disappears too quickly.');
-  await user.click(dialog.getByRole('combobox', { name: 'Feedback Type' }));
-  const choices = within(screen.getByRole('listbox', { name: 'Feedback Type' }));
-  expect(choices.getAllByRole('option').map((option) => option.textContent)).toEqual([
-    'General Feedback',
-    'Bug Report',
-    'Feature Request',
-  ]);
-  await user.click(choices.getByRole('option', { name: 'Bug Report' }));
-  let rejectRequest;
-  submitFeedback.mockImplementationOnce(
-    () =>
-      new Promise((_, reject) => {
-        rejectRequest = reject;
-      }),
-  );
+  const report = {
+    kind: 'bug',
+    description: 'The confirmation disappears too quickly.',
+    repository: 'VanillaIceCube/notoli',
+  };
+  await user.type(description, report.description);
+  const types = within(dialog.getByRole('group', { name: 'Feedback type' }));
+  expect(types.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
+  await user.click(types.getByRole('button', { name: 'Bug' }));
+  expect(types.getByRole('button', { name: 'Bug', pressed: true })).toBeVisible();
+
+  const pending = Promise.withResolvers();
+  submitFeedback.mockReturnValueOnce(pending.promise);
   await user.click(send);
   expect(send).toBeDisabled();
+  expect(types.getByRole('button', { name: 'Bug' })).toBeDisabled();
   fireEvent.submit(send.form);
   expect(submitFeedback).toHaveBeenCalledTimes(1);
-  expect(submitFeedback.mock.calls[0][0].kind).toBe('bug');
-  await act(async () => rejectRequest(new TypeError('network')));
-  expect(dialog.getByRole('alert').textContent).toContain('Check GitHub before posting again');
-  expect(description).toHaveValue('The confirmation disappears too quickly.');
+  expect(submitFeedback).toHaveBeenCalledWith(report);
+
+  pending.reject(new TypeError('network'));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Check GitHub before posting again');
+  expect(description).toHaveValue(report.description);
+
   submitFeedback.mockResolvedValueOnce('https://github.com/VanillaIceCube/notoli/issues/42');
   await user.click(send);
-  expect(submitFeedback.mock.calls[1][0]).toEqual(submitFeedback.mock.calls[0][0]);
+  expect(submitFeedback).toHaveBeenNthCalledWith(2, report);
   const link = await screen.findByRole('link', { name: 'View issue' });
   expect(link).toHaveAttribute('href', expect.stringContaining('/issues/42'));
   expect(screen.getByRole('alert')).toHaveTextContent('Feedback posted.');
@@ -181,21 +181,13 @@ describe.runIf(import.meta.env.MODE === 'phone')('feedback dialog layout', () =>
       // eslint-disable-next-line testing-library/no-node-access -- MUI paints the field on its wrapper.
       description.closest('.MuiOutlinedInput-root'),
     ).backgroundColor;
-    await browserUser.click(screen.getByRole('combobox', { name: 'Feedback Type' }));
-    const choices = await screen.findByRole('listbox', { name: 'Feedback Type' });
-    // eslint-disable-next-line testing-library/no-node-access -- MUI paints the menu on its paper wrapper.
-    expect(getComputedStyle(choices.closest('.MuiPaper-root')).backgroundColor).toBe(fieldFill);
     expect(fieldFill).not.toBe(getComputedStyle(dialog).backgroundColor);
-    for (const option of within(choices).getAllByRole('option')) {
-      const style = getComputedStyle(option);
-      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(style.outlineWidth).toBe('0px');
-      expect(style.boxShadow).toBe('none');
-    }
-    await browserUser.click(screen.getByRole('option', { name: 'Feature Request' }));
-    await expect
-      .element(screen.getByRole('combobox', { name: 'Feedback Type' }))
-      .toHaveTextContent('Feature Request');
+    const types = within(screen.getByRole('group', { name: 'Feedback type' }));
+    const feature = types.getByRole('button', { name: 'Feature' });
+    await browserUser.click(feature);
+    await expect.element(feature).toHaveAttribute('aria-pressed', 'true');
+    expect(types.getAllByRole('button', { pressed: true })).toHaveLength(1);
+    expect(feature.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
 
     await browserUser.click(screen.getByRole('button', { name: 'Close feedback' }));
     await expect.element(dialog).not.toBeInTheDocument();

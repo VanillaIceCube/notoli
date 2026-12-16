@@ -1,4 +1,3 @@
-import userEvent from '@testing-library/user-event';
 import useBoardList from '../../hooks/boards/useBoardList';
 import useSession from '../../hooks/authentication/useSession';
 import { startSession } from '../../services/authentication/sessionState';
@@ -14,13 +13,14 @@ vi.mock('react-router', async () => ({
 vi.mock('../../services/boards/notoliApiClient', () => ({
   fetchBoards: vi.fn(),
 }));
-function RedirectWithBoards(props) {
+const setDrawerOpen = vi.fn();
+function RedirectWithBoards() {
   const boardList = useBoardList();
-  return <BoardHomeRedirect {...props} boardList={boardList} />;
+  return <BoardHomeRedirect setDrawerOpen={setDrawerOpen} boardList={boardList} />;
 }
-function SessionRedirect(props) {
+function SessionRedirect() {
   const { version } = useSession();
-  return <RedirectWithBoards key={version} {...props} />;
+  return <RedirectWithBoards key={version} />;
 }
 describe('BoardHomeRedirect', () => {
   const mockNavigate = vi.fn();
@@ -76,31 +76,25 @@ describe('BoardHomeRedirect', () => {
       });
     });
   });
-  test('stays home when the account has no boards', async () => {
+  test('waits without a boards page and opens the drawer when there are no boards', async () => {
     const pending = createDeferred();
     fetchBoards.mockReturnValueOnce(pending.promise);
     renderWithProviders(<SessionRedirect />);
+    expect(screen.queryByRole('main')).not.toBeInTheDocument();
+    expect(setDrawerOpen).not.toHaveBeenCalledWith(true);
     await act(async () => pending.resolve([]));
-
-    expect(fetchBoards).toHaveBeenCalledOnce();
+    expect(setDrawerOpen).toHaveBeenCalledWith(true);
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(screen.getByText('No boards in your view.')).toBeVisible();
   });
 
   test.each([new Error('HTTP 500'), new TypeError('Failed to fetch')])(
-    'recovers on the home page after %s',
+    'opens the drawer to recover from %s',
     async (error) => {
-      fetchBoards.mockRejectedValueOnce(error).mockResolvedValueOnce([{ id: 5 }, { id: 12 }]);
-      localStorage.setItem('notoli:lastBoardByUser', JSON.stringify({ test_email: '12' }));
+      fetchBoards.mockRejectedValueOnce(error);
       renderWithProviders(<SessionRedirect />);
-      expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load boards.');
-      expect(screen.queryByText('No boards in your view.')).not.toBeInTheDocument();
+      await waitFor(() => expect(setDrawerOpen).toHaveBeenCalledWith(true));
+      expect(screen.queryByRole('main')).not.toBeInTheDocument();
       expect(mockNavigate).not.toHaveBeenCalled();
-      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/board/12', { replace: true }),
-      );
-      expect(fetchBoards).toHaveBeenCalledTimes(2);
     },
   );
 

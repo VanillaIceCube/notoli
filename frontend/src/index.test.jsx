@@ -74,9 +74,7 @@ describe('application startup', () => {
     expect(app.getByLabelText('Password')).toBeVisible();
     expect(app.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     const email = app.getByRole('textbox', { name: 'Email' });
-    // eslint-disable-next-line testing-library/no-node-access -- Verify the real outlined control receives the theme's slot variant.
-    const field = email.closest('.MuiTextField-root');
-    expect(getComputedStyle(field).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(app.getByText('Email', { selector: 'label' })).toHaveClass('MuiInputLabel-standard');
     const user = userEvent.setup();
     await user.type(email, 'reader@example.com');
     expect(email).toHaveFocus();
@@ -85,10 +83,8 @@ describe('application startup', () => {
     expect(getComputedStyle(focusedLabel).color).toBe(
       getComputedStyle(app.getByRole('button', { name: 'Sign in' })).backgroundColor,
     );
-    // The shared baseline must preserve page sizing and the distinct document/control fonts.
     expect(getComputedStyle(document.body).boxSizing).toBe('content-box');
-    expect(getComputedStyle(document.body).fontFamily).toContain('-apple-system');
-    expect(getComputedStyle(email).fontFamily).toContain('Roboto');
+    expect(getComputedStyle(email).fontFamily).toBe(getComputedStyle(document.body).fontFamily);
     expect(window.location.pathname).toBe('/login');
     expect(startupErrors).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();

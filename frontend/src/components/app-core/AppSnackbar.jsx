@@ -57,7 +57,7 @@ export function useSnackbarState() {
   return { showSnackbar, hideSnackbar, snackbar };
 }
 
-export default function AppSnackbar({ open, severity, message, onClose, duration = 3600 }) {
+export default function AppSnackbar({ open, severity, message, action, onClose, duration = 3600 }) {
   return (
     <Snackbar
       open={open}
@@ -69,6 +69,7 @@ export default function AppSnackbar({ open, severity, message, onClose, duration
         sx={{ width: '100%', alignItems: 'center' }}
         slotProps={{ message: { sx: { overflowWrap: 'anywhere' } }, action: { sx: { pt: 0 } } }}
         onClose={onClose}
+        action={action}
         severity={severity}
       >
         {message}

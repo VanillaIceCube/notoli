@@ -4,8 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## 2026-12-16
 
+### Added
+
+- AppSnackbar accepts an optional action button, such as Undo.
+
 ### Changed
 
+- Settings and Send feedback use the same header spacing and icon treatment.
 - Notoli confirms when you hide or delete a list, delete a task, or change board access. Board errors appear once in the drawer.
 - If removing a collaborator fails, retry from their row without losing your invitation draft.
 - Boards, lists and notes show ruled loading rows. Failed title and comment edits can be retried beside the draft. Sharing keeps roles beside names, and account forms use inset fields with consistent underlines.

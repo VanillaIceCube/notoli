@@ -1,14 +1,50 @@
-.row:global(.MuiListItemButton-root) {
-  align-items: flex-start;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  margin: 1px 0;
-  padding: 6px 12px;
-  border-radius: 4px;
+.menu {
+  --notification-accent: var(--surface-text);
+  padding: 12px;
 }
 
-.row[data-unread] {
-  background-color: rgb(0 0 0 / 6%);
+.menu :global(.MuiAlert-root) {
+  min-height: 50px;
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+  text-wrap: balance;
+}
+
+.menu :global(.MuiAlert-icon) {
+  margin-inline-end: 8px;
+  font-size: 18px;
+}
+
+.menu :global(.MuiDivider-root),
+.menu :global(.MuiListItem-divider) {
+  border-color: var(--dialog-rule);
+}
+
+.menu:has(.item) {
+  padding-bottom: 4px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.item[data-unread] {
+  margin-block: 8px;
+  background-color: rgb(111 73 0 / 10%);
+}
+
+.row:global(.MuiListItemButton-root) {
+  min-width: 0;
+  padding: 6px 4px 6px 11px;
+  border-radius: inherit;
+  overflow-wrap: anywhere;
+}
+
+.row:global(.MuiListItemButton-root.Mui-disabled) {
+  opacity: 1;
 }
 
 .row :global(.MuiListItemText-primary) {
@@ -16,23 +52,35 @@
   font-weight: 500;
 }
 
-.row[data-unread] :global(.MuiListItemText-primary) {
+.item[data-unread] :global(.MuiListItemText-primary) {
   font-weight: bold;
+}
+
+.unread {
+  margin-inline-start: 3px;
+  color: var(--notification-accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 
 .row :global(.MuiListItemText-secondary) {
   color: var(--surface-text);
-  opacity: 0.8;
+  font-size: 0.8125rem;
 }
 
 .action:global(.MuiIconButton-root) {
-  display: grid;
-  place-items: center;
   flex-shrink: 0;
-  align-self: center;
   width: 44px;
   height: 44px;
-  margin-inline: 6px;
-  padding: 0;
+  margin-inline-end: 4px;
+}
+
+.action:global(.MuiIconButton-root):enabled {
   color: var(--surface-text);
+}
+
+.menu :global(.MuiButton-root)[aria-busy='true'],
+.action :global(.MuiIconButton-loadingIndicator),
+.item[data-unread] .action:global(.MuiIconButton-root):enabled {
+  color: var(--notification-accent);
 }

@@ -46,6 +46,7 @@ export default function BoardNavigationDrawer({
   showSnackbar,
   drawerGestureRef,
 }) {
+  const [lastIssue, setLastIssue] = useState(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const boardId = matchBoardPath(pathname)?.params.boardId;
@@ -412,7 +413,16 @@ export default function BoardNavigationDrawer({
           </List>
           <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
         </Box>
-        {token && <NavigationDrawerFooter onOpenSettings={onOpenSettings} />}
+        {token && (
+          <NavigationDrawerFooter
+            onOpenSettings={onOpenSettings}
+            lastIssue={lastIssue}
+            onPosted={(url) => {
+              setLastIssue(url);
+              setDrawerOpen(false);
+            }}
+          />
+        )}
       </Box>
       {/* Triple dot menu */}
       <Menu
@@ -450,12 +460,12 @@ export default function BoardNavigationDrawer({
         </MenuItem>
       </Menu>
       <BoardShareDialog
+        key={sharingBoard?.id}
         open={shareDialogOpen}
         board={sharingBoard}
         onClose={closeShareDialog}
         onExited={() => setSharingBoard(null)}
         onBoardUpdated={updateSharedBoard}
-        showSnackbar={showSnackbar}
       />
     </GestureDrawer>
   );

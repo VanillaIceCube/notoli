@@ -1,4 +1,3 @@
-import { getSessionVersion } from './services/authentication/sessionState';
 import useSession, { useSessionGuard } from './hooks/authentication/useSession';
 import useBoardList from './hooks/boards/useBoardList';
 import RouteContent from './components/app-core/RouteContent';
@@ -9,7 +8,7 @@ import { BrowserRouter as Router, Route, Routes, useLocation, useNavigate } from
 import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
 import McpRouteGuard, { McpAvailabilityProvider } from './components/app-core/McpAvailability';
 import AppHeader from './components/app-core/AppHeader';
-import AppSnackbar from './components/app-core/AppSnackbar';
+import { SnackbarProvider, useSnackbar } from './components/app-core/AppSnackbar';
 import BoardNavigationDrawer from './components/app/BoardNavigationDrawer';
 import AppSettings from './components/app/AppSettings';
 import NavigationBridge from './components/app-core/NavigationBridge';
@@ -113,7 +112,8 @@ function BoardRoutes({
   });
 }
 
-function ApplicationSession({ showSnackbar }) {
+function ApplicationSession() {
+  const { showSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const location = useLocation();
   const isCurrentSession = useSessionGuard();
@@ -172,7 +172,6 @@ function ApplicationSession({ showSnackbar }) {
               <AuthenticatedRoute>
                 <BoardHomeRedirect
                   boardList={boardList}
-                  showSnackbar={showSnackbar}
                   onOpenVisibility={() => setSettingsView('visibility')}
                 />
               </AuthenticatedRoute>
@@ -222,26 +221,16 @@ function ApplicationSession({ showSnackbar }) {
 
 export default function App() {
   const { version, accessToken } = useSession();
-  const [snackbar, setSnackbar] = useState({ open: false, severity: 'info', message: '', version });
-  const showSnackbar = useCallback((severity, message) => {
-    setSnackbar({ open: true, severity, message, version: getSessionVersion() });
-  }, []);
   return (
     <ThemeProvider theme={appTheme}>
       <CssBaseline />
-      <Router basename={import.meta.env.BASE_URL}>
-        <McpAvailabilityProvider signedIn={Boolean(accessToken)}>
-          <ApplicationSession key={version} showSnackbar={showSnackbar} />
-        </McpAvailabilityProvider>
-      </Router>
-      <AppSnackbar
-        open={snackbar.open && snackbar.version === version}
-        severity={snackbar.severity}
-        message={snackbar.message}
-        onClose={(_event, reason) => {
-          if (reason !== 'clickaway') setSnackbar((current) => ({ ...current, open: false }));
-        }}
-      />
+      <SnackbarProvider>
+        <Router basename={import.meta.env.BASE_URL}>
+          <McpAvailabilityProvider signedIn={Boolean(accessToken)}>
+            <ApplicationSession key={version} />
+          </McpAvailabilityProvider>
+        </Router>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }

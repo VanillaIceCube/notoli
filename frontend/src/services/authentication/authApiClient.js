@@ -15,7 +15,7 @@ export const login = ({ email, username, password }) => {
   if (email) payload.email = email;
   else if (username) payload.username = username;
 
-  return postAuthForm('/auth/login/', payload, 'Login failed :(');
+  return postAuthForm('/auth/login/', payload, 'Sign-in failed.');
 };
 
 export const register = ({ email, username, password }) => {

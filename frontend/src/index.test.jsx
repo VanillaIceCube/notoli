@@ -62,7 +62,7 @@ describe('application startup', () => {
     });
 
     const app = within(container);
-    expect(await app.findByRole('heading', { name: 'Login' })).toBeVisible();
+    expect(await app.findByRole('heading', { name: 'Sign in' })).toBeVisible();
     const rootStyle = getComputedStyle(document.documentElement);
     expect(rootStyle.getPropertyValue('--page-background').trim()).toBe(
       appTheme.palette.background.default,
@@ -72,7 +72,7 @@ describe('application startup', () => {
     );
     expect(app.getByRole('textbox', { name: 'Email' })).toBeVisible();
     expect(app.getByLabelText('Password')).toBeVisible();
-    expect(app.getByRole('button', { name: 'Login' })).toBeEnabled();
+    expect(app.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     const email = app.getByRole('textbox', { name: 'Email' });
     // eslint-disable-next-line testing-library/no-node-access -- Verify the real outlined control receives the theme's slot variant.
     const field = email.closest('.MuiTextField-root');
@@ -83,7 +83,7 @@ describe('application startup', () => {
     expect(email).toHaveValue('reader@example.com');
     const focusedLabel = app.getByText('Email', { selector: 'label' });
     expect(getComputedStyle(focusedLabel).color).toBe(
-      getComputedStyle(app.getByRole('button', { name: 'Login' })).backgroundColor,
+      getComputedStyle(app.getByRole('button', { name: 'Sign in' })).backgroundColor,
     );
     // The shared baseline must preserve page sizing and the distinct document/control fonts.
     expect(getComputedStyle(document.body).boxSizing).toBe('content-box');

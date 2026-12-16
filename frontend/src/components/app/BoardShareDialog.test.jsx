@@ -30,14 +30,7 @@ const board = {
 };
 function renderDialog(props = {}) {
   return renderWithProviders(
-    <BoardShareDialog
-      open
-      board={board}
-      onClose={vi.fn()}
-      onBoardUpdated={vi.fn()}
-      showSnackbar={vi.fn()}
-      {...props}
-    />,
+    <BoardShareDialog open board={board} onClose={vi.fn()} onBoardUpdated={vi.fn()} {...props} />,
   );
 }
 describe('BoardShareDialog', () => {
@@ -94,10 +87,7 @@ describe('BoardShareDialog', () => {
     expect(screen.getByLabelText('Username or email address')).toHaveValue('');
   });
   test('shows an error instead of adding duplicate collaborators', async () => {
-    const showSnackbar = vi.fn();
-    renderDialog({
-      showSnackbar,
-    });
+    renderDialog();
     await userEvent.type(screen.getByLabelText('Username or email address'), 'collab');
     await userEvent.click(
       screen.getByRole('button', {
@@ -105,16 +95,16 @@ describe('BoardShareDialog', () => {
       }),
     );
     expect(addBoardCollaborator).not.toHaveBeenCalled();
-    expect(showSnackbar).toHaveBeenCalledWith('error', 'That user is already a collaborator.');
+    expect(screen.getByRole('alert')).toHaveTextContent('That user is already a collaborator.');
+    await userEvent.clear(screen.getByLabelText('Username or email address'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   test('shows an ambiguous identity error without updating board access', async () => {
     const message =
       'That username or email matches multiple accounts. Use an unambiguous username or email.';
-    const showSnackbar = vi.fn();
     const onBoardUpdated = vi.fn();
     addBoardCollaborator.mockRejectedValueOnce(new Error(message));
     renderDialog({
-      showSnackbar,
       onBoardUpdated,
     });
     await userEvent.type(
@@ -126,7 +116,8 @@ describe('BoardShareDialog', () => {
         name: /add/i,
       }),
     );
-    await waitFor(() => expect(showSnackbar).toHaveBeenCalledWith('error', message));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByLabelText('Username or email address')).toHaveValue('ambiguous@example.com');
     expect(onBoardUpdated).not.toHaveBeenCalled();
   });
   test('allows the owner to remove a collaborator', async () => {

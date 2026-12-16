@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Unread notifications now highlight the entire row, including the action button. Dividers separate errors and individual notifications, and a spinner shows which action is pending.
+- Retry a failed board lookup from Home. Sharing errors stay beside the invite field and preserve your entry.
+- Retry a failed notification action or a Connected apps load in place. After posting feedback, reopen **Send feedback** to find the last issue. Account actions now use **Sign in**, **Create account** and **Sign out**.
+
 - The [backend setup guide](backend/README.md) now starts Uvicorn from the repository root. Shared tests check REST, MCP discovery and proxy trust with the connector enabled and disabled.
 
 ## 2026-12-14

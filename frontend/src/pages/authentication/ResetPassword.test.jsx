@@ -22,10 +22,10 @@ describe('ResetPassword', () => {
     renderWithProviders(<ResetPassword showSnackbar={showSnackbar} />, {
       routeEntries: ['/reset-password'],
     });
-    fireEvent.change(screen.getByLabelText('New Password'), {
+    fireEvent.change(screen.getByLabelText('New password'), {
       target: { value: 'new_password_123!' },
     });
-    fireEvent.change(screen.getByLabelText('Confirm Password'), {
+    fireEvent.change(screen.getByLabelText('Confirm password'), {
       target: { value: 'new_password_123!' },
     });
     await userEvent.click(
@@ -41,8 +41,8 @@ describe('ResetPassword', () => {
     renderWithProviders(<ResetPassword showSnackbar={showSnackbar} />, {
       routeEntries: ['/reset-password?uid=abc&token=tok'],
     });
-    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'one' } });
-    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'two' } });
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'one' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'two' } });
     await userEvent.click(
       screen.getByRole('button', {
         name: /reset password/i,
@@ -59,8 +59,8 @@ describe('ResetPassword', () => {
     renderWithProviders(<ResetPassword showSnackbar={showSnackbar} />, {
       routeEntries: ['/reset-password?uid=abc&token=tok'],
     });
-    await userEvent.type(screen.getByLabelText('New Password'), 'new_password_123!');
-    await userEvent.type(screen.getByLabelText('Confirm Password'), 'new_password_123!');
+    await userEvent.type(screen.getByLabelText('New password'), 'new_password_123!');
+    await userEvent.type(screen.getByLabelText('Confirm password'), 'new_password_123!');
     await userEvent.click(
       screen.getByRole('button', {
         name: /reset password/i,
@@ -88,17 +88,17 @@ describe('ResetPassword', () => {
     renderWithProviders(<ResetPassword showSnackbar={showSnackbar} />, {
       routeEntries: ['/reset-password?uid=test-user&token=test-token'],
     });
-    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'new-secret' } });
-    fireEvent.change(screen.getByLabelText('Confirm Password'), {
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new-secret' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), {
       target: { value: 'new-secret' },
     });
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Reset Password',
+        name: 'Reset password',
       }),
     );
     const pendingButton = screen.getByRole('button', {
-      name: 'Resetting...',
+      name: 'Resetting…',
     });
     expect(pendingButton).toBeDisabled();
     fireEvent.click(pendingButton);
@@ -107,14 +107,14 @@ describe('ResetPassword', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('button', {
-          name: 'Reset Password',
+          name: 'Reset password',
         }),
       ).toBeEnabled(),
     );
     expect(showSnackbar).toHaveBeenCalledWith('error', 'Validation failed.');
     consoleError.mockRestore();
   });
-  describe.each([{ name: 'Login', to: '/login', tabs: 4 }])(
+  describe.each([{ name: 'Back to sign in', to: '/login', tabs: 4 }])(
     'navigation to $to ($name)',
     ({ name, to, tabs }) => {
       test.each(['click', 'keyboard'])(

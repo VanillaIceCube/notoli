@@ -29,7 +29,7 @@ describe('Register', () => {
     expect(screen.getByLabelText(/confirm password/i)).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: /register/i,
+        name: /create account/i,
       }),
     ).toBeInTheDocument();
   });
@@ -50,7 +50,7 @@ describe('Register', () => {
     await userEvent.type(screen.getByLabelText(/confirm password/i), 'test_password');
     await userEvent.click(
       screen.getByRole('button', {
-        name: /register/i,
+        name: /create account/i,
       }),
     );
     await waitFor(() => {
@@ -84,7 +84,7 @@ describe('Register', () => {
       });
       await userEvent.click(
         screen.getByRole('button', {
-          name: /register/i,
+          name: /create account/i,
         }),
       );
       await waitFor(() => {
@@ -109,7 +109,7 @@ describe('Register', () => {
       });
       await userEvent.click(
         screen.getByRole('button', {
-          name: /register/i,
+          name: /create account/i,
         }),
       );
       await waitFor(() => {
@@ -131,7 +131,7 @@ describe('Register', () => {
     });
     await userEvent.click(
       screen.getByRole('button', {
-        name: /register/i,
+        name: /create account/i,
       }),
     );
     expect(register).not.toHaveBeenCalled();
@@ -151,14 +151,14 @@ describe('Register', () => {
     });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'mapper@example.com' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
-    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'secret' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'secret' } });
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Register',
+        name: 'Create account',
       }),
     );
     const pendingButton = screen.getByRole('button', {
-      name: 'Registering...',
+      name: 'Creating account…',
     });
     expect(pendingButton).toBeDisabled();
     fireEvent.click(pendingButton);
@@ -167,14 +167,14 @@ describe('Register', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('button', {
-          name: 'Register',
+          name: 'Create account',
         }),
       ).toBeEnabled(),
     );
     expect(showSnackbar).toHaveBeenCalledWith('error', 'Validation failed.');
     consoleError.mockRestore();
   });
-  describe.each([{ name: 'Sign in now!', to: '/login', tabs: 6 }])(
+  describe.each([{ name: 'Sign in', to: '/login', tabs: 6 }])(
     'navigation to $to ($name)',
     ({ name, to, tabs }) => {
       test.each(['click', 'keyboard'])(

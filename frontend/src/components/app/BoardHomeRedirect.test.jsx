@@ -1,7 +1,8 @@
+import userEvent from '@testing-library/user-event';
 import useBoardList from '../../hooks/boards/useBoardList';
 import useSession from '../../hooks/authentication/useSession';
 import { startSession } from '../../services/authentication/sessionState';
-import { act, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { createDeferred, renderWithProviders } from '../../test-helpers/utils';
 import BoardHomeRedirect from './BoardHomeRedirect';
 import { fetchBoards } from '../../services/boards/notoliApiClient';
@@ -46,7 +47,7 @@ describe('BoardHomeRedirect', () => {
         id: 12,
       },
     ]);
-    renderWithProviders(<SessionRedirect showSnackbar={vi.fn()} />);
+    renderWithProviders(<SessionRedirect />);
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('/board/12', {
         replace: true,
@@ -68,7 +69,7 @@ describe('BoardHomeRedirect', () => {
         id: 3,
       },
     ]);
-    renderWithProviders(<SessionRedirect showSnackbar={vi.fn()} />);
+    renderWithProviders(<SessionRedirect />);
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('/board/3', {
         replace: true,
@@ -78,31 +79,35 @@ describe('BoardHomeRedirect', () => {
   test('stays home when the account has no boards', async () => {
     const pending = createDeferred();
     fetchBoards.mockReturnValueOnce(pending.promise);
-    const showSnackbar = vi.fn();
-    renderWithProviders(<SessionRedirect showSnackbar={showSnackbar} />);
+    renderWithProviders(<SessionRedirect />);
     await act(async () => pending.resolve([]));
 
     expect(fetchBoards).toHaveBeenCalledOnce();
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(showSnackbar).not.toHaveBeenCalled();
+    expect(screen.getByText('No boards in your view.')).toBeVisible();
   });
 
-  test.each([
-    [Object.assign(new Error('HTTP 500'), { status: 500 }), 'Board load failed :('],
-    [new TypeError('Failed to fetch'), 'Network error :('],
-  ])('stays home and reports a failed lookup %s', async (error, message) => {
-    fetchBoards.mockRejectedValueOnce(error);
-    const showSnackbar = vi.fn();
-    renderWithProviders(<SessionRedirect showSnackbar={showSnackbar} />);
-
-    await waitFor(() => expect(showSnackbar).toHaveBeenCalledWith('error', message));
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
+  test.each([new Error('HTTP 500'), new TypeError('Failed to fetch')])(
+    'recovers on the home page after %s',
+    async (error) => {
+      fetchBoards.mockRejectedValueOnce(error).mockResolvedValueOnce([{ id: 5 }, { id: 12 }]);
+      localStorage.setItem('notoli:lastBoardByUser', JSON.stringify({ test_email: '12' }));
+      renderWithProviders(<SessionRedirect />);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load boards.');
+      expect(screen.queryByText('No boards in your view.')).not.toBeInTheDocument();
+      expect(mockNavigate).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith('/board/12', { replace: true }),
+      );
+      expect(fetchBoards).toHaveBeenCalledTimes(2);
+    },
+  );
 
   test('leaving home cancels the pending board redirect', async () => {
     const pending = createDeferred();
     fetchBoards.mockReturnValueOnce(pending.promise);
-    const { unmount } = renderWithProviders(<SessionRedirect showSnackbar={vi.fn()} />);
+    const { unmount } = renderWithProviders(<SessionRedirect />);
     unmount();
 
     await act(async () => pending.resolve([{ id: 3 }]));
@@ -123,7 +128,7 @@ test('ignores a previous account board lookup when selecting the new account hom
       }),
     )
     .mockResolvedValue([{ id: 12 }]);
-  renderWithProviders(<SessionRedirect showSnackbar={vi.fn()} />);
+  renderWithProviders(<SessionRedirect />);
   act(() => startSession({ access: 'new', refresh: 'new-r' }));
   await waitFor(() => expect(navigate).toHaveBeenCalledWith('/board/12', { replace: true }));
   await act(async () => {

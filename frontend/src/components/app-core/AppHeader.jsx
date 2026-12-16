@@ -23,7 +23,7 @@ import NotificationsMenu from './NotificationsMenu';
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
 
-export default function AppHeader({ appBarHeader, setDrawerOpen }) {
+export default function AppHeader({ appBarHeader, setDrawerOpen, boards = [] }) {
   const connectionsEnabled = use(McpAvailabilityContext) === 'enabled';
   const location = useLocation();
   const navigate = useNavigate();
@@ -38,6 +38,7 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
   const board = matchBoardPath(location.pathname)?.params;
   const originList =
     board?.taskId && appBarHeader && new URLSearchParams(location.search).get('list');
+  const parentBoard = board?.taskId && boards.find((item) => String(item.id) === board.boardId);
   if (AUTH_PATHS.includes(location.pathname)) return null;
 
   return (
@@ -53,9 +54,17 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
               onClick={() => navigate(taskReturnPath(board.boardId, originList), { replace: true })}
             >
               <Typography variant="h6" component="span" noWrap>
-                {appBarHeader || 'Back to board'}
+                {appBarHeader || parentBoard?.name || 'Back to board'}
               </Typography>
             </Button>
+          ) : board || location.pathname === '/' ? (
+            <Typography
+              variant="h6"
+              component="div"
+              sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 'auto' }}
+            >
+              <img src="/notoli-mark.svg" alt="" width="26" height="26" /> notoli
+            </Typography>
           ) : (
             <Typography variant="h6" component="div" noWrap sx={{ flexGrow: 1 }}>
               {appBarHeader}
@@ -101,7 +110,7 @@ export default function AppHeader({ appBarHeader, setDrawerOpen }) {
                 }}
               />
             </MenuItem>
-            <Divider variant="strong" sx={{ my: 0.25, mx: 1 }} />
+            <Divider sx={{ my: 0.25, mx: 1 }} />
             {connectionsEnabled && (
               <MenuItem
                 dense

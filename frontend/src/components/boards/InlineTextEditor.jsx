@@ -10,15 +10,18 @@ export default function InlineTextEditor({
   onCancel,
   onDetails,
   placeholder,
+  marker,
   containerSx,
 }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', px: 1, py: 0.5, ...containerSx }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 48, ...containerSx }}>
+      {marker}
       <TextField
         autoFocus
         variant="standard"
         size="small"
-        sx={{ flexGrow: 1, mr: 1 }}
+        sx={{ flexGrow: 1, minWidth: 0, mr: 1 }}
+        slotProps={{ htmlInput: { 'aria-label': placeholder } }}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -32,10 +35,10 @@ export default function InlineTextEditor({
           Details
         </Button>
       )}
-      <IconButton size="small" onClick={onSubmit} disabled={!value.trim()}>
+      <IconButton aria-label="Save" onClick={onSubmit} disabled={!value.trim()}>
         <Add />
       </IconButton>
-      <IconButton size="small" onClick={onCancel}>
+      <IconButton aria-label="Cancel" onClick={onCancel}>
         <Close />
       </IconButton>
     </Box>

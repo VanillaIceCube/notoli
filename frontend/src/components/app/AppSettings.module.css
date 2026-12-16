@@ -1,32 +1,16 @@
-.groupTitle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 7px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.4;
+.label {
+  flex: 1;
 }
-
-.groupTitle svg {
-  flex: none;
-  font-size: 16px;
-}
-
 :global(.settings-content) .timingRow:global(.settings-row) {
-  flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 8px;
   cursor: default;
 }
-
-/* Wrap the picker as a unit when the full label and selected value no longer fit. */
-.timingRow > span,
+.timingRow > span {
+  flex: 1;
+}
 .timingRow .timing {
   flex: none;
   max-width: 100%;
-}
-
-.timingRow .timing {
   min-width: 57px;
   border-radius: 8px;
   color: inherit;
@@ -69,6 +53,10 @@
 @media (max-width: 400px) {
   :global(.settings-content) .timingRow:global(.settings-row) {
     column-gap: 4px;
+  }
+
+  .timingRow > svg {
+    display: none;
   }
 
   .timingRow .timing {

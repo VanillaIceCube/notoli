@@ -9,11 +9,13 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
 import HighlightOffRounded from '@mui/icons-material/HighlightOffRounded';
 import ReplayRounded from '@mui/icons-material/ReplayRounded';
-import AddCircleOutlineRounded from '@mui/icons-material/AddCircleOutlineRounded';
+import Add from '@mui/icons-material/Add';
+import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import SendOutlined from '@mui/icons-material/SendOutlined';
 import { isClosed, statusLabel } from '../../utils/taskStatus';
 import { fetchTaskActivity, postTaskComment } from '../../services/boards/notoliApiClient';
+import RequestStatus from '../app-core/RequestStatus';
 import styles from './TaskActivity.module.css';
 
 const fields = {
@@ -52,7 +54,7 @@ function describeEvent(event, field) {
     return {
       action: 'created this note',
       short: 'created note',
-      icon: <AddCircleOutlineRounded />,
+      icon: <Add />,
     };
   }
   const { label, icon: Icon } = fields[field];
@@ -97,7 +99,7 @@ function FieldChange({ field, change }) {
     );
   }
   return (
-    <div className={styles.fieldChange} data-boxed={field !== 'list'}>
+    <div className={styles.fieldChange}>
       <span>{valueText(field, from)}</span>
       <ArrowForwardRounded fontSize="inherit" titleAccess="changed to" />
       <strong>{valueText(field, to)}</strong>
@@ -118,7 +120,7 @@ function ActivityEntry({ event, field }) {
       <span className={comment ? styles.avatar : styles.mark} aria-hidden="true">
         {comment ? initials(actor) : icon}
       </span>
-      <div className={comment ? styles.comment : styles.change}>
+      <div className={styles.entryBody}>
         <div className={styles.byline}>
           <span className={styles.author}>
             <strong title={actor}>{actor}</strong>{' '}
@@ -146,7 +148,7 @@ function ActivityEntry({ event, field }) {
 }
 
 function Timeline({ events, kind }) {
-  if (!events) return <p>Loading activity…</p>;
+  if (!events) return <RequestStatus>Loading activity…</RequestStatus>;
   if (!events.length)
     return <p>{kind === 'comments' ? 'No comments yet.' : 'No recorded activity yet.'}</p>;
   return (
@@ -158,6 +160,24 @@ function Timeline({ events, kind }) {
         ));
       })}
     </ol>
+  );
+}
+
+export function DraftError({ children, disabled }) {
+  return (
+    <div className={styles.draftError}>
+      <ErrorOutlineRounded fontSize="inherit" />
+      <span role="alert">{children}</span>
+      <Button
+        type="submit"
+        color="inherit"
+        size="small"
+        startIcon={<ReplayRounded />}
+        disabled={disabled}
+      >
+        Retry
+      </Button>
+    </div>
   );
 }
 
@@ -250,7 +270,9 @@ export default function TaskActivity({
       setEvents((current) => mergeEvents(current, [comment]));
       setDraft('');
     } catch (err) {
-      setPostError(err.message);
+      setPostError(
+        err.status >= 500 || err instanceof TypeError ? 'Couldn’t post comment.' : err.message,
+      );
       if (err.status === 403) onWriteDenied();
       if (err.status === 404) onUnavailable(err.status);
     } finally {
@@ -282,7 +304,7 @@ export default function TaskActivity({
         </Button>
       )}
       <Timeline events={events} kind={kind} />
-      {postError && <Alert severity="error">{postError}</Alert>}
+      {!writable && postError && <Alert severity="error">{postError}</Alert>}
       {writable && (
         <form className={styles.composer} onSubmit={submit}>
           <span className={styles.avatar} aria-hidden="true">
@@ -293,21 +315,25 @@ export default function TaskActivity({
               rows={3}
               maxLength={2000}
               aria-label="Add a comment"
+              aria-invalid={Boolean(postError)}
               placeholder="Write a comment…"
               value={draft}
               disabled={posting}
               onChange={(e) => setDraft(e.target.value)}
             />
-            <IconButton
-              disableRipple
-              type="submit"
-              aria-label="Post comment"
-              className={styles.send}
-              disabled={busy || !draft.trim()}
-            >
-              <SendOutlined fontSize="inherit" />
-            </IconButton>
+            {!postError && (
+              <IconButton
+                disableRipple
+                type="submit"
+                aria-label="Post comment"
+                className={styles.send}
+                disabled={busy || !draft.trim()}
+              >
+                <SendOutlined fontSize="inherit" />
+              </IconButton>
+            )}
           </div>
+          {postError && <DraftError disabled={busy || !draft.trim()}>{postError}</DraftError>}
         </form>
       )}
     </section>

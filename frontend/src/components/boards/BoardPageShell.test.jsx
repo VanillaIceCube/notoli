@@ -65,16 +65,16 @@ describe('BoardPageShell', () => {
   });
 
   test('when an error exists, it shows the error and hides child content', () => {
-    renderShell({ error: 'Error: HTTP 500' });
+    renderShell({ error: 'Couldn’t load lists.' });
 
-    expect(screen.getByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t load lists.')).toBeInTheDocument();
     expect(screen.queryByText('Rows go here')).not.toBeInTheDocument();
   });
 
   test('when refreshing existing content fails, it shows the error and keeps child content visible', () => {
-    renderShell({ error: 'Error: HTTP 500', hasContent: true });
+    renderShell({ error: 'Couldn’t load lists.', hasContent: true });
 
-    expect(screen.getByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t load lists.')).toBeInTheDocument();
     expect(screen.getByText('Rows go here')).toBeInTheDocument();
   });
 });

@@ -46,14 +46,17 @@ function ConnectionSurface({ title, backLabel, children }) {
           {backLabel}
         </Button>
       )}
-      <Typography
-        component="h1"
-        variant="h4"
-        sx={{ color: 'var(--page-text)', fontWeight: 'bold' }}
+      <Paper
+        variant="notebook"
+        sx={{ py: { xs: 2, sm: 3 }, pr: { xs: 2, sm: 3 }, pl: 'calc(var(--margin-x) + 16px)' }}
       >
-        {title}
-      </Typography>
-      <Paper sx={{ p: { xs: 2, sm: 3 } }}>
+        <Typography
+          component="h1"
+          variant="h5"
+          sx={{ fontWeight: 650, mb: 2, pb: 1.5, borderBottom: 1, borderColor: 'divider' }}
+        >
+          {title}
+        </Typography>
         <Stack spacing={2}>{children}</Stack>
       </Paper>
     </Stack>

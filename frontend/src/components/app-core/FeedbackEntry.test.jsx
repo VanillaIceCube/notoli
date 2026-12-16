@@ -34,14 +34,10 @@ test('validates a keyboard-opened form and keeps the draft after a network error
   expect(description.labels[0].textContent.trim()).toBe('Description');
   expect(description).toBeRequired();
   await user.type(description, 'The confirmation disappears too quickly.');
-  await user.click(dialog.getByRole('combobox', { name: 'Feedback Type' }));
-  const choices = within(screen.getByRole('listbox', { name: 'Feedback Type' }));
-  expect(choices.getAllByRole('option').map((option) => option.textContent)).toEqual([
-    'General Feedback',
-    'Bug Report',
-    'Feature Request',
-  ]);
-  await user.click(choices.getByRole('option', { name: 'Bug Report' }));
+  const types = within(dialog.getByRole('group', { name: 'Feedback type' }));
+  expect(types.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
+  await user.click(types.getByRole('button', { name: 'Bug' }));
+  expect(types.getByRole('button', { name: 'Bug', pressed: true })).toBeVisible();
   let rejectRequest;
   submitFeedback.mockImplementationOnce(
     () =>
@@ -181,21 +177,13 @@ describe.runIf(import.meta.env.MODE === 'phone')('feedback dialog layout', () =>
       // eslint-disable-next-line testing-library/no-node-access -- MUI paints the field on its wrapper.
       description.closest('.MuiOutlinedInput-root'),
     ).backgroundColor;
-    await browserUser.click(screen.getByRole('combobox', { name: 'Feedback Type' }));
-    const choices = await screen.findByRole('listbox', { name: 'Feedback Type' });
-    // eslint-disable-next-line testing-library/no-node-access -- MUI paints the menu on its paper wrapper.
-    expect(getComputedStyle(choices.closest('.MuiPaper-root')).backgroundColor).toBe(fieldFill);
     expect(fieldFill).not.toBe(getComputedStyle(dialog).backgroundColor);
-    for (const option of within(choices).getAllByRole('option')) {
-      const style = getComputedStyle(option);
-      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(style.outlineWidth).toBe('0px');
-      expect(style.boxShadow).toBe('none');
-    }
-    await browserUser.click(screen.getByRole('option', { name: 'Feature Request' }));
-    await expect
-      .element(screen.getByRole('combobox', { name: 'Feedback Type' }))
-      .toHaveTextContent('Feature Request');
+    const types = within(screen.getByRole('group', { name: 'Feedback type' }));
+    const feature = types.getByRole('button', { name: 'Feature' });
+    await browserUser.click(feature);
+    await expect.element(feature).toHaveAttribute('aria-pressed', 'true');
+    expect(types.getAllByRole('button', { pressed: true })).toHaveLength(1);
+    expect(feature.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
 
     await browserUser.click(screen.getByRole('button', { name: 'Close feedback' }));
     await expect.element(dialog).not.toBeInTheDocument();

@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
-import { TextField } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
 import { login } from '../../services/authentication/authApiClient';
 import { isAuthNetworkError } from '../../services/http/apiResponse';
 import { startSession } from '../../services/authentication/sessionState';
 import { loginReturnTo } from '../../services/authentication/authRedirect';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
-import AuthForm, { AuthLink } from '../../components/app-core/AuthForm';
+import AuthForm, { AuthField, AuthLink } from '../../components/app-core/AuthForm';
 
 export default function Login({ showSnackbar }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -78,8 +77,7 @@ export default function Login({ showSnackbar }) {
         </>
       }
     >
-      <TextField
-        fullWidth
+      <AuthField
         label="Email"
         type="email"
         name="email"
@@ -87,8 +85,7 @@ export default function Login({ showSnackbar }) {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <TextField
-        fullWidth
+      <AuthField
         label="Password"
         type="password"
         name="password"

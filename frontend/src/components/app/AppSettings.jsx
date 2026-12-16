@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, MenuItem, Select, Typography } from '@mui/material';
+import { Button, MenuItem, Select } from '@mui/material';
 import Check from '@mui/icons-material/Check';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import WebOutlined from '@mui/icons-material/WebOutlined';
+import ChecklistRounded from '@mui/icons-material/ChecklistRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import RequestStatus from '../app-core/RequestStatus';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
 import { fetchSettings, saveSettings } from '../../services/boards/notoliApiClient';
 import SettingsDialog from '../app-core/SettingsDialog';
@@ -33,7 +35,7 @@ export default function AppSettings({
   const timing = settings.auto_hide_timing ?? '';
   const controlsDisabled = loading || !savedSettings;
 
-  const viewsHeadingRef = useRef(null);
+  const preferencesRef = useRef(null);
   const visibilityButtonRef = useRef(null);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export default function AppSettings({
   }
 
   function retryLoad() {
-    viewsHeadingRef.current.focus();
+    preferencesRef.current.focus();
     setLoadAttempt((count) => count + 1);
   }
 
@@ -100,86 +102,71 @@ export default function AppSettings({
     >
       {!visibilityOpen && (
         <div className="settings-content">
-          <section aria-labelledby="settings-views">
-            <h3
-              id="settings-views"
-              className={styles.groupTitle}
-              ref={viewsHeadingRef}
-              tabIndex={-1}
-            >
-              <WebOutlined />
-              Views
-            </h3>
-            <div className="settings-panel">
-              <label className="settings-row">
-                Descriptive Tasks
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={settings.descriptive_task_modal ?? false}
-                  disabled={controlsDisabled}
-                  onChange={(event) =>
-                    changeSettings({ descriptive_task_modal: event.target.checked })
-                  }
-                />
-              </label>
-            </div>
-          </section>
-          <section aria-labelledby="settings-visibility">
-            <h3 id="settings-visibility" className={styles.groupTitle}>
-              <VisibilityOutlined />
-              Visibility
-            </h3>
-            <div className="settings-panel">
-              <div className={`settings-row ${styles.timingRow}`}>
-                <span id="auto-hide-label">Auto-hide completed tasks</span>
-                <Select
-                  className={styles.timing}
-                  size="small"
-                  labelId="auto-hide-label"
-                  IconComponent={ExpandMoreRounded}
-                  value={timing}
-                  disabled={controlsDisabled}
-                  displayEmpty
-                  onChange={(event) => changeSettings({ auto_hide_timing: event.target.value })}
-                  renderValue={(value) => timings[value] ?? (loading ? 'Loading…' : 'Unavailable')}
-                  MenuProps={{
-                    slotProps: {
-                      paper: { className: styles.timingMenu },
-                      list: { sx: { p: 0.5 } },
-                    },
-                  }}
-                >
-                  {Object.entries(timings).map(([value, label]) => (
-                    <MenuItem key={value} value={value}>
-                      {label}
-                      {value === timing && <Check fontSize="inherit" />}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </div>
-              <Button
-                ref={visibilityButtonRef}
-                onClick={onOpenVisibility}
-                className="settings-row"
-                endIcon={<ChevronRight />}
-              >
-                Board/List Visibility
-              </Button>
-            </div>
-          </section>
           {error && (
-            <div role="alert">
-              <Typography component="span" variant="body2" color="error">
-                {error}
-              </Typography>
-              {!savedSettings && (
-                <Button size="small" onClick={retryLoad}>
-                  Retry
-                </Button>
-              )}
-            </div>
+            <RequestStatus error onRetry={savedSettings ? undefined : retryLoad}>
+              {error}
+            </RequestStatus>
           )}
+          <div
+            className="settings-panel"
+            role="group"
+            aria-label="Task preferences"
+            ref={preferencesRef}
+            tabIndex={-1}
+          >
+            <label className="settings-row">
+              <ChecklistRounded fontSize="small" />
+              <span className={styles.label}>Descriptive Tasks</span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={settings.descriptive_task_modal ?? false}
+                disabled={controlsDisabled}
+                onChange={(event) =>
+                  changeSettings({ descriptive_task_modal: event.target.checked })
+                }
+              />
+            </label>
+            <div className={`settings-row ${styles.timingRow}`}>
+              <ScheduleRounded fontSize="small" />
+              <span id="auto-hide-label">Auto-hide completed tasks</span>
+              <Select
+                className={styles.timing}
+                size="small"
+                labelId="auto-hide-label"
+                IconComponent={ExpandMoreRounded}
+                value={timing}
+                disabled={controlsDisabled}
+                displayEmpty
+                onChange={(event) => changeSettings({ auto_hide_timing: event.target.value })}
+                renderValue={(value) => timings[value] ?? (loading ? 'Loading…' : 'Unavailable')}
+                MenuProps={{
+                  slotProps: {
+                    paper: { className: styles.timingMenu },
+                    list: { sx: { p: 0.5 } },
+                  },
+                }}
+              >
+                {Object.entries(timings).map(([value, label]) => (
+                  <MenuItem key={value} value={value}>
+                    {label}
+                    {value === timing && <Check fontSize="inherit" />}
+                  </MenuItem>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className="settings-panel">
+            <Button
+              startIcon={<VisibilityOutlined />}
+              ref={visibilityButtonRef}
+              onClick={onOpenVisibility}
+              className="settings-row"
+              endIcon={<ChevronRight />}
+            >
+              <span className={styles.label}>Board/List Visibility</span>
+            </Button>
+          </div>
         </div>
       )}
       <VisibilitySettings active={visibilityOpen} onChange={onVisibilityChange} />

@@ -98,7 +98,7 @@ describe('BoardNavigationDrawer', () => {
     fetchBoardsApi.mockRejectedValueOnce(new Error('HTTP 500'));
     await renderDrawer();
     await openBoardList();
-    expect(await screen.findByText('Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load boards.')).toBeInTheDocument();
   });
   test('when refreshing boards fails, it keeps the existing board list visible', async () => {
     await renderDrawer();
@@ -115,7 +115,7 @@ describe('BoardNavigationDrawer', () => {
     expect(screen.getByText('test_board_01')).toBeInTheDocument();
     expect(screen.getByText('test_board_02')).toBeInTheDocument();
     deferred.reject(new Error('HTTP 500'));
-    expect(await screen.findByText('Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load boards.')).toBeInTheDocument();
     expect(screen.getByText('test_board_01')).toBeInTheDocument();
     expect(screen.getByText('test_board_02')).toBeInTheDocument();
   });
@@ -223,12 +223,12 @@ describe('BoardNavigationDrawer', () => {
       }),
     ).not.toBeInTheDocument();
   });
-  test('when Add New is clicked, it shows the new board input', async () => {
+  test('when Add board is clicked, it shows the new board input', async () => {
     await renderDrawer();
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     expect(screen.getByPlaceholderText('New Board Name...')).toBeInTheDocument();
@@ -242,7 +242,7 @@ describe('BoardNavigationDrawer', () => {
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     const input = screen.getByPlaceholderText('New Board Name...');
@@ -340,11 +340,9 @@ describe('BoardNavigationDrawer', () => {
     expect(screen.getByText('People with access')).toBeInTheDocument();
     expect(screen.getByText('owner')).toBeInTheDocument();
     expect(screen.getByText('owner@example.com')).toBeInTheDocument();
-    expect(screen.getByText('OW')).toBeInTheDocument();
     expect(screen.getByText('Owner')).toBeInTheDocument();
     expect(screen.getByText('collab')).toBeInTheDocument();
     expect(screen.getByText('collab@example.com')).toBeInTheDocument();
-    expect(screen.getByText('CO')).toBeInTheDocument();
     expect(screen.getByText('Collaborator')).toBeInTheDocument();
     expect(screen.queryByText(/username:/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/email:/i)).not.toBeInTheDocument();
@@ -493,7 +491,7 @@ describe('BoardNavigationDrawer', () => {
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     const input = screen.getByPlaceholderText('New Board Name...');
@@ -501,7 +499,7 @@ describe('BoardNavigationDrawer', () => {
     await waitFor(() => {
       expect(showSnackbar).toHaveBeenCalledWith('error', 'Board limit reached.');
     });
-    expect(await screen.findByText('Error: Board limit reached.')).toBeInTheDocument();
+    expect(await screen.findByText('Board limit reached.')).toBeInTheDocument();
   });
   test('when creating a board succeeds, it notifies via snackbar', async () => {
     const showSnackbar = vi.fn();
@@ -515,7 +513,7 @@ describe('BoardNavigationDrawer', () => {
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     const input = screen.getByPlaceholderText('New Board Name...');
@@ -622,7 +620,7 @@ describe('BoardNavigationDrawer', () => {
     await openBoardList();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add board/i,
       }),
     );
     const input = screen.getByPlaceholderText('New Board Name...');

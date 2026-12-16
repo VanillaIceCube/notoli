@@ -20,7 +20,6 @@ import { Box, Collapse, Fade, Paper, Typography, useMediaQuery } from '@mui/mate
 import Divider from '@mui/material/Divider';
 import styles from './SortableRows.module.css';
 
-export const SORTABLE_ROW_VERTICAL_GAP = '8px';
 const VERTICAL_REORDER_DRAG_MODIFIERS = [
   ({ transform }) => ({
     ...transform,
@@ -33,30 +32,13 @@ export const DRAG_HANDLE_TOUCH_STYLE = {
   WebkitUserSelect: 'none',
 };
 
-const listStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: SORTABLE_ROW_VERTICAL_GAP,
-};
-
 const visibilityDuration = 220;
 
 function VisibilityRow({ visible, children }) {
   return (
-    <Collapse
-      in={visible}
-      mountOnEnter
-      unmountOnExit
-      timeout={visibilityDuration}
-      inert={!visible}
-      sx={{
-        transitionProperty: 'height, margin-bottom',
-        marginBottom: visible ? 0 : `-${SORTABLE_ROW_VERTICAL_GAP}`,
-        '@starting-style': { marginBottom: `-${SORTABLE_ROW_VERTICAL_GAP}` },
-      }}
-    >
+    <Collapse in={visible} mountOnEnter unmountOnExit timeout={visibilityDuration} inert={!visible}>
       <Fade in={visible} timeout={visibilityDuration}>
-        <Box style={listStyle}>{children}</Box>
+        <Box>{children}</Box>
       </Fade>
     </Collapse>
   );
@@ -87,6 +69,7 @@ export default function SortableRows({
   rows,
   allRows,
   emptyMessage,
+  emptyMarker,
   isReordering,
   onDragEnd,
   renderRow,
@@ -107,7 +90,8 @@ export default function SortableRows({
       variant="boardRow"
       className={styles.emptyState}
     >
-      <Typography variant="boardRowTitle" align="center">
+      {emptyMarker}
+      <Typography variant="body2" color="text.secondary">
         {emptyMessage}
       </Typography>
     </Paper>
@@ -116,11 +100,11 @@ export default function SortableRows({
   if (allRows?.length && !isReordering && !reduceMotion) {
     const visibleIds = new Set(rows.map((row) => row.id));
     return (
-      <Box data-testid={`${testIdPrefix}-list`} style={listStyle}>
+      <Box data-testid={`${testIdPrefix}-list`}>
         {allRows.map((row) => (
           <VisibilityRow key={row.id} visible={visibleIds.has(row.id)}>
             {renderRow(row)}
-            <Divider variant="strong" />
+            <Divider />
           </VisibilityRow>
         ))}
         <VisibilityRow visible={!rows.length}>{emptyState}</VisibilityRow>
@@ -139,16 +123,13 @@ export default function SortableRows({
         onDragEnd={onDragEnd}
       >
         <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
-          <Box data-testid={`${testIdPrefix}-reorder-list`} style={listStyle}>
-            {rows.map((row) => (
+          <Box data-testid={`${testIdPrefix}-reorder-list`}>
+            {rows.map((row, index) => (
               <SortableRow key={row.id} rowId={row.id} testIdPrefix={testIdPrefix}>
                 {({ handleProps }) => (
-                  <Box
-                    data-testid={`${testIdPrefix}-reorder-container-${row.id}`}
-                    style={listStyle}
-                  >
-                    {renderRow(row, handleProps)}
-                    <Divider variant="strong" />
+                  <Box data-testid={`${testIdPrefix}-reorder-container-${row.id}`}>
+                    {renderRow(row, handleProps, index)}
+                    <Divider />
                   </Box>
                 )}
               </SortableRow>
@@ -160,11 +141,11 @@ export default function SortableRows({
   }
 
   return (
-    <Box data-testid={`${testIdPrefix}-list`} style={listStyle}>
-      {rows.map((row) => (
+    <Box data-testid={`${testIdPrefix}-list`}>
+      {rows.map((row, index) => (
         <React.Fragment key={row.id}>
-          {renderRow(row)}
-          <Divider variant="strong" />
+          {renderRow(row, null, index)}
+          <Divider />
         </React.Fragment>
       ))}
     </Box>

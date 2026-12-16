@@ -1,5 +1,5 @@
 .paper:global(.MuiDrawer-paper) {
-  border-radius: 15px 0 0 15px;
+  border-radius: 6px 0 0 6px;
 }
 
 .body {
@@ -8,7 +8,7 @@
   height: 100%;
   overflow: hidden;
   border-radius: inherit;
-  will-change: width;
+  width: min(320px, 90vw);
 }
 
 .body :global(.MuiListItemText-primary) {

@@ -3,12 +3,12 @@ import useSession, { useSessionGuard } from '../../hooks/authentication/useSessi
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
 import { Button, IconButton, Paper, Typography } from '@mui/material';
-import Add from '@mui/icons-material/Add';
+import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { useNavigate, useParams } from 'react-router';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
-import BoardPageShell from '../../components/boards/BoardPageShell';
+import BoardPageShell, { BoardRowAction, RowMarker } from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
 import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from '../../components/boards/SortableRows';
 import {
@@ -37,6 +37,8 @@ export default function BoardListsPage({
   const { accessToken: token } = useSession();
   const isCurrentSession = useSessionGuard();
   const [boardName, setBoardName] = useState('');
+  const [boardError, setBoardError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [lists, setLists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -71,9 +73,9 @@ export default function BoardListsPage({
     try {
       const data = await fetchListsApi(boardId);
       setLists(data);
-      setError(null);
-    } catch (err) {
-      setError(err.toString());
+      setLoadError('');
+    } catch {
+      setLoadError('Couldn’t load lists.');
     } finally {
       setLoading(false);
     }
@@ -88,9 +90,9 @@ export default function BoardListsPage({
     try {
       const data = await fetchBoardApi(boardId);
       setBoardName(data?.name ?? '');
-    } catch (err) {
-      setBoardName('');
-      setError(err.toString());
+      setBoardError('');
+    } catch {
+      setBoardError('Couldn’t load the board name.');
     }
   }, [token, boardId, isCurrentSession]);
 
@@ -143,7 +145,7 @@ export default function BoardListsPage({
       setIsAdding(false);
       setNewListName('');
     } catch (err) {
-      setError(err.toString());
+      setError(err.message);
     }
   };
 
@@ -163,7 +165,7 @@ export default function BoardListsPage({
       setLists((prev) => prev.map((list) => (list.id === updated.id ? updated : list)));
       closeEdit();
     } catch (err) {
-      setError(err.toString());
+      setError(err.message);
     }
   };
 
@@ -185,7 +187,7 @@ export default function BoardListsPage({
       await deleteList(id);
       setLists((prev) => prev.filter((list) => list.id !== id));
     } catch (err) {
-      setError(err.toString());
+      setError(err.message);
     } finally {
       closeActionMenu();
     }
@@ -223,14 +225,16 @@ export default function BoardListsPage({
       setLists(updatedLists);
     } catch (err) {
       setLists(previousLists);
-      setError(err.toString());
+      setError(err.message);
     }
   };
 
-  const renderListRow = (list, handleProps = null) => {
+  const renderListRow = (list, handleProps, index) => {
+    const number = <RowMarker>{String(index + 1).padStart(2, '0')}</RowMarker>;
     if (editingListId === list.id) {
       return (
         <InlineTextEditor
+          marker={number}
           value={editListName}
           onChange={setEditListName}
           onSubmit={onEdit}
@@ -241,12 +245,9 @@ export default function BoardListsPage({
 
     if (isReordering) {
       return (
-        <Paper
-          data-testid={`list-reorder-row-${list.id}`}
-          variant="boardRow"
-          sx={{ px: 1, py: 0.5 }}
-        >
-          <Typography variant="boardRowTitle" align="left">
+        <Paper data-testid={`list-reorder-row-${list.id}`} variant="boardRow">
+          {number}
+          <Typography variant="boardRowTitle" align="left" sx={{ flexGrow: 1 }}>
             {list.name}
           </Typography>
           <IconButton
@@ -271,6 +272,9 @@ export default function BoardListsPage({
           data-testid={`list-row-button-${list.id}`}
           sx={{
             flexGrow: 1,
+            minWidth: 0,
+            px: 0,
+            minHeight: 48,
             justifyContent: 'flex-start',
             textTransform: 'none',
           }}
@@ -280,6 +284,7 @@ export default function BoardListsPage({
             })
           }
         >
+          {number}
           <Typography variant="boardRowTitle" align="left">
             {list.name}
           </Typography>
@@ -302,32 +307,41 @@ export default function BoardListsPage({
         title={isReordering ? 'Reorder Lists' : boardName}
         fallbackTitle="Board lists"
         loading={loading}
-        error={error}
-        hasContent={lists.length > 0}
+        loadingIcon={<FormatListBulleted fontSize="small" />}
+        loadingLabel="Loading lists…"
+        error={loadError || boardError || error}
+        onRetry={loadError ? fetchLists : boardError ? fetchBoardName : undefined}
+        hasContent={lists.length > 0 || isAdding}
         {...gestures}
       >
         <SortableRows
           rows={lists}
-          emptyMessage="No lists found."
+          emptyMarker={
+            <RowMarker>
+              <FormatListBulleted fontSize="small" />
+            </RowMarker>
+          }
+          emptyMessage="No lists yet."
           isReordering={isReordering}
           onDragEnd={onDragEnd}
           renderRow={renderListRow}
           testIdPrefix="list"
         />
-        {isReordering ? (
-          <Button variant="boardRowAction" onClick={() => setIsReordering(false)}>
-            <Typography variant="boardRowTitle" align="center">
-              Done Reordering
-            </Typography>
-          </Button>
-        ) : !isAdding ? (
-          <Button variant="boardRowAction" startIcon={<Add />} onClick={() => setIsAdding(true)}>
-            <Typography variant="boardRowTitle" align="center">
-              Add New
-            </Typography>
-          </Button>
+        {!isAdding ? (
+          <BoardRowAction
+            reordering={isReordering}
+            onDone={() => setIsReordering(false)}
+            onAdd={() => setIsAdding(true)}
+          >
+            Add list
+          </BoardRowAction>
         ) : (
           <InlineTextEditor
+            marker={
+              <RowMarker>
+                <FormatListBulleted fontSize="small" />
+              </RowMarker>
+            }
             placeholder="New List Name..."
             value={newListName}
             onChange={setNewListName}

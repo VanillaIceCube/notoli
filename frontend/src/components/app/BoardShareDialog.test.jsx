@@ -86,6 +86,18 @@ describe('BoardShareDialog', () => {
     expect(onBoardUpdated).toHaveBeenCalledWith(updatedBoard);
     expect(screen.getByLabelText('Username or email address')).toHaveValue('');
   });
+  test('retries a failed invitation with the original identifier', async () => {
+    addBoardCollaborator.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(board);
+    renderDialog({ onBoardUpdated: vi.fn() });
+    const field = screen.getByLabelText('Username or email address');
+    await userEvent.type(field, 'Riley{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
+    expect(field).toHaveValue('Riley');
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(addBoardCollaborator).toHaveBeenLastCalledWith(4, { identifier: 'Riley' });
+    expect(field).toHaveValue('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
   test('shows an error instead of adding duplicate collaborators', async () => {
     renderDialog();
     await userEvent.type(screen.getByLabelText('Username or email address'), 'collab');
@@ -95,7 +107,8 @@ describe('BoardShareDialog', () => {
       }),
     );
     expect(addBoardCollaborator).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent('That user is already a collaborator.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Collaborator User already has access.');
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await userEvent.clear(screen.getByLabelText('Username or email address'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -140,6 +153,37 @@ describe('BoardShareDialog', () => {
     });
     expect(onBoardUpdated).toHaveBeenCalledWith(updatedBoard);
   });
+  test('retries removal on the affected row without losing the invitation draft', async () => {
+    const user = userEvent.setup();
+    const onBoardUpdated = vi.fn();
+    const alex = { id: 3, username: 'Alex', email: 'alex@example.com' };
+    const updated = { ...board, collaborators_details: [alex] };
+    removeBoardCollaborator
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce(updated);
+    renderDialog({
+      board: { ...board, collaborators_details: [...board.collaborators_details, alex] },
+      onBoardUpdated,
+    });
+    const invite = screen.getByLabelText('Username or email address');
+    await user.type(invite, 'Rile');
+    await user.click(screen.getByRole('button', { name: 'Remove Collaborator User' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t remove Collaborator User.',
+    );
+    expect(onBoardUpdated).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Remove Alex' })).toBeEnabled();
+    await user.type(invite, 'y');
+    await user.click(screen.getByRole('button', { name: 'Retry removing Collaborator User' }));
+    expect(removeBoardCollaborator.mock.calls).toEqual([
+      [4, 2],
+      [4, 2],
+    ]);
+    expect(onBoardUpdated).toHaveBeenCalledWith(updated);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(invite).toHaveValue('Riley');
+  });
+
   test('renders read-only access for non-owners without sharing controls', () => {
     sessionStorage.setItem('username', 'collab');
     sessionStorage.setItem('email', 'collab@example.com');

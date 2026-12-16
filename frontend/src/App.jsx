@@ -132,9 +132,18 @@ function ApplicationSession() {
   return (
     <>
       <NavigationBridge />
-      <AppHeader appBarHeader={appBarHeader} setDrawerOpen={setDrawerOpen} />
+      <AppHeader
+        boards={boardList.boards}
+        appBarHeader={appBarHeader}
+        setDrawerOpen={setDrawerOpen}
+      />
       <BoardNavigationDrawer
         boardList={boardList}
+        selectingBoard={location.pathname === '/'}
+        onOpenVisibility={() => {
+          setDrawerOpen(false);
+          setSettingsView('visibility');
+        }}
         open={drawerOpen}
         setDrawerOpen={setDrawerOpen}
         drawerGestureRef={drawerGestureRef}
@@ -170,10 +179,7 @@ function ApplicationSession() {
             path="/"
             element={
               <AuthenticatedRoute>
-                <BoardHomeRedirect
-                  boardList={boardList}
-                  onOpenVisibility={() => setSettingsView('visibility')}
-                />
+                <BoardHomeRedirect boardList={boardList} setDrawerOpen={setDrawerOpen} />
               </AuthenticatedRoute>
             }
           />

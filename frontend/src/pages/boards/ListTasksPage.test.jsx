@@ -114,7 +114,7 @@ describe('ListTasksPage', () => {
       }),
     ).not.toBeInTheDocument();
     deferred.resolve([]);
-    expect(await screen.findByText(/no tasks found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no tasks yet/i)).toBeInTheDocument();
   });
   test('activating a loaded list updates the header without fetching its data again', async () => {
     const setAppBarHeader = vi.fn();
@@ -160,7 +160,10 @@ describe('ListTasksPage', () => {
   test('when the fetch fails, it shows an error message', async () => {
     fetchTasks.mockRejectedValueOnce(new Error('HTTP 500'));
     await renderTaskPage();
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load tasks.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('test_task_01')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   test('turning auto-hide off restores completed tasks in their original order', async () => {
@@ -182,7 +185,7 @@ describe('ListTasksPage', () => {
     await renderTaskPage();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add task/i,
       }),
     );
     expect(screen.getByPlaceholderText(/new task/i)).toBeInTheDocument();
@@ -196,7 +199,7 @@ describe('ListTasksPage', () => {
     await renderTaskPage();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add task/i,
       }),
     );
     const input = screen.getByPlaceholderText(/new task/i);
@@ -278,6 +281,7 @@ describe('ListTasksPage', () => {
       status: 'Complete',
     });
     await renderTaskPage();
+    expect(screen.queryByText(/List · .* complete/)).not.toBeInTheDocument();
     const checkbox = screen.getByRole('checkbox', {
       name: /mark test_task_01 complete/i,
     });
@@ -375,8 +379,8 @@ describe('ListTasksPage', () => {
         name: /tasks page actions/i,
       }),
     ).not.toBeInTheDocument();
-    expect(screen.getByTestId('task-list')).toHaveStyle('gap: 8px');
-    expect(screen.getByTestId('task-row-101')).toHaveStyle({ minHeight: '42px' });
+    expect(screen.getByTestId('task-list')).toBeVisible();
+    expect(screen.getByTestId('task-row-101')).toHaveStyle({ minHeight: '48px' });
     const normalRowStartPixels = collectRowStartPixels(screen.getByTestId('task-list'), [
       'task-row-101',
       'task-row-102',
@@ -396,7 +400,7 @@ describe('ListTasksPage', () => {
         name: /reorder tasks/i,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('task-reorder-list')).toHaveStyle('gap: 8px');
+    expect(screen.getByTestId('task-reorder-list')).toBeVisible();
     const reorderRowStartPixels = collectRowStartPixels(screen.getByTestId('task-reorder-list'), [
       'task-reorder-row-101',
       'task-reorder-row-102',
@@ -415,7 +419,7 @@ describe('ListTasksPage', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', {
-        name: /add new/i,
+        name: /add task/i,
       }),
     ).not.toBeInTheDocument();
     expect(
@@ -488,7 +492,7 @@ describe('ListTasksPage', () => {
     renderWithProviders(<ListTasksPage setAppBarHeader={setAppBarHeader} />, {
       routeEntries: ['/board/1/list/5'],
     });
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load the list name.')).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', {
         name: /^tasks$/i,
@@ -503,7 +507,7 @@ describe('ListTasksPage', () => {
     await renderTaskPage();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add task/i,
       }),
     );
     const input = screen.getByPlaceholderText(/new task/i);
@@ -564,7 +568,7 @@ describe('ListTasksPage', () => {
       await userEvent.click(screen.getByRole('option', { name }));
     };
     await renderWithDescriptiveTasks();
-    await userEvent.click(screen.getByRole('button', { name: /add new/i }));
+    await userEvent.click(screen.getByRole('button', { name: /add task/i }));
     await userEvent.type(screen.getByPlaceholderText(/new task/i), 'Review draft');
     await userEvent.click(screen.getByRole('button', { name: 'Details' }));
     await userEvent.type(await screen.findByLabelText('Description'), 'Letter to the board');
@@ -600,12 +604,12 @@ describe('ListTasksPage', () => {
     await renderTaskPage();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add task/i,
       }),
     );
     const input = screen.getByPlaceholderText(/new task/i);
     await userEvent.type(input, 'test_task_03{enter}');
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('HTTP 500')).toBeInTheDocument();
   });
   test('when update fails, it shows an error message', async () => {
     updateTask.mockRejectedValueOnce(new Error('HTTP 500'));
@@ -623,7 +627,7 @@ describe('ListTasksPage', () => {
     const input = screen.getByRole('textbox');
     await userEvent.clear(input);
     await userEvent.type(input, 'test_task_01 Updated{enter}');
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('HTTP 500')).toBeInTheDocument();
   });
   test('when delete fails, it shows an error message', async () => {
     deleteTask.mockRejectedValueOnce(new Error('HTTP 500'));
@@ -638,19 +642,19 @@ describe('ListTasksPage', () => {
         name: /remove/i,
       }),
     );
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('HTTP 500')).toBeInTheDocument();
   });
-  test('when the last task is gone, the empty row keeps Add New at one complete task-item height', async () => {
+  test('when the last task is gone, the empty row keeps Add task at one complete task-item height', async () => {
     fetchTasks.mockResolvedValueOnce([]);
     await renderTaskPage();
-    expect(await screen.findByText(/no tasks found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no tasks yet/i)).toBeInTheDocument();
     expect(screen.getByTestId('task-empty-state')).toHaveStyle({
-      minHeight: '52px',
+      minHeight: '48px',
       boxSizing: 'border-box',
     });
     expect(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add task/i,
       }),
     ).toBeInTheDocument();
   });
@@ -767,7 +771,7 @@ describe('ListTasksPage', () => {
         },
       ],
     });
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load tasks.')).toBeInTheDocument();
     expect(screen.getByText('test_task_01')).toBeInTheDocument();
     expect(screen.getByText('test_task_02')).toBeInTheDocument();
   });

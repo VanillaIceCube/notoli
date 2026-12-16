@@ -1,14 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Container,
-  Drawer,
-  IconButton,
-  Paper,
-  Typography,
-  useMediaQuery,
-} from '@mui/material';
+import { Alert, Button, Container, Drawer, IconButton, Paper, useMediaQuery } from '@mui/material';
+import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
@@ -21,25 +13,28 @@ import useTaskSettings from '../../hooks/boards/useTaskSettings';
 import useSession from '../../hooks/authentication/useSession';
 import useBoardDetails from '../../hooks/boards/useBoardDetails';
 import { TaskProperties, TicketRecord } from '../../components/boards/TaskEditor';
-import TaskActivity from '../../components/boards/TaskActivity';
+import BoardPageShell, { NotebookHeader } from '../../components/boards/BoardPageShell';
+import TaskActivity, { DraftError } from '../../components/boards/TaskActivity';
 import { fetchTask, updateTask } from '../../services/boards/notoliApiClient';
 import styles from './TaskPage.module.css';
 
-function TaskTitle({ text, writable, saving, save }) {
+function TaskTitle({ text, writable, saving, save, onCancel, error }) {
   const [draft, setDraft] = useState(null);
   if (!writable || draft === null) {
     return (
-      <header className={styles.header}>
-        <Typography component="h1" variant="h4" align="center">
-          {text}
-        </Typography>
+      <NotebookHeader title={text}>
         {writable && (
           <IconButton aria-label="Edit title" color="inherit" onClick={() => setDraft(text)}>
             <EditOutlined fontSize="small" />
           </IconButton>
         )}
-      </header>
+      </NotebookHeader>
     );
+  }
+
+  function cancel() {
+    setDraft(null);
+    onCancel();
   }
 
   async function submit(event) {
@@ -51,6 +46,7 @@ function TaskTitle({ text, writable, saving, save }) {
     <form className={styles.titleForm} onSubmit={submit}>
       <input
         aria-label="Title"
+        aria-invalid={Boolean(error)}
         maxLength={255}
         required
         autoFocus
@@ -58,15 +54,19 @@ function TaskTitle({ text, writable, saving, save }) {
         disabled={saving}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') setDraft(null);
+          if (event.key === 'Escape') cancel();
         }}
       />
-      <IconButton aria-label="Cancel title edit" disabled={saving} onClick={() => setDraft(null)}>
+      <IconButton aria-label="Cancel title edit" disabled={saving} onClick={cancel}>
         <CloseRounded />
       </IconButton>
-      <IconButton aria-label="Save title" type="submit" disabled={saving || !draft.trim()}>
-        <CheckRounded />
-      </IconButton>
+      {error ? (
+        <DraftError disabled={saving || !draft.trim()}>{error}</DraftError>
+      ) : (
+        <IconButton aria-label="Save title" type="submit" disabled={saving || !draft.trim()}>
+          <CheckRounded />
+        </IconButton>
+      )}
     </form>
   );
 }
@@ -84,7 +84,15 @@ export default function TaskPage({ settingsUpdate, ...page }) {
     if (disabled) onPageReady();
   }, [disabled, onPageReady]);
 
-  if (!settings) return <p role="status">Loading note…</p>;
+  if (!settings)
+    return (
+      <BoardPageShell
+        title="Note"
+        loading
+        loadingLabel="Loading note…"
+        loadingIcon={<DescriptionOutlined fontSize="small" />}
+      />
+    );
   if (disabled) {
     return <Navigate replace to={taskReturnPath(boardId, listId)} />;
   }
@@ -165,7 +173,10 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId }) {
     } catch (err) {
       if (err.status === 403) makeReadOnly();
       else if (err.status === 404) setUnavailable(err.status);
-      else setSaveError({ field, message: err.message });
+      else {
+        const failedTitle = field === 'text' && (err.status >= 500 || err instanceof TypeError);
+        setSaveError({ field, message: failedTitle ? 'Couldn’t save title.' : err.message });
+      }
       return false;
     } finally {
       setSaving(false);
@@ -177,32 +188,55 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId }) {
     if (await save('description', description)) setDescription(null);
   }
 
+  if (!loaded)
+    return (
+      <BoardPageShell
+        title="Note"
+        loading
+        loadingLabel="Loading note…"
+        loadingIcon={<DescriptionOutlined fontSize="small" />}
+      />
+    );
+  if (unavailable) {
+    return (
+      <BoardPageShell
+        title="Note"
+        backToBoard={`/board/${boardId}`}
+        error={unavailable === 403 ? 'You do not have access to this note.' : 'Note not found.'}
+      />
+    );
+  }
+
   const author =
     board?.owner_details?.username === username
       ? board.owner_details
       : board?.collaborators_details?.find((member) => member.username === username);
-  const saveMessage = saveError && (
+  const titleError = saveError?.field === 'text' ? saveError.message : null;
+  const saveMessage = saveError && !titleError && (
     <Alert severity="error" onClose={() => setSaveError(null)}>
       {saveError.message}
     </Alert>
   );
   return (
-    <Container component="main" maxWidth="sm" sx={{ pt: 0.5, pb: 2 }}>
-      <Paper className={styles.paper} elevation={3}>
-        {!loaded && <p role="status">Loading note…</p>}
-        {unavailable && (
-          <Alert severity="error">
-            {unavailable === 403 ? 'You do not have access to this note.' : 'Note not found.'}
-          </Alert>
-        )}
-        {refreshFailed && !unavailable && (
+    <Container component="main" maxWidth="sm" sx={{ px: { xs: 1.25, sm: 3 }, pb: 2 }}>
+      <Paper className={styles.paper} variant="notebook">
+        {refreshFailed && (
           <Alert severity={task ? 'warning' : 'error'}>
             Could not refresh this note. Retrying…
           </Alert>
         )}
-        {task && !unavailable && (
+        {task && (
           <>
-            <TaskTitle text={task.text} writable={writable} saving={saving} save={save} />
+            <TaskTitle
+              text={task.text}
+              writable={writable}
+              saving={saving}
+              save={save}
+              error={titleError}
+              onCancel={() => {
+                if (titleError) setSaveError(null);
+              }}
+            />
             {!writable && <Alert severity="info">This note is read-only.</Alert>}
             <div className={styles.sectionHeading}>
               <h2>

@@ -22,19 +22,19 @@ export default function BoardRowActionMenu({
         <Edit />
         Rename
       </MenuItem>
-      <Divider variant="strong" sx={{ my: 0, mx: 1 }} />
+      <Divider sx={{ my: 0, mx: 1 }} />
       <MenuItem dense onClick={onReorder} disabled={reorderDisabled}>
         <Reorder />
         Reorder
       </MenuItem>
-      <Divider variant="strong" sx={{ my: 0, mx: 1 }} />
+      <Divider sx={{ my: 0, mx: 1 }} />
       {onHide && (
         <MenuItem dense onClick={onHide}>
           <VisibilityOff />
           Hide
         </MenuItem>
       )}
-      {onHide && <Divider variant="strong" sx={{ my: 0, mx: 1 }} />}
+      {onHide && <Divider sx={{ my: 0, mx: 1 }} />}
       <MenuItem dense onClick={onRemove}>
         <Delete />
         Remove

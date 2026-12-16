@@ -19,12 +19,8 @@ test('renders the centered auth form with a native footer link and keyboard subm
     </AuthForm>,
   );
 
-  // The Stack has no accessible role; check its layout through the wordmark.
-  // eslint-disable-next-line testing-library/no-node-access
-  expect(screen.getByText('notoli').parentElement).toHaveStyle({
-    alignItems: 'center',
-    maxWidth: '600px',
-  });
+  expect(screen.getByRole('main')).toHaveStyle({ alignItems: 'center', justifyContent: 'center' });
+  expect(screen.getByText('notoli')).toBeVisible();
   expect(screen.getByRole('form', { name: 'Recover access' })).toBeVisible();
   expect(screen.getByRole('heading', { level: 1, name: 'Recover access' })).toHaveStyle({
     position: 'absolute',

@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
-import { TextField } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
 import { resetPassword } from '../../services/authentication/authApiClient';
 import { isAuthNetworkError } from '../../services/http/apiResponse';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
-import AuthForm, { AuthLink } from '../../components/app-core/AuthForm';
+import AuthForm, { AuthField, AuthLink } from '../../components/app-core/AuthForm';
 
 export default function ResetPassword({ showSnackbar }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,8 +56,7 @@ export default function ResetPassword({ showSnackbar }) {
       submitLabel={isSubmitting ? 'Resetting…' : 'Reset password'}
       footer={<AuthLink to="/login">Back to sign in</AuthLink>}
     >
-      <TextField
-        fullWidth
+      <AuthField
         label="New password"
         type="password"
         name="new-password"
@@ -66,8 +64,7 @@ export default function ResetPassword({ showSnackbar }) {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
-      <TextField
-        fullWidth
+      <AuthField
         label="Confirm password"
         type="password"
         name="confirm-password"

@@ -59,6 +59,30 @@ describe('AppSnackbar', () => {
     }
   });
 
+  test('keeps Undo available until the user acts', () => {
+    const undo = vi.fn();
+    const close = vi.fn();
+    vi.useFakeTimers();
+    try {
+      renderWithProviders(
+        <AppSnackbar
+          open
+          severity="info"
+          message="Item removed."
+          duration={null}
+          action={<button onClick={undo}>Undo</button>}
+          onClose={close}
+        />,
+      );
+      act(() => vi.advanceTimersByTime(5000));
+      expect(close).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(undo).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('when open is false, it does not render the message', () => {
     renderWithProviders(
       <AppSnackbar open={false} severity="success" message="Saved!" onClose={vi.fn()} />,

@@ -16,7 +16,6 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -30,7 +29,7 @@ import styles from './FeedbackEntry.module.css';
 
 const descriptionLimit = 2000;
 const counterThreshold = 1500;
-
+const feedbackTypes = { general: 'General', bug: 'Bug', feature: 'Feature' };
 const emptyDraft = { kind: 'general', description: '' };
 
 export default function FeedbackEntry({ lastIssue, onPosted }) {
@@ -74,11 +73,7 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
     }
     setSubmission({ status: 'sending' });
     try {
-      const issueUrl = await submitFeedback({
-        kind,
-        description,
-        repository,
-      });
+      const issueUrl = await submitFeedback({ kind, description, repository });
       if (!isCurrentSession()) return;
       setOpen(false);
       onPosted?.(issueUrl);
@@ -131,7 +126,7 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
         onClose={close}
         maxWidth={false}
         aria-labelledby="feedback-title"
-        slotProps={{ paper: { className: styles.paper } }}
+        slotProps={{ paper: { className: `notebook-dialog ${styles.paper}` } }}
       >
         <Box className={styles.header}>
           <DialogTitle className={styles.title} id="feedback-title">
@@ -149,44 +144,49 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
         <Box component="form" className={styles.form} onSubmit={send} noValidate>
           <DialogContent className={styles.content}>
             <Stack spacing={2}>
-              <TextField
-                select
-                label="Feedback Type"
-                value={kind}
-                disabled={sending}
-                slotProps={{
-                  select: { MenuProps: { slotProps: { paper: { className: styles.typeMenu } } } },
-                }}
-                onChange={(event) => updateDraft({ ...draft, kind: event.target.value })}
-              >
-                <MenuItem value="general">General Feedback</MenuItem>
-                <MenuItem value="bug">Bug Report</MenuItem>
-                <MenuItem value="feature">Feature Request</MenuItem>
-              </TextField>
-              <TextField
-                label="Description"
-                multiline
-                minRows={3}
-                maxRows={7}
-                inputRef={descriptionInputRef}
-                value={description}
-                error={invalid}
-                disabled={sending}
-                helperText={invalid ? 'Enter a description.' : counter}
-                slotProps={{
-                  htmlInput: {
-                    maxLength: descriptionLimit,
-                    required: true,
-                    'aria-description': 'Maximum 2,000 characters.',
-                  },
-                  formHelperText: {
-                    sx: invalid
-                      ? undefined
-                      : { textAlign: 'end', fontVariantNumeric: 'tabular-nums' },
-                  },
-                }}
-                onChange={(event) => updateDraft({ ...draft, description: event.target.value })}
-              />
+              <Box role="group" aria-label="Feedback type" className={styles.kinds}>
+                {Object.entries(feedbackTypes).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    aria-pressed={kind === value}
+                    disabled={sending}
+                    onClick={() => updateDraft({ ...draft, kind: value })}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </Box>
+              <Stack spacing={0.75}>
+                <Typography component="label" htmlFor="feedback-description" variant="subtitle2">
+                  Description
+                </Typography>
+                <TextField
+                  id="feedback-description"
+                  placeholder="What would you like us to know?"
+                  multiline
+                  minRows={3}
+                  maxRows={7}
+                  inputRef={descriptionInputRef}
+                  value={description}
+                  error={invalid}
+                  disabled={sending}
+                  helperText={invalid ? 'Enter a description.' : counter}
+                  slotProps={{
+                    htmlInput: {
+                      maxLength: descriptionLimit,
+                      required: true,
+                      'aria-description': 'Maximum 2,000 characters.',
+                    },
+                    formHelperText: {
+                      sx: invalid
+                        ? undefined
+                        : { textAlign: 'end', fontVariantNumeric: 'tabular-nums' },
+                    },
+                  }}
+                  onChange={(event) => updateDraft({ ...draft, description: event.target.value })}
+                />
+              </Stack>
               <Typography
                 id="feedback-destination"
                 component="p"

@@ -13,6 +13,7 @@ import {
   deleteList,
   fetchLists as fetchListsApi,
   fetchBoard as fetchBoardApi,
+  saveVisibility,
   updateList,
 } from '../../services/boards/notoliApiClient';
 const { mockNavigate, mockUseParams } = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ vi.mock('../../services/boards/notoliApiClient', () => ({
   fetchLists: vi.fn(),
   fetchBoard: vi.fn(),
   reorderLists: vi.fn(),
+  saveVisibility: vi.fn(),
   updateList: vi.fn(),
 }));
 async function renderLists() {
@@ -75,11 +77,12 @@ describe('BoardListsPage', () => {
     expect(screen.getByText(/loading/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Board lists' })).toBeEmptyDOMElement();
     deferred.resolve([]);
-    expect(await screen.findByText(/no lists found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no lists yet/i)).toBeInTheDocument();
   });
   test('when the board fetch succeeds, it shows the board name as the page title', async () => {
     await renderLists();
     expect(fetchBoardApi).toHaveBeenCalledWith('1');
+    expect(screen.queryByText(/Board · Shared/)).not.toBeInTheDocument();
     expect(
       screen.getByRole('heading', {
         level: 1,
@@ -95,7 +98,10 @@ describe('BoardListsPage', () => {
   test('when the fetch fails, it shows an error message', async () => {
     fetchListsApi.mockRejectedValueOnce(new Error('HTTP 500'));
     await renderLists();
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load lists.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('test_list_01')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   test('when the boardId is missing, it does not fetch the lists', async () => {
     mockUseParams.mockReturnValue({
@@ -109,13 +115,13 @@ describe('BoardListsPage', () => {
   test('when the fetch succeeds with empty data, it shows the empty state message', async () => {
     fetchListsApi.mockResolvedValueOnce([]);
     await renderLists();
-    expect(await screen.findByText(/no lists found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no lists yet/i)).toBeInTheDocument();
   });
   test('when the add flow is opened, it shows the input', async () => {
     await renderLists();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add list/i,
       }),
     );
     expect(screen.getByPlaceholderText(/new list name/i)).toBeInTheDocument();
@@ -128,7 +134,7 @@ describe('BoardListsPage', () => {
     await renderLists();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add list/i,
       }),
     );
     const input = screen.getByPlaceholderText(/new list name/i);
@@ -147,18 +153,18 @@ describe('BoardListsPage', () => {
     await renderLists();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add list/i,
       }),
     );
     const input = screen.getByPlaceholderText(/new list name/i);
     await userEvent.type(input, 'test_list_03{enter}');
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('HTTP 500')).toBeInTheDocument();
   });
   test('when add is opened and Escape is pressed, it closes the add input', async () => {
     await renderLists();
     await userEvent.click(
       screen.getByRole('button', {
-        name: /add new/i,
+        name: /add list/i,
       }),
     );
     const input = screen.getByPlaceholderText(/new list name/i);
@@ -179,6 +185,7 @@ describe('BoardListsPage', () => {
     );
     const input = screen.getByRole('textbox');
     expect(input).toHaveValue('test_list_01');
+    expect(screen.getByText('01')).toBeVisible();
   });
   test('when row actions are opened, edit, reorder, and delete actions include icons', async () => {
     await renderLists();
@@ -245,7 +252,7 @@ describe('BoardListsPage', () => {
     const input = screen.getByRole('textbox');
     await userEvent.clear(input);
     await userEvent.type(input, 'test_list_01 Updated{enter}');
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('HTTP 500')).toBeInTheDocument();
   });
   test('when rename is opened and Escape is pressed, it closes the edit input', async () => {
     await renderLists();
@@ -263,6 +270,16 @@ describe('BoardListsPage', () => {
     await userEvent.type(input, '{Escape}');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
+  test('hiding a list explains how to restore it', async () => {
+    await renderLists();
+    await userEvent.click(screen.getByRole('button', { name: /list actions for test_list_01/i }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hide' }));
+
+    expect(await screen.findByText('List hidden. Restore it in Settings.')).toBeInTheDocument();
+    expect(saveVisibility).toHaveBeenCalledWith('list', 10, false);
+    expect(screen.queryByText('test_list_01')).not.toBeInTheDocument();
+    expect(deleteList).not.toHaveBeenCalled();
+  });
   test('when delete is confirmed, it removes the item', async () => {
     deleteList.mockResolvedValueOnce(undefined);
     await renderLists();
@@ -279,6 +296,7 @@ describe('BoardListsPage', () => {
     await waitFor(() => {
       expect(deleteList).toHaveBeenCalledWith(10);
     });
+    expect(await screen.findByText('List deleted.')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByText('test_list_01')).not.toBeInTheDocument();
     });
@@ -296,7 +314,7 @@ describe('BoardListsPage', () => {
         name: /remove/i,
       }),
     );
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('HTTP 500')).toBeInTheDocument();
   });
   test('when reorder mode is opened, it shows drag handles and hides row actions and add', async () => {
     await renderLists();
@@ -305,8 +323,8 @@ describe('BoardListsPage', () => {
         name: /list page actions/i,
       }),
     ).not.toBeInTheDocument();
-    expect(screen.getByTestId('list-list')).toHaveStyle('gap: 8px');
-    expect(screen.getByTestId('list-row-10')).toHaveStyle({ minHeight: '42px' });
+    expect(screen.getByTestId('list-list')).toBeVisible();
+    expect(screen.getByTestId('list-row-10')).toHaveStyle({ minHeight: '48px' });
     const normalRowStartPixels = collectRowStartPixels(screen.getByTestId('list-list'), [
       'list-row-10',
       'list-row-11',
@@ -326,7 +344,7 @@ describe('BoardListsPage', () => {
         name: /reorder lists/i,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('list-reorder-list')).toHaveStyle('gap: 8px');
+    expect(screen.getByTestId('list-reorder-list')).toBeVisible();
     const reorderRowStartPixels = collectRowStartPixels(screen.getByTestId('list-reorder-list'), [
       'list-reorder-row-10',
       'list-reorder-row-11',
@@ -345,7 +363,7 @@ describe('BoardListsPage', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', {
-        name: /add new/i,
+        name: /add list/i,
       }),
     ).not.toBeInTheDocument();
     expect(
@@ -498,7 +516,7 @@ describe('BoardListsPage', () => {
         },
       ],
     });
-    expect(await screen.findByText('Error: Error: HTTP 500')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load lists.')).toBeInTheDocument();
     expect(screen.getByText('test_list_01')).toBeInTheDocument();
     expect(screen.getByText('test_list_02')).toBeInTheDocument();
   });

@@ -5,16 +5,24 @@ const white = '#ffffff';
 const themeTokens = {
   pageBackground: '#1a1a1a',
   surfaceBackground: '#f5e79e',
-  surfaceText: '#555555',
+  surfaceText: '#36342c',
   pageText: white,
 };
-const documentFont =
-  '-apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif';
+const documentFont = '"Segoe UI", system-ui, sans-serif';
+
+const notebookPaper = {
+  '--margin-x': 'clamp(12px, 4vw, 22px)',
+  backgroundImage:
+    'linear-gradient(to right, transparent var(--margin-x), var(--margin-rule) var(--margin-x) calc(var(--margin-x) + 1px), transparent 0)',
+  color: themeTokens.surfaceText,
+  borderRadius: '6px 12px 12px 6px',
+  boxShadow: '0 5px 14px rgb(0 0 0 / 20%)',
+};
 
 const overlayPaper = ({ theme }) => ({
   color: themeTokens.surfaceText,
-  border: `2.5px solid ${themeTokens.pageBackground}`,
-  borderRadius: 6,
+  border: '1px solid var(--dialog-rule)',
+  borderRadius: 10,
   boxShadow: theme.shadows[3],
 });
 
@@ -22,8 +30,16 @@ const appTheme = createTheme({
   // Controls sit on pale surfaces. A dark document does not require dark inputs.
   palette: {
     mode: 'light',
-    primary: { main: themeTokens.surfaceText, contrastText: white },
+    primary: { main: themeTokens.surfaceText, contrastText: themeTokens.surfaceBackground },
+    text: { primary: themeTokens.surfaceText, secondary: '#625d46' },
+    divider: 'rgb(54 52 44 / 22%)',
     background: { default: themeTokens.pageBackground, paper: themeTokens.surfaceBackground },
+  },
+  typography: {
+    fontFamily: documentFont,
+    button: { textTransform: 'none', fontWeight: 600, letterSpacing: 'normal' },
+    h6: { fontWeight: 650, letterSpacing: '-0.02em' },
+    subtitle2: { fontWeight: 650 },
   },
   components: {
     MuiCssBaseline: {
@@ -33,7 +49,9 @@ const appTheme = createTheme({
           '--surface-background': themeTokens.surfaceBackground,
           '--surface-text': themeTokens.surfaceText,
           '--page-text': themeTokens.pageText,
-          '--dialog-rule': 'color-mix(in srgb, var(--surface-text) 32%, transparent)',
+          '--notebook-inset': 'color-mix(in srgb, var(--surface-background) 80%, var(--page-text))',
+          '--dialog-rule': theme.palette.divider,
+          '--margin-rule': 'rgb(180 92 67 / 42%)',
           '--dialog-field-fill':
             'color-mix(in srgb, var(--surface-background) 70%, var(--page-text))',
           '--dialog-field-focus-fill':
@@ -41,8 +59,10 @@ const appTheme = createTheme({
           '--dialog-field-outline': 'color-mix(in srgb, var(--surface-text) 70%, transparent)',
           '--dialog-error': theme.palette.error.dark,
         },
-        // Preserve the existing page dimensions and system document typography;
-        // individual MUI controls retain their standard Roboto typography.
+        'button:focus-visible, a:focus-visible, .MuiButtonBase-root.Mui-focusVisible': {
+          outline: '2px solid currentColor',
+          outlineOffset: '-2px',
+        },
         html: { boxSizing: 'content-box' },
         body: {
           fontFamily: documentFont,
@@ -67,18 +87,36 @@ const appTheme = createTheme({
     MuiPopover: {
       styleOverrides: { paper: overlayPaper },
     },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          '&.notebook-dialog': {
+            ...notebookPaper,
+            '--rule': 'var(--dialog-rule)',
+            '--gutter': 'clamp(14px, 4vw, 22px)',
+            boxSizing: 'border-box',
+            width: 'min(500px, calc(100% - 24px))',
+            maxWidth: 'none',
+            maxHeight: 'calc(100dvh - 24px)',
+            margin: 12,
+            paddingLeft: 'var(--margin-x)',
+            border: '1px solid var(--page-background)',
+          },
+        },
+      },
+    },
     MuiDialogContent: {
       styleOverrides: {
         root: {
           '& .settings-content': {
             display: 'grid',
-            gap: 16,
+            gap: 10,
             '& :where(.settings-panel)': {
               minWidth: 0,
               paddingInline: 'clamp(8px, 2.5vw, 13px)',
               border: '1px solid var(--rule)',
               borderRadius: 11,
-              background: 'var(--inset)',
+              background: 'var(--notebook-inset)',
             },
             '& :where(.settings-row)': {
               display: 'flex',
@@ -108,9 +146,10 @@ const appTheme = createTheme({
               height: 23,
               margin: 0,
               padding: 2,
-              border: '1px solid color-mix(in srgb, var(--surface-text) 70%, var(--inset))',
+              border:
+                '1px solid color-mix(in srgb, var(--surface-text) 70%, var(--notebook-inset))',
               borderRadius: 20,
-              background: 'color-mix(in srgb, var(--surface-text) 23%, var(--inset))',
+              background: 'color-mix(in srgb, var(--surface-text) 23%, var(--notebook-inset))',
               cursor: 'pointer',
               '&::before': {
                 content: '""',
@@ -148,6 +187,34 @@ const appTheme = createTheme({
         root: {
           variants: [
             {
+              props: { variant: 'notebook' },
+              style: {
+                ...notebookPaper,
+                '--row-indent': '50px',
+                '& .MuiStack-root[role="status"]': {
+                  display: 'grid',
+                  gridTemplateColumns: 'calc(var(--row-indent) - 12px) 1fr',
+                  '& .MuiCircularProgress-root': { justifySelf: 'center' },
+                },
+                '& .MuiAlert-root': {
+                  alignItems: 'center',
+                  backgroundColor: 'transparent',
+                  border: 0,
+                  paddingInline: 0,
+                  color: 'inherit',
+                  '&.MuiAlert-colorError': { color: '#792d21' },
+                  '& .MuiAlert-icon': {
+                    width: 'calc(var(--row-indent) - 12px)',
+                    flexShrink: 0,
+                    justifyContent: 'center',
+                    color: 'inherit',
+                  },
+                  '& .MuiAlert-action': { paddingTop: 0, marginRight: 0 },
+                  '& .MuiAlert-message': { overflowWrap: 'anywhere', minWidth: 0 },
+                },
+              },
+            },
+            {
               props: { variant: 'boardRow' },
               style: {
                 display: 'flex',
@@ -155,9 +222,10 @@ const appTheme = createTheme({
                 justifyContent: 'space-between',
                 boxSizing: 'border-box',
                 width: '100%',
-                minHeight: 42,
-                borderRadius: 4,
-                backgroundColor: themeTokens.surfaceBackground,
+                minHeight: 48,
+                borderRadius: 0,
+                backgroundColor: 'transparent',
+                '& .MuiIconButton-root': { width: 44, height: 44 },
                 color: themeTokens.surfaceText,
               },
             },
@@ -170,8 +238,24 @@ const appTheme = createTheme({
         root: ({ theme }) => ({
           variants: [
             {
+              props: { variant: 'wordmark' },
+              style: {
+                ...theme.typography.h6,
+                display: 'flex',
+                alignItems: 'center',
+                gap: theme.spacing(1),
+                lineHeight: 1,
+                '& span': { textBox: 'trim-both cap alphabetic' },
+              },
+            },
+            {
               props: { variant: 'boardRowTitle' },
-              style: { ...theme.typography.body1, fontSize: '1.1rem', fontWeight: 'bold' },
+              style: {
+                ...theme.typography.body1,
+                fontWeight: 600,
+                minWidth: 0,
+                overflowWrap: 'anywhere',
+              },
             },
           ],
         }),
@@ -182,13 +266,24 @@ const appTheme = createTheme({
         root: {
           variants: [
             {
+              props: { variant: 'contained' },
+              style: { borderRadius: 8, boxShadow: 'none' },
+            },
+            {
               props: { variant: 'boardRowAction' },
               style: {
                 display: 'flex',
                 justifyContent: 'flex-start',
-                padding: '6px 8px',
-                backgroundColor: themeTokens.surfaceBackground,
-                color: themeTokens.surfaceText,
+                padding: '6px 0',
+                minHeight: 48,
+                width: '100%',
+                fontSize: '1rem',
+                color: '#625d46',
+                '& .MuiButton-startIcon': {
+                  width: 38,
+                  justifyContent: 'center',
+                  margin: '0 12px 0 0',
+                },
               },
             },
           ],
@@ -213,16 +308,9 @@ const appTheme = createTheme({
         }),
       },
     },
-    MuiDivider: {
+    MuiInputBase: {
       styleOverrides: {
-        root: {
-          variants: [
-            {
-              props: { variant: 'strong' },
-              style: { borderBottomWidth: 2, backgroundColor: themeTokens.surfaceText },
-            },
-          ],
-        },
+        input: { '&::placeholder': { color: '#625d46', opacity: 1 } },
       },
     },
     MuiTextField: {

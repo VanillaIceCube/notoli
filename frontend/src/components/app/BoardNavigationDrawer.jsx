@@ -1,3 +1,5 @@
+import { useSnackbarState } from '../app-core/AppSnackbar';
+import RequestStatus from '../app-core/RequestStatus';
 import NavigationDrawerFooter from '../app-core/NavigationDrawerFooter';
 import GestureDrawer from '../app-core/GestureDrawer';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
@@ -20,6 +22,7 @@ import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
 import MoreVert from '@mui/icons-material/MoreVert';
 import Share from '@mui/icons-material/Share';
+import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import Divider from '@mui/material/Divider';
 import { matchBoardPath } from '../../utils/navigation';
@@ -40,12 +43,14 @@ import {
 
 export default function BoardNavigationDrawer({
   boardList,
+  selectingBoard = false,
+  onOpenVisibility,
   open,
   setDrawerOpen,
   onOpenSettings,
-  showSnackbar,
   drawerGestureRef,
 }) {
+  const { showSnackbar, hideSnackbar, snackbar } = useSnackbarState();
   const [lastIssue, setLastIssue] = useState(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -56,10 +61,10 @@ export default function BoardNavigationDrawer({
 
   const { boards, loading, loadError, updateBoards } = boardList;
   const [actionError, setError] = useState(null);
-  const error = actionError || loadError?.toString();
+  const error = actionError || (loadError && 'Couldn’t load boards.');
   const activeBoardName = boards.find((board) => String(board.id) === boardId)?.name;
 
-  // Add New Board
+  // Add board
   const [isAdding, setIsAdding] = useState(false);
   const [newBoardName, setNewBoardName] = useState('');
 
@@ -73,11 +78,7 @@ export default function BoardNavigationDrawer({
   const onAdd = async () => {
     if (!newBoardName.trim()) return;
     if (!getSessionSnapshot().accessToken) {
-      const message = 'Authentication required.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError('Authentication required.');
       return;
     }
     if (!isCurrentSession()) return;
@@ -92,16 +93,10 @@ export default function BoardNavigationDrawer({
 
       setIsAdding(false);
       setNewBoardName('');
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('success', `Board "${created.name}" created!`);
-      }
+      showSnackbar('success', `Board "${created.name}" created!`);
     } catch (err) {
       if (!isCurrentSession()) return;
-      const message = err?.message || err?.toString() || 'Unable to create board.';
-      setError(err?.toString() || message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError(err?.message || err?.toString() || 'Unable to create board.');
     }
   };
 
@@ -138,7 +133,7 @@ export default function BoardNavigationDrawer({
         setDrawerOpen(false);
         navigate('/');
       }
-      showSnackbar?.('success', 'Board removed from your view. Restore it in Settings.');
+      showSnackbar('success', 'Board removed from your view. Restore it in Settings.');
     } catch {
       if (isCurrentSession()) setError('Couldn’t hide this board. Try again.');
     }
@@ -156,11 +151,7 @@ export default function BoardNavigationDrawer({
   const onEdit = async () => {
     if (!editBoardName.trim()) return;
     if (!getSessionSnapshot().accessToken) {
-      const message = 'Authentication required.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError('Authentication required.');
       return;
     }
     if (!isCurrentSession()) return;
@@ -172,16 +163,10 @@ export default function BoardNavigationDrawer({
       updateBoards((prev) => prev.map((board) => (board.id === updated.id ? updated : board)));
 
       closeEdit();
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('success', `Board renamed to "${updated.name}".`);
-      }
+      showSnackbar('success', `Board renamed to "${updated.name}".`);
     } catch (err) {
       if (!isCurrentSession()) return;
-      const message = err?.message || err?.toString() || 'Unable to update board.';
-      setError(err?.toString() || message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError(err?.message || err?.toString() || 'Unable to update board.');
     }
   };
 
@@ -195,6 +180,7 @@ export default function BoardNavigationDrawer({
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
 
   const openShareDialog = (board) => {
+    hideSnackbar();
     setSharingBoard(board);
     setShareDialogOpen(true);
     handleTripleDotClose();
@@ -214,11 +200,7 @@ export default function BoardNavigationDrawer({
   // Remove board
   const onDelete = async (id) => {
     if (!getSessionSnapshot().accessToken) {
-      const message = 'Authentication required.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError('Authentication required.');
       handleTripleDotClose();
       return;
     }
@@ -230,28 +212,22 @@ export default function BoardNavigationDrawer({
       if (!isCurrentSession()) return;
 
       updateBoards((prev) => prev.filter((board) => board.id !== id));
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('success', 'Board deleted.');
-      }
+      showSnackbar('success', 'Board deleted.');
       if (String(id) === String(boardId)) {
         navigate('/');
       }
     } catch (err) {
       if (!isCurrentSession()) return;
-      const message = err?.message || err?.toString() || 'Unable to delete board.';
-      setError(err?.toString() || message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError(err?.message || err?.toString() || 'Unable to delete board.');
     } finally {
       handleTripleDotClose();
     }
   };
 
   // Manage Drawer
-  const [boardDrawerOpen, setBoardDrawerOpen] = useState(false);
+  const [expanded, setBoardDrawerOpen] = useState(false);
+  const boardDrawerOpen = selectingBoard || expanded;
   const toggleBoardDrawer = () => setBoardDrawerOpen((prev) => !prev);
-  const drawerWidth = isAdding || editingBoardId !== null ? 300 : 200;
   const boardListRef = useRef(null);
 
   useLayoutEffect(() => {
@@ -259,7 +235,6 @@ export default function BoardNavigationDrawer({
     const current = list?.querySelector('[aria-current="page"]');
     if (!boardDrawerOpen || !current) return;
 
-    // Board names can wrap as the drawer widens for inline editing.
     const positionMarker = () => {
       const { top, height } = current.getBoundingClientRect();
       const center = top - list.getBoundingClientRect().top + height / 2;
@@ -272,7 +247,7 @@ export default function BoardNavigationDrawer({
     return () => observer.disconnect();
   }, [boardDrawerOpen, boardId, boards, editingBoardId, error]);
 
-  return (
+  const drawer = (
     <GestureDrawer
       gestureRef={drawerGestureRef}
       open={open}
@@ -288,18 +263,8 @@ export default function BoardNavigationDrawer({
       ModalProps={{ keepMounted: true }}
       slotProps={{ paper: { className: styles.paper } }}
     >
-      <Box
-        className={styles.body}
-        sx={(theme) => ({
-          width: drawerWidth,
-          transition: reduceMotion
-            ? 'none'
-            : theme.transitions.create('width', {
-                duration: theme.transitions.duration.standard,
-                easing: theme.transitions.easing.easeInOut,
-              }),
-        })}
-      >
+      {open && snackbar}
+      <Box className={styles.body}>
         <Typography
           variant="h4"
           align="center"
@@ -310,81 +275,95 @@ export default function BoardNavigationDrawer({
         </Typography>
 
         <Box component="nav" aria-label="Board navigation" sx={{ flex: 1, overflowY: 'auto' }}>
-          <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
+          <Divider sx={{ mx: 1, my: 0.1 }} />
 
           <List disablePadding sx={{ mt: 1, mb: 1 }}>
-            {/* Header row that toggles the nested content */}
-            <ListItemButton
-              onClick={toggleBoardDrawer}
-              aria-expanded={boardDrawerOpen}
-              sx={{ py: 0 }}
-            >
-              <ListItemText primary="Board" secondary={activeBoardName} />
-              {boardDrawerOpen ? <ExpandLess /> : <ExpandMore />}
-            </ListItemButton>
+            {selectingBoard ? (
+              <ListItemText primary="Board" sx={{ px: 2 }} />
+            ) : (
+              <ListItemButton
+                onClick={toggleBoardDrawer}
+                aria-expanded={boardDrawerOpen}
+                sx={{ py: 0 }}
+              >
+                <ListItemText primary="Board" secondary={activeBoardName} />
+                {boardDrawerOpen ? <ExpandLess /> : <ExpandMore />}
+              </ListItemButton>
+            )}
 
-            {/* Nested content that opens/closes */}
             <Collapse in={boardDrawerOpen} timeout="auto" unmountOnExit>
               <List ref={boardListRef} className={styles.boards} aria-label="Boards" sx={{ pb: 0 }}>
-                <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
+                <Divider sx={{ mx: 1, my: 0.1 }} />
 
-                {/* Loading */}
-                {loading && boards.length === 0 && (
-                  <Typography align="left" sx={{ pl: 3, py: 1, pt: 2 }}>
-                    Loading...
-                  </Typography>
+                {!boards.length && loading && (
+                  <Box component="li" sx={{ px: 2 }}>
+                    <RequestStatus>Loading boards…</RequestStatus>
+                  </Box>
                 )}
-
-                {/* Error */}
-                {error && (
-                  <Typography color="error" align="left" sx={{ pl: 3, py: 1, pt: 2 }}>
-                    {error}
-                  </Typography>
+                {error && (!loading || boards.length > 0) && (
+                  <Box component="li" sx={{ p: 1 }}>
+                    <RequestStatus
+                      error
+                      onRetry={actionError ? undefined : boardList.retry}
+                      disabled={loading}
+                    >
+                      {error}
+                    </RequestStatus>
+                  </Box>
                 )}
-
-                {/* Data */}
-                {(!error || boards.length > 0) &&
-                  boards.map((board, i) => (
-                    <React.Fragment key={board.id}>
-                      {i !== 0 && <Divider variant="strong" sx={{ mx: 2, my: 0.1 }} />}
-                      {editingBoardId === board.id ? (
-                        <InlineTextEditor
-                          value={editBoardName}
-                          onChange={setEditBoardName}
-                          onSubmit={onEdit}
-                          onCancel={closeEdit}
-                          containerSx={{ pl: 3, pr: 0, pt: 1.5, pb: 0.75, mr: 1 }}
-                        />
-                      ) : (
-                        <Box sx={{ display: 'flex', alignItems: 'center', pl: 3, pr: 1 }}>
-                          <ListItemButton
-                            component={Link}
-                            to={`/board/${board.id}`}
-                            aria-current={String(board.id) === boardId ? 'page' : undefined}
-                            dense
-                            sx={{ pl: 0, py: 0.75 }}
-                          >
-                            <ListItemText primary={board.name} />
-                          </ListItemButton>
-                          <IconButton
-                            size="small"
-                            sx={{ color: 'inherit' }}
-                            aria-label={`Board actions for ${board.name}`}
-                            aria-haspopup="menu"
-                            aria-expanded={tripleDotOpen && selectedBoard?.id === board.id}
-                            onClick={(event) => handleTripleDotClick(event, board)}
-                          >
-                            <MoreVert />
-                          </IconButton>
-                        </Box>
-                      )}
-                    </React.Fragment>
-                  ))}
+                {!loading && !error && !boards.length && (
+                  <Box component="li" sx={{ px: 2, pt: 1.5 }}>
+                    <Typography variant="body2">No boards in your view.</Typography>
+                    <Button
+                      startIcon={<TuneOutlined />}
+                      onClick={onOpenVisibility}
+                      aria-haspopup="dialog"
+                    >
+                      Board/List Visibility
+                    </Button>
+                  </Box>
+                )}
+                {boards.map((board, i) => (
+                  <React.Fragment key={board.id}>
+                    {i !== 0 && <Divider sx={{ mx: 2, my: 0.1 }} />}
+                    {editingBoardId === board.id ? (
+                      <InlineTextEditor
+                        value={editBoardName}
+                        onChange={setEditBoardName}
+                        onSubmit={onEdit}
+                        onCancel={closeEdit}
+                        containerSx={{ pl: 3, pr: 0, pt: 1.5, pb: 0.75, mr: 1 }}
+                      />
+                    ) : (
+                      <Box sx={{ display: 'flex', alignItems: 'center', pl: 3, pr: 1 }}>
+                        <ListItemButton
+                          component={Link}
+                          to={`/board/${board.id}`}
+                          aria-current={String(board.id) === boardId ? 'page' : undefined}
+                          dense
+                          sx={{ pl: 0, py: 0.75 }}
+                        >
+                          <ListItemText primary={board.name} />
+                        </ListItemButton>
+                        <IconButton
+                          size="small"
+                          sx={{ color: 'inherit' }}
+                          aria-label={`Board actions for ${board.name}`}
+                          aria-haspopup="menu"
+                          aria-expanded={tripleDotOpen && selectedBoard?.id === board.id}
+                          onClick={(event) => handleTripleDotClick(event, board)}
+                        >
+                          <MoreVert />
+                        </IconButton>
+                      </Box>
+                    )}
+                  </React.Fragment>
+                ))}
               </List>
 
-              <Divider variant="strong" sx={{ mx: 2, my: 0.1 }} />
+              <Divider sx={{ mx: 2, my: 0.1 }} />
 
-              {/* Add New */}
+              {/* Add board */}
               {!isAdding ? (
                 <Button
                   sx={{
@@ -397,7 +376,7 @@ export default function BoardNavigationDrawer({
                   startIcon={<Add sx={{ fontSize: 20 }} />}
                   onClick={() => setIsAdding(true)}
                 >
-                  Add New
+                  Add board
                 </Button>
               ) : (
                 <InlineTextEditor
@@ -411,7 +390,7 @@ export default function BoardNavigationDrawer({
               )}
             </Collapse>
           </List>
-          <Divider variant="strong" sx={{ mx: 1, my: 0.1 }} />
+          <Divider sx={{ mx: 1, my: 0.1 }} />
         </Box>
         {token && (
           <NavigationDrawerFooter
@@ -442,18 +421,18 @@ export default function BoardNavigationDrawer({
           Share
         </MenuItem>
         {selectedBoardIsOwner && [
-          <Divider key="rename-divider" variant="strong" sx={{ my: 0, mx: 1 }} />,
+          <Divider key="rename-divider" sx={{ my: 0, mx: 1 }} />,
           <MenuItem key="rename" dense onClick={startEditing}>
             <Edit />
             Rename
           </MenuItem>,
-          <Divider key="remove-divider" variant="strong" sx={{ my: 0, mx: 1 }} />,
+          <Divider key="remove-divider" sx={{ my: 0, mx: 1 }} />,
           <MenuItem key="remove" dense onClick={() => onDelete(selectedBoard.id)}>
             <Delete />
             Remove
           </MenuItem>,
         ]}
-        <Divider variant="strong" sx={{ my: 0, mx: 1 }} />
+        <Divider sx={{ my: 0, mx: 1 }} />
         <MenuItem dense onClick={hideBoard}>
           <VisibilityOff />
           Hide
@@ -468,5 +447,13 @@ export default function BoardNavigationDrawer({
         onBoardUpdated={updateSharedBoard}
       />
     </GestureDrawer>
+  );
+
+  // Hiding the current board closes the drawer and navigates to another board.
+  return (
+    <>
+      {drawer}
+      {!open && snackbar}
+    </>
   );
 }

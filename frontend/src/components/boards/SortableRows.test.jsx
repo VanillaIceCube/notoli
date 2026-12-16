@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import SortableRows, { DRAG_HANDLE_TOUCH_STYLE, SORTABLE_ROW_VERTICAL_GAP } from './SortableRows';
+import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from './SortableRows';
 import { renderWithProviders } from '../../test-helpers/utils';
 const rows = [
   {
@@ -25,7 +25,7 @@ describe('SortableRows', () => {
     );
     expect(screen.getByText('No rows found.')).toBeInTheDocument();
     expect(screen.getByTestId('row-empty-state')).toHaveStyle({
-      minHeight: '52px',
+      minHeight: '48px',
       boxSizing: 'border-box',
     });
   });
@@ -40,7 +40,7 @@ describe('SortableRows', () => {
         testIdPrefix="row"
       />,
     );
-    expect(screen.getByTestId('row-list')).toHaveStyle(`gap: ${SORTABLE_ROW_VERTICAL_GAP}`);
+    expect(screen.getByTestId('row-list')).toBeVisible();
     expect(screen.getByTestId('row-1')).toHaveTextContent('Alpha');
     expect(screen.getByTestId('row-2')).toHaveTextContent('Beta');
   });
@@ -64,7 +64,7 @@ describe('SortableRows', () => {
         testIdPrefix="row"
       />,
     );
-    expect(screen.getByTestId('row-reorder-list')).toHaveStyle(`gap: ${SORTABLE_ROW_VERTICAL_GAP}`);
+    expect(screen.getByTestId('row-reorder-list')).toBeVisible();
     expect(screen.getByTestId('row-sortable-row-1')).toBeInTheDocument();
     expect(screen.getByTestId('drag-1').style.touchAction).toBe('none');
   });

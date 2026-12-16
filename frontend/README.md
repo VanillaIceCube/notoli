@@ -19,7 +19,7 @@ Start with the entry points below. The architecture guide covers folder ownershi
 
 ## 💻 Local development
 
-Show progress and actionable errors inline with [RequestStatus](src/components/app-core/RequestStatus.jsx). Keep the failed item visible and retry the action the user chose. Use [useSnackbar](src/components/app-core/AppSnackbar.jsx) for brief confirmations after success. Repeating an action restarts the timer. Check the current session before showing an asynchronous result.
+Show progress and actionable errors inline with [RequestStatus](src/components/app-core/RequestStatus.jsx). Keep the failed item visible and retry the action the user chose. Use [useSnackbar](src/components/app-core/AppSnackbar.jsx) for brief confirmations after success. Repeating an action restarts the timer. Check the current session before showing an asynchronous result. If a dialog or drawer stays open, call `useSnackbarState()` and render its `snackbar` inside that surface so screen readers and keyboard users can reach the confirmation.
 
 The signed-in drawer includes an explicitly public GitHub feedback form when enabled. See the [configuration and staff review guide](../docs/FEEDBACK.md).
 
@@ -134,7 +134,7 @@ immediately on route exit/unmount and once a disabled hook has settled.
 The session store owns tokens and account identity in `sessionStorage`. Protected requests refresh once. Invalid credentials clear the session, and transient failures keep it available for retry. Guard pending requests and notifications against logout or an account change. [Session store](src/services/authentication/sessionState.js) · [Shared session behavior](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#-sessions-and-connections)
 
 Ordinary login goes to the home route, which chooses the preferred board.
-The session layout loads the board list for both the home redirect and drawer.
+The home route redirects without rendering a board picker. If no board is visible or the lookup fails, the navigation drawer opens with visibility settings or a retry action. The redirect and drawer share one board request.
 Settings loads the signed-in account’s preferences each time the dialog opens. Changing the auto-hide timing or the Descriptive Tasks switch saves that preference immediately. A failed save restores the previous value and displays a retry message.
 
 Task lists apply this account preference to completed tasks, including while a list stays open. Choose **Off** in Settings to bring completed tasks back to their original positions.

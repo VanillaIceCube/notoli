@@ -1,14 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
 import { Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
-import Add from '@mui/icons-material/Add';
+import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { Link, useLocation, useParams } from 'react-router';
 import { taskPath } from '../../utils/navigation';
 import { isClosed } from '../../utils/taskStatus';
+import { useSnackbar } from '../../components/app-core/AppSnackbar';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
-import BoardPageShell from '../../components/boards/BoardPageShell';
+import BoardPageShell, { BoardRowAction, RowMarker } from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
 import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from '../../components/boards/SortableRows';
 import styles from './ListTasksPage.module.css';
@@ -45,6 +46,7 @@ export default function ListTasksPage({
   const location = useLocation();
   const { accessToken: token } = useSession();
   const isCurrentSession = useSessionGuard();
+  const { showSnackbar } = useSnackbar();
   const { board, roster, refresh } = useBoardDetails(boardId);
   const boardName = board?.name || location.state?.boardName || '';
   const [listName, setListName] = useState(location.state?.listName || '');
@@ -53,6 +55,8 @@ export default function ListTasksPage({
   const descriptiveTasks = settings?.descriptive_task_modal;
   const visibleTasks = useVisibleTasks(tasks, settings?.auto_hide_timing ?? 'off');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [nameError, setNameError] = useState('');
   const [error, setError] = useState(null);
   const [isReordering, setIsReordering] = useState(false);
   const [actionMenuAnchorEl, setActionMenuAnchorEl] = useState(null);
@@ -88,22 +92,29 @@ export default function ListTasksPage({
     try {
       const loadedTasks = await fetchTasks(listId);
       setTasks(loadedTasks);
-      setError(null);
-    } catch (err) {
-      setError(err.toString());
+      setLoadError('');
+    } catch {
+      setLoadError('Couldn’t load tasks.');
     } finally {
       setLoading(false);
     }
   }, [token, listId, isCurrentSession]);
 
+  const loadListName = useCallback(async () => {
+    try {
+      const list = await fetchListApi(listId);
+      setListName(list.name);
+      setNameError('');
+    } catch {
+      setNameError('Couldn’t load the list name.');
+    }
+  }, [listId]);
+
   useEffect(() => {
     rememberLastBoard(boardId);
     loadTasks();
-    fetchListApi(listId).then(
-      (list) => setListName(list.name),
-      (err) => setError(err.toString()),
-    );
-  }, [boardId, listId, loadTasks]);
+    loadListName();
+  }, [boardId, loadListName, loadTasks]);
 
   const closeActionMenu = () => {
     setActionMenuAnchorEl(null);
@@ -151,7 +162,7 @@ export default function ListTasksPage({
     try {
       await createListTask({ text: newTaskText });
     } catch (err) {
-      setError(err.toString());
+      setError(err.message);
     }
   };
 
@@ -170,7 +181,7 @@ export default function ListTasksPage({
       await updateListTask(editingTaskId, { text: editedTaskText });
       closeEdit();
     } catch (err) {
-      setError(err.toString());
+      setError(err.message);
     }
   };
 
@@ -191,7 +202,7 @@ export default function ListTasksPage({
           task.id === taskToToggle.id ? { ...task, status: taskToToggle.status } : task,
         ),
       );
-      setError(err.toString());
+      setError(err.message);
     }
   };
 
@@ -211,9 +222,11 @@ export default function ListTasksPage({
 
     try {
       await deleteTask(id);
+      if (!isCurrentSession()) return;
       setTasks((prev) => prev.filter((task) => task.id !== id));
+      showSnackbar('success', 'Task deleted.');
     } catch (err) {
-      setError(err.toString());
+      if (isCurrentSession()) setError(err.message);
     } finally {
       closeActionMenu();
     }
@@ -245,7 +258,7 @@ export default function ListTasksPage({
       setTasks(updatedTasks);
     } catch (err) {
       setTasks(previousTasks);
-      setError(err.toString());
+      setError(err.message);
     }
   };
 
@@ -253,6 +266,11 @@ export default function ListTasksPage({
     if (editingTaskId === task.id) {
       return (
         <InlineTextEditor
+          marker={
+            <RowMarker>
+              <CheckBoxOutlineBlank fontSize="small" />
+            </RowMarker>
+          }
           value={editedTaskText}
           onChange={setEditedTaskText}
           onSubmit={saveTaskEdit}
@@ -271,7 +289,6 @@ export default function ListTasksPage({
         variant="boardRow"
         className={styles.row}
         data-complete={complete || undefined}
-        sx={{ px: 1, py: 0.5 }}
       >
         <Checkbox
           id={checkboxId}
@@ -280,8 +297,9 @@ export default function ListTasksPage({
           onChange={isReordering ? undefined : (event) => toggleTaskCompletion(event, task)}
           sx={{
             color: 'primary.main',
-            p: 0.5,
-            mr: 1,
+            width: 38,
+            height: 44,
+            mr: '12px',
             pointerEvents: isReordering ? 'none' : 'auto',
           }}
           slotProps={{
@@ -345,33 +363,44 @@ export default function ListTasksPage({
         title={isReordering ? 'Reorder Tasks' : listName}
         fallbackTitle="List tasks"
         loading={loading}
-        error={error || roster.error}
-        hasContent={tasks.length > 0}
+        loadingIcon={<CheckBoxOutlineBlank fontSize="small" />}
+        loadingLabel="Loading tasks…"
+        error={loadError || nameError || roster.error || error}
+        onRetry={
+          loadError ? loadTasks : nameError ? loadListName : roster.error ? refresh : undefined
+        }
+        hasContent={tasks.length > 0 || isAdding}
         {...gestures}
       >
         <SortableRows
           rows={visibleTasks}
           allRows={tasks}
-          emptyMessage={tasks.length ? 'No visible tasks.' : 'No tasks found.'}
+          emptyMarker={
+            <RowMarker>
+              <CheckBoxOutlineBlank fontSize="small" />
+            </RowMarker>
+          }
+          emptyMessage={tasks.length ? 'No visible tasks.' : 'No tasks yet.'}
           isReordering={isReordering}
           onDragEnd={reorderTasksAfterDrag}
           renderRow={renderTaskRow}
           testIdPrefix="task"
         />
-        {isReordering ? (
-          <Button variant="boardRowAction" onClick={() => setIsReordering(false)}>
-            <Typography variant="boardRowTitle" align="center">
-              Done Reordering
-            </Typography>
-          </Button>
-        ) : !isAdding ? (
-          <Button variant="boardRowAction" startIcon={<Add />} onClick={() => setIsAdding(true)}>
-            <Typography variant="boardRowTitle" align="center">
-              Add New
-            </Typography>
-          </Button>
+        {!isAdding ? (
+          <BoardRowAction
+            reordering={isReordering}
+            onDone={() => setIsReordering(false)}
+            onAdd={() => setIsAdding(true)}
+          >
+            Add task
+          </BoardRowAction>
         ) : (
           <InlineTextEditor
+            marker={
+              <RowMarker>
+                <CheckBoxOutlineBlank fontSize="small" />
+              </RowMarker>
+            }
             onDetails={descriptiveTasks ? openEditor : undefined}
             placeholder="New Task…"
             value={newTaskText}

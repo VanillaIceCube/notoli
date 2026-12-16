@@ -1,7 +1,7 @@
 import { useSnackbarState } from '../app-core/AppSnackbar';
 import RequestStatus from '../app-core/RequestStatus';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Button,
@@ -26,9 +26,8 @@ import {
 
 const userLabel = (user) =>
   user?.display_name || user?.username || user?.email || `User ${user?.id}`;
-const userEmail = (user) => user?.email || '';
 
-function AccessRow({ user, role, canRemove, disabled, removalError, onRemove }) {
+function AccessRow({ user, accessLabel, disabled, removalError, onRemove }) {
   const label = userLabel(user);
 
   return (
@@ -38,13 +37,13 @@ function AccessRow({ user, role, canRemove, disabled, removalError, onRemove }) 
           {label}
         </Typography>
         <Typography variant="caption" sx={{ display: 'block' }}>
-          {userEmail(user) || 'No email on file'}
+          {user.email || 'No email on file'}
         </Typography>
       </Box>
       <Typography className={styles.role} variant="caption" color="text.secondary">
-        {role}
+        {accessLabel}
       </Typography>
-      {canRemove ? (
+      {onRemove && (
         <IconButton
           size="small"
           aria-label={removalError ? `Retry removing ${label}` : `Remove ${label}`}
@@ -59,8 +58,8 @@ function AccessRow({ user, role, canRemove, disabled, removalError, onRemove }) 
             <PersonRemoveOutlined fontSize="small" />
           )}
         </IconButton>
-      ) : null}
-      {canRemove && removalError && (
+      )}
+      {onRemove && removalError && (
         <div role="alert" className={styles.removalError}>
           {removalError}
         </div>
@@ -77,20 +76,19 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
   const [removalErrors, setRemovalErrors] = useState({});
   const busy = savingAdd || removing;
 
-  const owner = board?.owner_details;
-  const collaborators = useMemo(() => board?.collaborators_details || [], [board]);
   const { username: currentUsername, email: currentEmail } = useSession();
   const isCurrentSession = useSessionGuard();
   const { showSnackbar, hideSnackbar, snackbar } = useSnackbarState();
+
+  if (!board) return null;
+
+  const owner = board.owner_details;
+  const collaborators = board.collaborators_details ?? [];
   const isOwner = Boolean(
     owner &&
     ((currentUsername && owner.username === currentUsername) ||
       (currentEmail && owner.email === currentEmail)),
   );
-  const people = [
-    ...(owner ? [{ user: owner, role: 'Owner' }] : []),
-    ...collaborators.map((collaborator) => ({ user: collaborator, role: 'Collaborator' })),
-  ];
 
   const showError = (message, retryInvite = false) => {
     if (isCurrentSession()) setError({ message, retryInvite });
@@ -98,13 +96,12 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
 
   const handleAdd = async () => {
     const trimmed = identifier.trim();
-    if (busy || !isCurrentSession() || !trimmed || !board || !isOwner) return;
+    if (busy || !isCurrentSession() || !isOwner || !trimmed || error?.duplicate) return;
 
-    if (error?.duplicate) return;
     hideSnackbar();
+    const normalized = trimmed.toLowerCase();
     const matchesIdentifier = (user) =>
-      user.username?.toLowerCase() === trimmed.toLowerCase() ||
-      user.email?.toLowerCase() === trimmed.toLowerCase();
+      user.username?.toLowerCase() === normalized || user.email?.toLowerCase() === normalized;
     const duplicate = collaborators.find(matchesIdentifier);
     if (duplicate) {
       setError({ message: `${userLabel(duplicate)} already has access.`, duplicate: true });
@@ -132,16 +129,9 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
   };
 
   const handleRemove = async (collaborator) => {
-    if (
-      !isCurrentSession() ||
-      !board ||
-      !collaborator?.id ||
-      collaborator.id === owner?.id ||
-      !isOwner
-    )
-      return;
+    if (busy || !isCurrentSession() || !isOwner) return;
+    if (!collaborator?.id || collaborator.id === owner.id) return;
 
-    if (busy) return;
     setError(null);
     hideSnackbar();
     setRemoving(true);
@@ -162,8 +152,6 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
       setRemoving(false);
     }
   };
-
-  if (!board) return null;
 
   return (
     <Dialog
@@ -193,18 +181,20 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
           <Box sx={{ borderBottom: 1, borderColor: 'divider', pb: 1 }}>
             <Typography variant="subtitle2">People with access</Typography>
             <Box className={isOwner ? styles.ownerList : undefined}>
-              {people.map(({ user, role }) => (
+              {owner && <AccessRow user={owner} accessLabel="Owner" />}
+              {collaborators.map((user) => (
                 <AccessRow
                   key={user.id}
                   user={user}
-                  role={role}
+                  accessLabel="Collaborator"
                   disabled={busy}
                   removalError={removalErrors[user.id]}
-                  canRemove={role === 'Collaborator' && isOwner}
-                  onRemove={() => handleRemove(user)}
+                  onRemove={isOwner ? () => handleRemove(user) : undefined}
                 />
               ))}
-              {!people.length && <Typography sx={{ py: 1 }}>No people have access yet.</Typography>}
+              {!owner && collaborators.length === 0 && (
+                <Typography sx={{ py: 1 }}>No people have access yet.</Typography>
+              )}
             </Box>
           </Box>
           {isOwner ? (

@@ -238,6 +238,17 @@ const appTheme = createTheme({
         root: ({ theme }) => ({
           variants: [
             {
+              props: { variant: 'wordmark' },
+              style: {
+                ...theme.typography.h6,
+                display: 'flex',
+                alignItems: 'center',
+                gap: theme.spacing(1),
+                lineHeight: 1,
+                '& span': { textBox: 'trim-both cap alphabetic' },
+              },
+            },
+            {
               props: { variant: 'boardRowTitle' },
               style: {
                 ...theme.typography.body1,

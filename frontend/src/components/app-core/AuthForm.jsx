@@ -45,33 +45,29 @@ export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, f
           width: '100%',
           maxWidth: 420,
           boxSizing: 'border-box',
-          py: { xs: 2, sm: 3 },
+          pb: { xs: 2, sm: 3 },
           pr: { xs: 2, sm: 3 },
           pl: 'calc(var(--margin-x) + clamp(14px, 4vw, 22px))',
         }}
       >
-        <Stack
-          direction="row"
-          spacing={1}
+        <Typography
+          variant="wordmark"
+          component="div"
           sx={{
-            alignItems: 'center',
             justifyContent: 'center',
             pr: 'var(--margin-x)',
-            pt: 0.5,
-            pb: 3,
+            py: 3,
             mb: 2.5,
             borderBottom: 1,
             borderColor: 'divider',
+            fontSize: '1.875rem',
+            fontWeight: 700,
+            letterSpacing: '-0.05em',
           }}
         >
-          <img src="/notoli-mark.svg" width="32" height="32" alt="" style={{ marginTop: 2 }} />
-          <Typography
-            component="div"
-            sx={{ fontSize: '1.875rem', lineHeight: 1, fontWeight: 700, letterSpacing: '-0.05em' }}
-          >
-            notoli
-          </Typography>
-        </Stack>
+          <img src="/notoli-mark.svg" width="32" height="32" alt="" />
+          <span>notoli</span>
+        </Typography>
         <Typography component="h1" sx={visuallyHidden}>
           {title}
         </Typography>

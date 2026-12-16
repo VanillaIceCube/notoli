@@ -58,12 +58,9 @@ export default function AppHeader({ appBarHeader, setDrawerOpen, boards = [] }) 
               </Typography>
             </Button>
           ) : board || location.pathname === '/' ? (
-            <Typography
-              variant="h6"
-              component="div"
-              sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 'auto' }}
-            >
-              <img src="/notoli-mark.svg" alt="" width="26" height="26" /> notoli
+            <Typography variant="wordmark" component="div" sx={{ mr: 'auto' }}>
+              <img src="/notoli-mark.svg" alt="" width="26" height="26" />
+              <span>notoli</span>
             </Typography>
           ) : (
             <Typography variant="h6" component="div" noWrap sx={{ flexGrow: 1 }}>

@@ -46,6 +46,8 @@ describe('BoardShareDialog', () => {
     expect(screen.getByText('Collaborator User')).toBeInTheDocument();
     expect(screen.getByText('Owner')).toBeInTheDocument();
     expect(screen.getByText('Collaborator')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Owner User' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Collaborator User' })).toBeEnabled();
   });
   test('does not flash an empty access message after the selected board is cleared', () => {
     renderDialog({

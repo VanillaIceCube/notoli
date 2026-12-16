@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- The Notoli logo and name align vertically in the board header and on account forms.
 - Screen readers can find board and sharing confirmations while the drawer or dialog stays open. Keyboard users can dismiss each message without closing the panel.
 - Long list names wrap on phones. Retry a failed board or list load in place without losing the rows already on screen.
 

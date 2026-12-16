@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -17,6 +18,22 @@ function LocalConfirmation() {
       <button onClick={() => showSnackbar('success', 'Copied!')}>Copy</button>
       {snackbar}
     </>
+  );
+}
+
+function RemovalNotice({ onClose }) {
+  const [removed, setRemoved] = useState(true);
+  if (!removed) return <span>Item restored.</span>;
+
+  return (
+    <AppSnackbar
+      open
+      severity="info"
+      message="Item removed."
+      duration={null}
+      action={<button onClick={() => setRemoved(false)}>Undo</button>}
+      onClose={onClose}
+    />
   );
 }
 
@@ -55,6 +72,24 @@ describe('AppSnackbar', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     } finally {
       act(() => clearSession());
+      vi.useRealTimers();
+    }
+  });
+
+  test('keeps Undo available until the caller restores the item and dismisses the notice', () => {
+    const close = vi.fn();
+    vi.useFakeTimers();
+    try {
+      renderWithProviders(<RemovalNotice onClose={close} />);
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.getByRole('alert')).toHaveTextContent('Item removed.');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(close).not.toHaveBeenCalled();
+      expect(screen.getByText('Item restored.')).toBeVisible();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    } finally {
       vi.useRealTimers();
     }
   });

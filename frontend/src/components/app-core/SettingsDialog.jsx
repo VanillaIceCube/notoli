@@ -51,26 +51,19 @@ export default function SettingsDialog({
       aria-labelledby={titleId}
       slotProps={{ paper: { className: `notebook-dialog ${styles.paper}` } }}
     >
-      <header className={styles.header}>
+      <header>
         {isSubpage ? (
-          <IconButton
-            ref={backButtonRef}
-            className={styles.headerButton}
-            aria-label="Back to Settings"
-            onClick={onBack}
-          >
+          <IconButton ref={backButtonRef} aria-label="Back to Settings" onClick={onBack}>
             <ArrowBackRounded fontSize="small" />
           </IconButton>
         ) : (
-          <span className={styles.titleIcon} aria-hidden="true">
+          <span className="dialog-icon" aria-hidden="true">
             <TuneRounded fontSize="small" />
           </span>
         )}
-        <DialogTitle id={titleId} className={styles.title}>
-          {title}
-        </DialogTitle>
+        <DialogTitle id={titleId}>{title}</DialogTitle>
         {!isSubpage && (
-          <IconButton className={styles.headerButton} aria-label="Close settings" onClick={onClose}>
+          <IconButton aria-label="Close settings" onClick={onClose}>
             <Close fontSize="small" />
           </IconButton>
         )}

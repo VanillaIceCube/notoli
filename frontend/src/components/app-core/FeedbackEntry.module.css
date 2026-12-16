@@ -2,28 +2,6 @@
   overflow: hidden;
 }
 
-.header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 64px;
-  padding-inline: var(--gutter);
-  border-bottom: 1px solid var(--rule);
-}
-
-.header .title {
-  padding: 0;
-  font-weight: 700;
-}
-
-.header .closeButton {
-  width: 44px;
-  height: 44px;
-  color: inherit;
-}
-
 .form {
   display: flex;
   flex-direction: column;

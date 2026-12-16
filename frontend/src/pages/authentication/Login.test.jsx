@@ -36,7 +36,7 @@ describe('Login', () => {
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: /login/i,
+        name: /sign in/i,
       }),
     ).toBeInTheDocument();
   });
@@ -45,7 +45,7 @@ describe('Login', () => {
       'pendingSnackbar',
       JSON.stringify({
         severity: 'error',
-        message: 'Your session expired. Please log in again.',
+        message: 'Your session expired. Please sign in again.',
       }),
     );
     const showSnackbar = vi.fn();
@@ -53,7 +53,7 @@ describe('Login', () => {
     await waitFor(() => {
       expect(showSnackbar).toHaveBeenCalledWith(
         'error',
-        'Your session expired. Please log in again.',
+        'Your session expired. Please sign in again.',
       );
     });
     expect(sessionStorage.getItem('pendingSnackbar')).toBeNull();
@@ -68,7 +68,7 @@ describe('Login', () => {
     renderWithProviders(<Login showSnackbar={vi.fn()} />);
     await userEvent.type(screen.getByLabelText('Email'), 'test_email@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'test_password');
-    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(login).toHaveBeenCalledWith({
       email: 'test_email@example.com',
@@ -97,7 +97,7 @@ describe('Login', () => {
       // Click login
       await userEvent.click(
         screen.getByRole('button', {
-          name: /login/i,
+          name: /sign in/i,
         }),
       );
 
@@ -127,7 +127,7 @@ describe('Login', () => {
     fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'test_password' } });
     await userEvent.click(
       screen.getByRole('button', {
-        name: /login/i,
+        name: /sign in/i,
       }),
     );
     await waitFor(() => {
@@ -151,7 +151,7 @@ describe('Login', () => {
       // Click login
       await userEvent.click(
         screen.getByRole('button', {
-          name: /login/i,
+          name: /sign in/i,
         }),
       );
       await waitFor(() => {
@@ -174,7 +174,7 @@ describe('Login', () => {
       fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'bad_password' } });
       await userEvent.click(
         screen.getByRole('button', {
-          name: /login/i,
+          name: /sign in/i,
         }),
       );
       await waitFor(() => {
@@ -197,11 +197,11 @@ describe('Login', () => {
       fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'bad_password' } });
       await userEvent.click(
         screen.getByRole('button', {
-          name: /login/i,
+          name: /sign in/i,
         }),
       );
       await waitFor(() => {
-        expect(showSnackbar).toHaveBeenCalledWith('error', 'Login failed :(');
+        expect(showSnackbar).toHaveBeenCalledWith('error', 'Sign-in failed.');
       });
     } finally {
       consoleError.mockRestore();
@@ -218,7 +218,7 @@ describe('Login', () => {
       fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'bad_password' } });
       await userEvent.click(
         screen.getByRole('button', {
-          name: /login/i,
+          name: /sign in/i,
         }),
       );
       await waitFor(() => {
@@ -240,7 +240,7 @@ describe('Login', () => {
       fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'bad_password' } });
       await userEvent.click(
         screen.getByRole('button', {
-          name: /login/i,
+          name: /sign in/i,
         }),
       );
       await waitFor(() => {
@@ -263,7 +263,7 @@ describe('Login', () => {
       fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'bad_password' } });
       await userEvent.click(
         screen.getByRole('button', {
-          name: /login/i,
+          name: /sign in/i,
         }),
       );
       await waitFor(() => {
@@ -289,11 +289,11 @@ describe('Login', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Login',
+        name: 'Sign in',
       }),
     );
     const pendingButton = screen.getByRole('button', {
-      name: 'Logging in...',
+      name: 'Signing in…',
     });
     expect(pendingButton).toBeDisabled();
     fireEvent.click(pendingButton);
@@ -302,16 +302,16 @@ describe('Login', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('button', {
-          name: 'Login',
+          name: 'Sign in',
         }),
       ).toBeEnabled(),
     );
-    expect(showSnackbar).toHaveBeenCalledWith('error', 'Login failed :(');
+    expect(showSnackbar).toHaveBeenCalledWith('error', 'Sign-in failed.');
     consoleError.mockRestore();
   });
   describe.each([
-    { name: 'Forgot Password?', to: '/forgot-password', tabs: 4 },
-    { name: 'Create Account!', to: '/register', tabs: 5 },
+    { name: 'Forgot password?', to: '/forgot-password', tabs: 4 },
+    { name: 'Create account', to: '/register', tabs: 5 },
   ])('navigation to $to ($name)', ({ name, to, tabs }) => {
     test.each(['click', 'keyboard'])(
       '%s follows a real link without submitting',

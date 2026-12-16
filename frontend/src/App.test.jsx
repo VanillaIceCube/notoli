@@ -26,9 +26,6 @@ vi.mock('./components/app-core/AppHeader', () => ({
 vi.mock('./components/app/BoardNavigationDrawer', () => ({
   default: ({ open }) => <div data-testid="drawer">{open ? 'DrawerOpen' : 'DrawerClosed'}</div>,
 }));
-vi.mock('./components/app-core/AppSnackbar', () => ({
-  default: ({ open, message }) => (open ? <div data-testid="snackbar">{message}</div> : null),
-}));
 vi.mock('./pages/authentication/Login', () => ({
   default: ({ showSnackbar }) => (
     <button type="button" onClick={() => showSnackbar('success', 'login ok')}>
@@ -146,7 +143,7 @@ describe('App', () => {
         name: /loginpage/i,
       }),
     );
-    expect(await screen.findByTestId('snackbar')).toHaveTextContent('login ok');
+    expect(await screen.findByRole('alert')).toHaveTextContent('login ok');
   });
   test.each(['/boards/1', '/boards/1/list/2', '/connections/missing'])(
     'shows a missing page without redirecting %s',
@@ -260,7 +257,6 @@ describe('real session route lifecycle', () => {
     vi.doUnmock('./components/app-core/AuthenticatedRoute');
     vi.doUnmock('./components/app-core/AppHeader');
     vi.doUnmock('./components/app/BoardNavigationDrawer');
-    vi.doUnmock('./components/app-core/AppSnackbar');
     vi.doUnmock('./components/app/BoardHomeRedirect');
     vi.doUnmock('./pages/authentication/Login');
     vi.doUnmock('./pages/authentication/Register');
@@ -333,6 +329,8 @@ describe('real session route lifecycle', () => {
 
     enabled = false;
     await userEvent.click(title);
+    // The lazy note route must load before it can redirect to the checklist.
+    await vi.dynamicImportSettled();
     await waitFor(() => {
       expect(window.location.pathname).toBe('/board/1/list/2');
       expect(screen.getByText('Book a campsite')).toBeVisible();
@@ -352,7 +350,7 @@ describe('real session route lifecycle', () => {
     window.history.replaceState({}, '', '/' + page + query);
     render(<SessionApp />);
     const form = await screen.findByRole('form');
-    for (const label of ['Email', 'Password', 'Confirm Password', 'New Password']) {
+    for (const label of ['Email', 'Password', 'Confirm password', 'New password']) {
       const input = screen.queryByLabelText(label, { exact: true });
       if (input)
         fireEvent.change(input, {
@@ -409,7 +407,7 @@ describe('real session route lifecycle', () => {
       });
       await act(async () => pending.resolve(reply(credentials)));
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        page === 'login' ? 'Login failed :(' : 'Unable to access browser session storage.',
+        page === 'login' ? 'Sign-in failed.' : 'Unable to access browser session storage.',
       );
       expect(sessionStorage.getItem('accessToken')).toBeNull();
       expect(window.location.pathname).toBe('/' + page);
@@ -426,11 +424,11 @@ describe('real session route lifecycle', () => {
       await user.type(screen.getByLabelText('Password', { exact: true }), 'password123');
       if (page === 'register') {
         await user.type(screen.getByRole('textbox', { name: /Username/ }), 'Reader');
-        await user.type(screen.getByLabelText('Confirm Password'), 'password123');
+        await user.type(screen.getByLabelText('Confirm password'), 'password123');
       }
       await user.click(
         screen.getByRole('button', {
-          name: page === 'login' ? /^Login$/i : /^(Register|Create account)$/i,
+          name: page === 'login' ? /^Sign in$/i : /^Create account$/i,
         }),
       );
       expect(
@@ -465,7 +463,7 @@ describe('real session route lifecycle', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByRole('textbox', { name: 'Email' }), 'reader@example.com');
     await user.type(screen.getByLabelText('Password', { exact: true }), 'password123');
-    await user.click(screen.getByRole('button', { name: 'Login' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('heading', { name: 'Remembered' })).toBeVisible();
     expect(window.location.pathname).toBe('/board/12');
@@ -488,13 +486,13 @@ describe('real session route lifecycle', () => {
       return defaultFetch(url, ...options);
     });
     render(<SessionApp />);
-    expect(await screen.findByText('Board load failed :(')).toBeVisible();
+    expect(await screen.findByText('Couldn’t load boards.')).toBeVisible();
     expect(list).toHaveBeenCalledTimes(1);
     act(() => {
       window.history.pushState({}, '', '/login');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    expect(await screen.findByRole('heading', { name: 'Login' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
     act(() => {
       window.history.pushState({}, '', '/');
       window.dispatchEvent(new PopStateEvent('popstate'));
@@ -510,9 +508,9 @@ describe('real session route lifecycle', () => {
     render(<SessionApp />);
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText('user profile'));
-    await user.click(screen.getByText('Logout'));
-    expect(await screen.findByRole('heading', { name: 'Login' })).toBeVisible();
-    expect(await screen.findByText('Logout Successful :)')).toBeVisible();
+    await user.click(screen.getByText('Sign out'));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+    expect(await screen.findByText('Signed out.')).toBeVisible();
     expect(sessionStorage.getItem('pendingSnackbar')).toBeNull();
   });
 
@@ -523,8 +521,8 @@ describe('real session route lifecycle', () => {
     expect(await screen.findByLabelText('user profile')).toBeVisible();
     const { apiFetch } = await import('./services/http/requestClient');
     await act(() => apiFetch('/api/expired/'));
-    expect(await screen.findByRole('heading', { name: 'Login' })).toBeVisible();
-    expect(await screen.findByText('Your session expired. Please log in again.')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+    expect(await screen.findByText('Your session expired. Please sign in again.')).toBeVisible();
   });
 
   test('keeps a consent link in place while discovery is pending or unavailable', async () => {
@@ -554,7 +552,7 @@ describe('real session route lifecycle', () => {
     mcpEnabled = false;
     window.history.replaceState({}, '', '/connections/authorize?client_id=reader');
     render(<SessionApp />);
-    expect(await screen.findByRole('heading', { name: 'Login' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
     expect(screen.queryByText('Connect to Notoli')).not.toBeInTheDocument();
     expect(fetch.mock.calls.some(([url]) => url.includes('/auth/mcp/'))).toBe(false);
     expect(window.location.pathname).toBe('/login');
@@ -571,7 +569,7 @@ describe('real session route lifecycle', () => {
     await user.type(await screen.findByRole('textbox', { name: 'Email' }), 'reader@example.com');
     expect(new URLSearchParams(window.location.search).get('next')).toBe(pending);
     await user.type(screen.getByLabelText('Password', { exact: true }), 'password123');
-    await user.click(screen.getByRole('button', { name: 'Login' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Connect to Notoli')).toBeVisible();
     expect(`${window.location.pathname}${window.location.search}`).toBe(pending);
     expect(await screen.findByText('Signed in as Reader')).toBeVisible();

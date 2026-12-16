@@ -28,7 +28,7 @@ describe('AppHeader', () => {
     await user.click(screen.getByLabelText('user profile'));
     expect(screen.getByRole('menu')).toBeInTheDocument();
     await user.keyboard('{End}');
-    expect(screen.getByRole('menuitem', { name: 'Logout' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe('AppHeader', () => {
     renderWithProviders(<AppHeader appBarHeader="Board" setDrawerOpen={setDrawerOpen} />);
     await userEvent.click(screen.getByLabelText('user profile'));
     expect(screen.getByRole('menu')).toBeInTheDocument();
-    expect(screen.getByText('Logout')).toBeInTheDocument();
+    expect(screen.getByText('Sign out')).toBeInTheDocument();
     expect(screen.getByText('judea')).toBeInTheDocument();
     expect(screen.getByText('judea@example.com')).toBeInTheDocument();
   });
@@ -153,7 +153,7 @@ describe('AppHeader', () => {
     await userEvent.click(screen.getByLabelText('user profile'));
     await userEvent.click(
       screen.getByRole('menuitem', {
-        name: /logout/i,
+        name: /sign out/i,
       }),
     );
     expect(sessionStorage.getItem('accessToken')).toBeNull();
@@ -162,7 +162,7 @@ describe('AppHeader', () => {
     expect(sessionStorage.getItem('email')).toBeNull();
     expect(JSON.parse(sessionStorage.getItem('pendingSnackbar'))).toEqual({
       severity: 'success',
-      message: 'Logout Successful :)',
+      message: 'Signed out.',
     });
     expect(mockNavigate).toHaveBeenCalledWith('/login', {
       replace: true,

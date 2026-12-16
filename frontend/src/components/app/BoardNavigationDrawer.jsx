@@ -77,11 +77,7 @@ export default function BoardNavigationDrawer({
   const onAdd = async () => {
     if (!newBoardName.trim()) return;
     if (!getSessionSnapshot().accessToken) {
-      const message = 'Authentication required.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError('Authentication required.');
       return;
     }
     if (!isCurrentSession()) return;
@@ -96,16 +92,10 @@ export default function BoardNavigationDrawer({
 
       setIsAdding(false);
       setNewBoardName('');
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('success', `Board "${created.name}" created!`);
-      }
+      showSnackbar?.('success', `Board "${created.name}" created!`);
     } catch (err) {
       if (!isCurrentSession()) return;
-      const message = err?.message || err?.toString() || 'Unable to create board.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError(err?.message || err?.toString() || 'Unable to create board.');
     }
   };
 
@@ -160,11 +150,7 @@ export default function BoardNavigationDrawer({
   const onEdit = async () => {
     if (!editBoardName.trim()) return;
     if (!getSessionSnapshot().accessToken) {
-      const message = 'Authentication required.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError('Authentication required.');
       return;
     }
     if (!isCurrentSession()) return;
@@ -176,16 +162,10 @@ export default function BoardNavigationDrawer({
       updateBoards((prev) => prev.map((board) => (board.id === updated.id ? updated : board)));
 
       closeEdit();
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('success', `Board renamed to "${updated.name}".`);
-      }
+      showSnackbar?.('success', `Board renamed to "${updated.name}".`);
     } catch (err) {
       if (!isCurrentSession()) return;
-      const message = err?.message || err?.toString() || 'Unable to update board.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError(err?.message || err?.toString() || 'Unable to update board.');
     }
   };
 
@@ -218,11 +198,7 @@ export default function BoardNavigationDrawer({
   // Remove board
   const onDelete = async (id) => {
     if (!getSessionSnapshot().accessToken) {
-      const message = 'Authentication required.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError('Authentication required.');
       handleTripleDotClose();
       return;
     }
@@ -234,19 +210,13 @@ export default function BoardNavigationDrawer({
       if (!isCurrentSession()) return;
 
       updateBoards((prev) => prev.filter((board) => board.id !== id));
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('success', 'Board deleted.');
-      }
+      showSnackbar?.('success', 'Board deleted.');
       if (String(id) === String(boardId)) {
         navigate('/');
       }
     } catch (err) {
       if (!isCurrentSession()) return;
-      const message = err?.message || err?.toString() || 'Unable to delete board.';
-      setError(message);
-      if (typeof showSnackbar === 'function') {
-        showSnackbar('error', message);
-      }
+      setError(err?.message || err?.toString() || 'Unable to delete board.');
     } finally {
       handleTripleDotClose();
     }

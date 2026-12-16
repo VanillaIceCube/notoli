@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import ListTasksPage from './ListTasksPage';
 import { taskFixtures, boardFixtures } from '../../test-helpers/fixtures';
 import { collectRowStartPixels } from '../../test-helpers/layout';
@@ -118,11 +118,8 @@ describe('ListTasksPage', () => {
   });
   test('activating a loaded list updates the header without fetching its data again', async () => {
     const setAppBarHeader = vi.fn();
-    const { rerender } = render(
+    const { rerender } = renderWithProviders(
       <ListTasksPage active={false} setAppBarHeader={setAppBarHeader} />,
-      {
-        wrapper: MemoryRouter,
-      },
     );
 
     await screen.findByText('test_task_01');
@@ -310,6 +307,7 @@ describe('ListTasksPage', () => {
     await waitFor(() => {
       expect(deleteTask).toHaveBeenCalledWith(101);
     });
+    expect(await screen.findByText('Task deleted.')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByText('test_task_01')).not.toBeInTheDocument();
     });
@@ -353,9 +351,7 @@ describe('ListTasksPage', () => {
 
   test('a title tap uses the saved switch immediately while the checklist refreshes', async () => {
     const setAppBarHeader = vi.fn();
-    const { rerender } = render(<ListTasksPage setAppBarHeader={setAppBarHeader} />, {
-      wrapper: MemoryRouter,
-    });
+    const { rerender } = renderWithProviders(<ListTasksPage setAppBarHeader={setAppBarHeader} />);
     await screen.findByText('test_task_01');
     const refreshing = createDeferred();
     fetchSettings.mockReturnValueOnce(refreshing.promise);

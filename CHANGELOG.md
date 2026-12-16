@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Notoli confirms when you hide or delete a list, delete a task, or change board access. Board errors appear once in the drawer.
 - If removing a collaborator fails, retry from their row without losing your invitation draft.
 - Boards, lists and notes show ruled loading rows. Failed title and comment edits can be retried beside the draft. Sharing keeps roles beside names, and account forms use inset fields with consistent underlines.
 - The board selector stays the same width while editing. Empty and new rows have margin icons, and list numbers stay visible when renaming.

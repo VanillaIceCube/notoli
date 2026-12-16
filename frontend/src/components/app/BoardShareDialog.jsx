@@ -1,3 +1,4 @@
+import { useSnackbar } from '../app-core/AppSnackbar';
 import RequestStatus from '../app-core/RequestStatus';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import { useMemo, useState } from 'react';
@@ -80,6 +81,7 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
   const collaborators = useMemo(() => board?.collaborators_details || [], [board]);
   const { username: currentUsername, email: currentEmail } = useSession();
   const isCurrentSession = useSessionGuard();
+  const { showSnackbar } = useSnackbar();
   const isOwner = Boolean(
     owner &&
     ((currentUsername && owner.username === currentUsername) ||
@@ -99,19 +101,15 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
     if (busy || !isCurrentSession() || !trimmed || !board || !isOwner) return;
 
     if (error?.duplicate) return;
-    const duplicate = collaborators.find(
-      (collaborator) =>
-        collaborator.username?.toLowerCase() === trimmed.toLowerCase() ||
-        collaborator.email?.toLowerCase() === trimmed.toLowerCase(),
-    );
+    const matchesIdentifier = (user) =>
+      user.username?.toLowerCase() === trimmed.toLowerCase() ||
+      user.email?.toLowerCase() === trimmed.toLowerCase();
+    const duplicate = collaborators.find(matchesIdentifier);
     if (duplicate) {
       setError({ message: `${userLabel(duplicate)} already has access.`, duplicate: true });
       return;
     }
-    if (
-      owner?.username?.toLowerCase() === trimmed.toLowerCase() ||
-      owner?.email?.toLowerCase() === trimmed.toLowerCase()
-    ) {
+    if (matchesIdentifier(owner)) {
       showError('The board owner already has access.');
       return;
     }
@@ -123,6 +121,8 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
       if (!isCurrentSession()) return;
       onBoardUpdated(updated);
       setIdentifier('');
+      const added = updated.collaborators_details.find(matchesIdentifier);
+      showSnackbar('success', `${added ? userLabel(added) : trimmed} now has access.`);
     } catch (err) {
       showError(err.message || 'Unable to add collaborator.', true);
     } finally {
@@ -148,6 +148,7 @@ export default function BoardShareDialog({ open, board, onClose, onExited, onBoa
       if (!isCurrentSession()) return;
       setRemovalErrors((previous) => ({ ...previous, [collaborator.id]: null }));
       onBoardUpdated(updated);
+      showSnackbar('success', `${userLabel(collaborator)}’s access was removed.`);
     } catch (err) {
       if (!isCurrentSession()) return;
       const message =

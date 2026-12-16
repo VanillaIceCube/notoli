@@ -7,6 +7,7 @@ import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { useNavigate, useParams } from 'react-router';
+import { useSnackbar } from '../../components/app-core/AppSnackbar';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell, { BoardRowAction, RowMarker } from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
@@ -36,6 +37,7 @@ export default function BoardListsPage({
   const { boardId } = useParams();
   const { accessToken: token } = useSession();
   const isCurrentSession = useSessionGuard();
+  const { showSnackbar } = useSnackbar();
   const [boardName, setBoardName] = useState('');
   const [boardError, setBoardError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -185,20 +187,26 @@ export default function BoardListsPage({
 
     try {
       await deleteList(id);
+      if (!isCurrentSession()) return;
       setLists((prev) => prev.filter((list) => list.id !== id));
+      showSnackbar('success', 'List deleted.');
     } catch (err) {
-      setError(err.message);
+      if (isCurrentSession()) setError(err.message);
     } finally {
       closeActionMenu();
     }
   };
 
   const hideList = async () => {
+    if (!token || !isCurrentSession()) return;
     const id = selectedList.id;
+    setError(null);
     closeActionMenu();
     try {
       await saveVisibility('list', id, false);
-      if (isCurrentSession()) setLists((previous) => previous.filter((list) => list.id !== id));
+      if (!isCurrentSession()) return;
+      setLists((previous) => previous.filter((list) => list.id !== id));
+      showSnackbar('success', 'List hidden. Restore it in Settings.');
     } catch {
       if (isCurrentSession()) setError('Couldn’t hide this list. Try again.');
     }

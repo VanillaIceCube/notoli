@@ -63,6 +63,7 @@ describe('BoardShareDialog', () => {
         {
           id: 3,
           username: 'newuser',
+          display_name: 'Riley',
           email: 'new@example.com',
         },
       ],
@@ -84,6 +85,7 @@ describe('BoardShareDialog', () => {
       });
     });
     expect(onBoardUpdated).toHaveBeenCalledWith(updatedBoard);
+    expect(await screen.findByText('Riley now has access.')).toBeInTheDocument();
     expect(screen.getByLabelText('Username or email address')).toHaveValue('');
   });
   test('retries a failed invitation with the original identifier', async () => {
@@ -151,6 +153,7 @@ describe('BoardShareDialog', () => {
     await waitFor(() => {
       expect(removeBoardCollaborator).toHaveBeenCalledWith(4, 2);
     });
+    expect(await screen.findByText('Collaborator User’s access was removed.')).toBeInTheDocument();
     expect(onBoardUpdated).toHaveBeenCalledWith(updatedBoard);
   });
   test('retries removal on the affected row without losing the invitation draft', async () => {
@@ -180,7 +183,8 @@ describe('BoardShareDialog', () => {
       [4, 2],
     ]);
     expect(onBoardUpdated).toHaveBeenCalledWith(updated);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Couldn’t remove Collaborator User.')).not.toBeInTheDocument();
+    expect(screen.getByText('Collaborator User’s access was removed.')).toBeInTheDocument();
     expect(invite).toHaveValue('Riley');
   });
 

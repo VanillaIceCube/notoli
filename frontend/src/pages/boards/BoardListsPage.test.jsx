@@ -13,6 +13,7 @@ import {
   deleteList,
   fetchLists as fetchListsApi,
   fetchBoard as fetchBoardApi,
+  saveVisibility,
   updateList,
 } from '../../services/boards/notoliApiClient';
 const { mockNavigate, mockUseParams } = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ vi.mock('../../services/boards/notoliApiClient', () => ({
   fetchLists: vi.fn(),
   fetchBoard: vi.fn(),
   reorderLists: vi.fn(),
+  saveVisibility: vi.fn(),
   updateList: vi.fn(),
 }));
 async function renderLists() {
@@ -268,6 +270,16 @@ describe('BoardListsPage', () => {
     await userEvent.type(input, '{Escape}');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
+  test('hiding a list explains how to restore it', async () => {
+    await renderLists();
+    await userEvent.click(screen.getByRole('button', { name: /list actions for test_list_01/i }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hide' }));
+
+    expect(await screen.findByText('List hidden. Restore it in Settings.')).toBeInTheDocument();
+    expect(saveVisibility).toHaveBeenCalledWith('list', 10, false);
+    expect(screen.queryByText('test_list_01')).not.toBeInTheDocument();
+    expect(deleteList).not.toHaveBeenCalled();
+  });
   test('when delete is confirmed, it removes the item', async () => {
     deleteList.mockResolvedValueOnce(undefined);
     await renderLists();
@@ -284,6 +296,7 @@ describe('BoardListsPage', () => {
     await waitFor(() => {
       expect(deleteList).toHaveBeenCalledWith(10);
     });
+    expect(await screen.findByText('List deleted.')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByText('test_list_01')).not.toBeInTheDocument();
     });

@@ -482,7 +482,7 @@ describe('BoardNavigationDrawer', () => {
       }),
     ).not.toBeInTheDocument();
   });
-  test('when creating a board fails with a custom backend error, it shows snackbar and drawer error', async () => {
+  test('when creating a board fails, it shows the error only in the drawer', async () => {
     const showSnackbar = vi.fn();
     createBoard.mockRejectedValueOnce(new Error('Board limit reached.'));
     await renderDrawer({
@@ -496,10 +496,8 @@ describe('BoardNavigationDrawer', () => {
     );
     const input = screen.getByPlaceholderText('New Board Name...');
     await userEvent.type(input, 'New Board{enter}');
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('error', 'Board limit reached.');
-    });
     expect(await screen.findByText('Board limit reached.')).toBeInTheDocument();
+    expect(showSnackbar).not.toHaveBeenCalled();
   });
   test('when creating a board succeeds, it notifies via snackbar', async () => {
     const showSnackbar = vi.fn();
@@ -522,7 +520,7 @@ describe('BoardNavigationDrawer', () => {
       expect(showSnackbar).toHaveBeenCalledWith('success', 'Board "Fresh Board" created!');
     });
   });
-  test('when renaming a board fails with a custom backend error, it shows snackbar', async () => {
+  test('when renaming a board fails, it shows the error only in the drawer', async () => {
     const showSnackbar = vi.fn();
     updateBoard.mockRejectedValueOnce(new Error('Only the owner can rename this board.'));
     await renderDrawer({
@@ -538,9 +536,8 @@ describe('BoardNavigationDrawer', () => {
     const input = screen.getByRole('textbox');
     await userEvent.clear(input);
     await userEvent.type(input, 'Renamed Board{enter}');
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('error', 'Only the owner can rename this board.');
-    });
+    expect(await screen.findByText('Only the owner can rename this board.')).toBeInTheDocument();
+    expect(showSnackbar).not.toHaveBeenCalled();
   });
   test('when renaming a board succeeds, it notifies via snackbar', async () => {
     const showSnackbar = vi.fn();
@@ -565,7 +562,7 @@ describe('BoardNavigationDrawer', () => {
       expect(showSnackbar).toHaveBeenCalledWith('success', 'Board renamed to "Renamed Board".');
     });
   });
-  test('when removing a board fails with a custom backend error, it shows snackbar', async () => {
+  test('when removing a board fails, it shows the error only in the drawer', async () => {
     const showSnackbar = vi.fn();
     deleteBoard.mockRejectedValueOnce(new Error('Cannot delete primary board.'));
     await renderDrawer({
@@ -578,9 +575,8 @@ describe('BoardNavigationDrawer', () => {
         name: /remove/i,
       }),
     );
-    await waitFor(() => {
-      expect(showSnackbar).toHaveBeenCalledWith('error', 'Cannot delete primary board.');
-    });
+    expect(await screen.findByText('Cannot delete primary board.')).toBeInTheDocument();
+    expect(showSnackbar).not.toHaveBeenCalled();
   });
   test('when the active board is removed, it redirects to root route and notifies via snackbar', async () => {
     const showSnackbar = vi.fn();
@@ -630,7 +626,8 @@ describe('BoardNavigationDrawer', () => {
     // Trigger onAdd via enter or button
     await userEvent.keyboard('{enter}');
     expect(createBoard).not.toHaveBeenCalled();
-    expect(showSnackbar).toHaveBeenCalledWith('error', 'Authentication required.');
+    expect(await screen.findByText('Authentication required.')).toBeInTheDocument();
+    expect(showSnackbar).not.toHaveBeenCalled();
   });
   test('a late board list response cannot replace the new account board label', async () => {
     const pending = createDeferred();

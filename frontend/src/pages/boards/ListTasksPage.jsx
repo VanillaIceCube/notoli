@@ -7,6 +7,7 @@ import MoreVert from '@mui/icons-material/MoreVert';
 import { Link, useLocation, useParams } from 'react-router';
 import { taskPath } from '../../utils/navigation';
 import { isClosed } from '../../utils/taskStatus';
+import { useSnackbar } from '../../components/app-core/AppSnackbar';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell, { BoardRowAction, RowMarker } from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
@@ -45,6 +46,7 @@ export default function ListTasksPage({
   const location = useLocation();
   const { accessToken: token } = useSession();
   const isCurrentSession = useSessionGuard();
+  const { showSnackbar } = useSnackbar();
   const { board, roster, refresh } = useBoardDetails(boardId);
   const boardName = board?.name || location.state?.boardName || '';
   const [listName, setListName] = useState(location.state?.listName || '');
@@ -220,9 +222,11 @@ export default function ListTasksPage({
 
     try {
       await deleteTask(id);
+      if (!isCurrentSession()) return;
       setTasks((prev) => prev.filter((task) => task.id !== id));
+      showSnackbar('success', 'Task deleted.');
     } catch (err) {
-      setError(err.message);
+      if (isCurrentSession()) setError(err.message);
     } finally {
       closeActionMenu();
     }

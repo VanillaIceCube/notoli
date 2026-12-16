@@ -1,7 +1,12 @@
-# Reviewed multi-platform Python image; uv installs the committed dependency lock.
+# Shared reviewed Python base; uv installs the locked project environment.
 FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
 WORKDIR /backend
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/opt/venv/bin:$PATH" \
+    DJANGO_SETTINGS_MODULE=config.settings \
+    PYTHONUNBUFFERED=1
 
 # Reviewed PyPI wheels for every platform in the pinned base image (2026-11-15).
 # https://pypi.org/pypi/uv/0.13.8/json — amd64, arm/v7, arm64/v8, 386, ppc64le.
@@ -16,12 +21,6 @@ RUN printf '%s\n' 'uv==0.13.8 \
     | python -m pip --isolated install --disable-pip-version-check \
       --no-cache-dir --force-reinstall --no-deps --only-binary=:all: \
       --require-hashes --index-url https://pypi.org/simple --requirement /dev/stdin
-ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
-    UV_PYTHON_DOWNLOADS=never \
-    PATH="/opt/venv/bin:$PATH" \
-    DJANGO_SETTINGS_MODULE=config.settings \
-    PYTHONUNBUFFERED=1
-
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-cache --no-dev
 

@@ -10,6 +10,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- On phones, Connected Apps shows Revoke below the client ID so long app names have the full row.
+- Links on sign-in and account forms have a larger tap area.
 - Settings and Send feedback use the same header spacing and icon treatment.
 - Notoli confirms when you hide or delete a list, delete a task, or change board access. Board errors appear once in the drawer.
 - If removing a collaborator fails, retry from their row without losing your invitation draft.
@@ -21,6 +23,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Opening Connected Apps from a list clears the board name from the header and updates the browser tab.
 - The Notoli logo and name align vertically in the board header and on account forms.
 - Screen readers can find board and sharing confirmations while the drawer or dialog stays open. Keyboard users can dismiss each message without closing the panel.
 - Long list names wrap on phones. Retry a failed board or list load in place without losing the rows already on screen.

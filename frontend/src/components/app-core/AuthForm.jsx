@@ -20,7 +20,12 @@ export function AuthField(props) {
 
 export function AuthLink({ to, children }) {
   return (
-    <Link component={RouterLink} to={to} underline="always" sx={{ color: 'inherit' }}>
+    <Link
+      component={RouterLink}
+      to={to}
+      underline="always"
+      sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'inherit' }}
+    >
       {children}
     </Link>
   );

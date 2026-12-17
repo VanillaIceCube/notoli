@@ -17,6 +17,13 @@ import {
 } from '../../services/connections/connectionsClient';
 
 function ConnectionSurface({ title, backLabel, children }) {
+  useEffect(() => {
+    document.title = `Notoli - ${title}`;
+    return () => {
+      document.title = 'Notoli';
+    };
+  }, [title]);
+
   return (
     <Stack
       component="main"

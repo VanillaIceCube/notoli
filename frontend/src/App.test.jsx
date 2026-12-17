@@ -311,6 +311,28 @@ describe('real session route lifecycle', () => {
     vi.restoreAllMocks();
   });
 
+  test('opening Connected Apps from a list clears the board header and list title', async () => {
+    const { startSession } = await import('./services/authentication/sessionState');
+    startSession(credentials);
+    window.history.replaceState({}, '', '/board/1/list/2');
+    const defaultFetch = fetch.getMockImplementation();
+    fetch.mockImplementation(async (url, options) => {
+      if (url.endsWith('/api/boards/1/')) return reply({ id: 1, name: 'Campout' });
+      if (url.endsWith('/api/lists/2/')) return reply({ id: 2, name: 'At the lake' });
+      if (url.endsWith('/auth/mcp/connections/')) return reply({ applications: [] });
+      return defaultFetch(url, options);
+    });
+    render(<SessionApp />);
+    await waitFor(() => expect(document.title).toBe('Notoli - Campout - At the lake'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'user profile' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Connected Apps' }));
+
+    expect(await screen.findByRole('heading', { name: 'Connected Apps' })).toBeVisible();
+    expect(screen.getByRole('banner')).toHaveTextContent('notoli');
+    expect(document.title).toBe('Notoli - Connected Apps');
+  });
+
   test('a disabled note redirects to a checklist with the latest preference', async () => {
     const { startSession } = await import('./services/authentication/sessionState');
     startSession(credentials);

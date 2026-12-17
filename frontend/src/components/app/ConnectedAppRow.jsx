@@ -54,7 +54,6 @@ export default function ConnectedAppRow({ name, clientId, disabled, onRevoke }) 
           gridArea: { sm: '1 / 2' },
           minHeight: 44,
           color: 'error.dark',
-          textTransform: 'none',
         }}
       >
         Revoke

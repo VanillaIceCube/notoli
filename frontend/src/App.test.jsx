@@ -283,26 +283,26 @@ describe('real session route lifecycle', () => {
     window.history.replaceState({}, '', '/login');
     vi.stubGlobal(
       'fetch',
-      vi.fn((url) => {
+      vi.fn(async (url) => {
         if (url.endsWith('/.well-known/oauth-protected-resource/mcp')) {
-          return Promise.resolve(
-            mcpEnabled ? reply({ resource: 'http://localhost:8000/mcp' }) : reply({}, 404),
-          );
+          return mcpEnabled ? reply({ resource: 'http://localhost:8000/mcp' }) : reply({}, 404);
         }
-        if (url.includes('/auth/login/') || url.includes('/auth/register/'))
-          return Promise.resolve(reply(credentials));
-        if (url.includes('/auth/mcp/authorize/'))
-          return Promise.resolve(
-            reply({
-              ticket: 'ticket',
-              application: { name: 'Reader app', client_id: 'client' },
-              user: { username: 'Reader' },
-              permissions: [],
-            }),
-          );
-        if (url.includes('/api/expired/')) return Promise.resolve(reply({}, 401));
-        if (url.includes('/diary/')) return Promise.resolve(reply({ meals: [], totals: [] }));
-        return Promise.resolve(reply([]));
+        if (url.includes('/auth/login/') || url.includes('/auth/register/')) {
+          return reply(credentials);
+        }
+        if (url.includes('/auth/mcp/authorize/')) {
+          return reply({
+            ticket: 'ticket',
+            application: { name: 'Reader app', client_id: 'client' },
+            user: { username: 'Reader' },
+            permissions: [],
+          });
+        }
+        if (url.endsWith('/auth/mcp/connections/')) return reply({ applications: [] });
+        if (url.endsWith('/api/boards/1/')) return reply({ id: 1, name: 'Campout' });
+        if (url.endsWith('/api/lists/2/')) return reply({ id: 2, name: 'At the lake' });
+        if (url.includes('/api/expired/')) return reply({}, 401);
+        return reply([]);
       }),
     );
   });
@@ -315,13 +315,6 @@ describe('real session route lifecycle', () => {
     const { startSession } = await import('./services/authentication/sessionState');
     startSession(credentials);
     window.history.replaceState({}, '', '/board/1/list/2');
-    const defaultFetch = fetch.getMockImplementation();
-    fetch.mockImplementation(async (url, options) => {
-      if (url.endsWith('/api/boards/1/')) return reply({ id: 1, name: 'Campout' });
-      if (url.endsWith('/api/lists/2/')) return reply({ id: 2, name: 'At the lake' });
-      if (url.endsWith('/auth/mcp/connections/')) return reply({ applications: [] });
-      return defaultFetch(url, options);
-    });
     render(<SessionApp />);
     await waitFor(() => expect(document.title).toBe('Notoli - Campout - At the lake'));
 
@@ -341,8 +334,6 @@ describe('real session route lifecycle', () => {
     const defaultFetch = fetch.getMockImplementation();
     fetch.mockImplementation(async (url, options) => {
       if (url.endsWith('/api/settings/')) return reply({ descriptive_task_modal: enabled });
-      if (url.endsWith('/api/boards/1/')) return reply({ id: 1, name: 'Campout' });
-      if (url.endsWith('/api/lists/2/')) return reply({ id: 2, name: 'At the lake' });
       if (url.includes('/api/tasks/?list=2')) return reply([{ id: 3, text: 'Book a campsite' }]);
       return defaultFetch(url, options);
     });

@@ -21,8 +21,10 @@ export default defineConfig(({ mode }) => ({
             '@testing-library/react',
             '@testing-library/user-event',
             '@mui/icons-material/ArrowBack',
+            '@mui/icons-material/ArrowBackRounded',
             '@mui/icons-material/ChatBubbleOutlineOutlined',
             '@mui/icons-material/LinkOffOutlined',
+            '@mui/icons-material/Refresh',
           ],
         }
       : undefined,
@@ -80,6 +82,7 @@ export default defineConfig(({ mode }) => ({
       projects: undefined,
       include: [
         'src/components/app/BoardNavigationDrawer.test.jsx',
+        'src/components/boards/BoardPageShell.test.jsx',
         'src/components/app-core/Calendar.test.jsx',
         'src/components/app-core/FeedbackEntry.test.jsx',
         'src/pages/connections/Connections.test.jsx',

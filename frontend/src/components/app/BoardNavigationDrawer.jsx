@@ -51,7 +51,6 @@ export default function BoardNavigationDrawer({
   drawerGestureRef,
 }) {
   const { showSnackbar, hideSnackbar, snackbar } = useSnackbarState();
-  const [lastIssue, setLastIssue] = useState(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const boardId = matchBoardPath(pathname)?.params.boardId;
@@ -395,11 +394,7 @@ export default function BoardNavigationDrawer({
         {token && (
           <NavigationDrawerFooter
             onOpenSettings={onOpenSettings}
-            lastIssue={lastIssue}
-            onPosted={(url) => {
-              setLastIssue(url);
-              setDrawerOpen(false);
-            }}
+            onPosted={() => setDrawerOpen(false)}
           />
         )}
       </Box>

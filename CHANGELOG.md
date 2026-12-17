@@ -8,8 +8,13 @@ All notable changes to this project are documented in this file.
 
 - AppSnackbar accepts an optional action button, such as Undo.
 
+### Fixed
+
+- Add list and Add task now have equal space above and below the text on desktop and mobile, with the same tap areas.
+
 ### Changed
 
+- The notebook grows or shrinks when moving between boards, lists and notes. With reduced motion enabled, it resizes immediately.
 - Obi-Wan receives the vulnerability and malware results when reviewing Dependabot lockfile updates.
 - On phones, Connected Apps shows Revoke below the client ID so long app names have the full row.
 - Links on sign-in and account forms have a larger tap area.

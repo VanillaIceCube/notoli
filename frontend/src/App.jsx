@@ -27,6 +27,29 @@ const OAuthConsent = lazy(() =>
   import('./pages/connections/Connections').then((module) => ({ default: module.OAuthConsent })),
 );
 
+function usePaperResize() {
+  const previousHeightRef = useRef(0);
+  // Only the visible route owns this ref. Capture its height just before it leaves.
+  return useCallback((paper) => {
+    const from = previousHeightRef.current;
+    if (from && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const to = paper.getBoundingClientRect().height;
+      if (to && from !== to) {
+        paper.animate(
+          [
+            { height: `${from}px`, overflow: 'clip' },
+            { height: `${to}px`, overflow: 'clip' },
+          ],
+          { duration: 260, easing: 'cubic-bezier(0.2, 0, 0.2, 1)' },
+        );
+      }
+    }
+    return () => {
+      previousHeightRef.current = paper.getBoundingClientRect().height;
+    };
+  }, []);
+}
+
 function BoardRoutes({
   setAppBarHeader,
   settingsUpdate,
@@ -38,6 +61,7 @@ function BoardRoutes({
   const currentSignature = `${location.pathname}${location.search}${location.hash}`;
   // Keep the current page visible until the next one is ready.
   const [routeSlots, setRouteSlots] = useState([{ signature: currentSignature, location }]);
+  const paperRef = usePaperResize();
 
   useEffect(() => {
     setRouteSlots((slots) => {
@@ -72,6 +96,7 @@ function BoardRoutes({
   return routeSlots.map(({ signature, location }, index) => {
     const page = {
       active: index === 0,
+      paperRef: index === 0 ? paperRef : undefined,
       onPageReady: () => handlePageReady(signature),
       setAppBarHeader,
     };

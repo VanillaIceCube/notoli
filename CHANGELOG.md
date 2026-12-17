@@ -8,8 +8,14 @@ All notable changes to this project are documented in this file.
 
 - AppSnackbar accepts an optional action button, such as Undo.
 
+### Fixed
+
+- Add list and Add task now have equal space above and below the text on desktop and mobile, with the same tap areas.
+
 ### Changed
 
+- The notebook grows or shrinks when moving between boards, lists and notes. With reduced motion enabled, it resizes immediately.
+- Obi-Wan receives the vulnerability and malware results when reviewing Dependabot lockfile updates.
 - On phones, Connected Apps shows Revoke below the client ID so long app names have the full row.
 - Links on sign-in and account forms have a larger tap area.
 - Settings and Send feedback use the same header spacing and icon treatment.
@@ -27,6 +33,10 @@ All notable changes to this project are documented in this file.
 - The Notoli logo and name align vertically in the board header and on account forms.
 - Screen readers can find board and sharing confirmations while the drawer or dialog stays open. Keyboard users can dismiss each message without closing the panel.
 - Long list names wrap on phones. Retry a failed board or list load in place without losing the rows already on screen.
+
+### Removed
+
+- The frontend lint tools now resolve `minimatch` 11.0.10 without a temporary npm override.
 
 ## 2026-12-15
 

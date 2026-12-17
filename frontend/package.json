@@ -45,15 +45,12 @@
     "start": "vite",
     "build": "npm run lint:strict && vite build",
     "test": "vitest run",
-    "test:browser": "vitest run --mode phone -t \"phone calendar|phone connections|feedback dialog layout|phone board indicator\"",
+    "test:browser": "vitest run --mode phone -t \"phone calendar|phone connections|feedback dialog layout|phone board\"",
     "lint": "eslint \"src/**/*.{js,jsx}\"",
     "lint:fix": "eslint \"src/**/*.{js,jsx}\" --fix",
     "lint:strict": "eslint \"src/**/*.{js,jsx}\" --max-warnings=0",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test:watch": "vitest"
-  },
-  "overrides": {
-    "minimatch@>=9 <11.0.1": "^11.0.1"
   }
 }

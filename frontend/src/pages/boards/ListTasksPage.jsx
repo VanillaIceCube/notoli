@@ -34,6 +34,7 @@ const formatDocumentTitle = (boardName, listName) =>
 
 export default function ListTasksPage({
   active = true,
+  paperRef,
   gesturesEnabled = true,
   onOpenDrawer,
   drawerGestureRef,
@@ -360,6 +361,7 @@ export default function ListTasksPage({
   return (
     <>
       <BoardPageShell
+        paperRef={paperRef}
         title={isReordering ? 'Reorder Tasks' : listName}
         fallbackTitle="List tasks"
         loading={loading}

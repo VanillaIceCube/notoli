@@ -99,7 +99,7 @@ export default function TaskPage({ settingsUpdate, ...page }) {
   return <TaskNote {...page} listId={listId} />;
 }
 
-function TaskNote({ active, onPageReady, setAppBarHeader, listId }) {
+function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
   const { boardId, taskId } = useParams();
   const { username } = useSession();
   const { board, roster, refresh } = useBoardDetails(boardId);
@@ -201,6 +201,7 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId }) {
     return (
       <BoardPageShell
         title="Note"
+        paperRef={paperRef}
         backToBoard={`/board/${boardId}`}
         error={unavailable === 403 ? 'You do not have access to this note.' : 'Note not found.'}
       />
@@ -219,7 +220,7 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId }) {
   );
   return (
     <Container component="main" maxWidth="sm" sx={{ px: { xs: 1.25, sm: 3 }, pb: 2 }}>
-      <Paper className={styles.paper} variant="notebook">
+      <Paper ref={paperRef} className={styles.paper} variant="notebook">
         {refreshFailed && (
           <Alert severity={task ? 'warning' : 'error'}>
             Could not refresh this note. Retrying…

@@ -48,10 +48,10 @@ vi.mock('./components/app/BoardHomeRedirect', () => ({
 vi.mock('./pages/boards/BoardListsPage', async () => {
   const { useNavigate } = await import('react-router');
   return {
-    default: function MockBoardListsPage({ active }) {
+    default: function MockBoardListsPage({ active, paperRef }) {
       const navigate = useNavigate();
       return (
-        <div data-testid={active ? 'active-board-page' : 'hidden-board-page'}>
+        <div ref={paperRef} data-testid={active ? 'active-board-page' : 'hidden-board-page'}>
           <button type="button" onClick={() => navigate('/board/1/list/2')}>
             OpenList
           </button>
@@ -64,7 +64,7 @@ vi.mock('./pages/boards/BoardListsPage', async () => {
 vi.mock('./pages/boards/ListTasksPage', async () => {
   const React = await import('react');
   return {
-    default: function MockListTasksPage({ active, onPageReady }) {
+    default: function MockListTasksPage({ active, onPageReady, paperRef }) {
       React.useEffect(() => {
         globalThis.__notoliListPageReady = onPageReady;
         if (globalThis.__notoliAutoReady) {
@@ -79,7 +79,9 @@ vi.mock('./pages/boards/ListTasksPage', async () => {
         };
       }, [onPageReady]);
       return (
-        <div data-testid={active ? 'active-list-page' : 'hidden-list-page'}>ListTasksPage</div>
+        <div ref={paperRef} data-testid={active ? 'active-list-page' : 'hidden-list-page'}>
+          ListTasksPage
+        </div>
       );
     },
   };
@@ -183,6 +185,38 @@ describe('App', () => {
     expect(await screen.findByTestId('active-list-page')).toBeInTheDocument();
     expect(screen.queryByTestId('active-board-page')).not.toBeInTheDocument();
   });
+  test.each([
+    [240, 430, false],
+    [430, 240, false],
+    [240, 240, false],
+    [240, 430, true],
+  ])(
+    'paper changes from %i to %i after readiness (reduced motion %s)',
+    async (from, to, reduce) => {
+      sessionStorage.setItem('accessToken', 'token');
+      renderApp('/board/1');
+      await userEvent.click(await screen.findByRole('button', { name: 'OpenList' }));
+      const board = screen.getByTestId('active-board-page');
+      const list = screen.getByTestId('hidden-list-page');
+      board.getBoundingClientRect = () => ({ height: from });
+      list.getBoundingClientRect = () => ({ height: to });
+      list.animate = vi.fn();
+      vi.stubGlobal('matchMedia', () => ({ matches: reduce }));
+      act(() => globalThis.__notoliListPageReady());
+      expect(list).toBeVisible();
+      if (reduce || from === to) {
+        expect(list.animate).not.toHaveBeenCalled();
+      } else {
+        expect(list.animate).toHaveBeenCalledExactlyOnceWith(
+          [
+            expect.objectContaining({ height: `${from}px` }),
+            expect.objectContaining({ height: `${to}px` }),
+          ],
+          expect.anything(),
+        );
+      }
+    },
+  );
   test('a loaded page can report readiness without creating a render feedback loop', async () => {
     sessionStorage.setItem('accessToken', 'token');
     globalThis.__notoliAutoReady = true;

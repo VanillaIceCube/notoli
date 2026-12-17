@@ -7,6 +7,7 @@ import PullToRefreshIndicator from '../app-core/PullToRefreshIndicator';
 import RequestStatus from '../app-core/RequestStatus';
 
 export default function BoardPageShell({
+  paperRef,
   title,
   fallbackTitle,
   loading,
@@ -36,7 +37,11 @@ export default function BoardPageShell({
         px: { xs: 1.25, sm: 3 },
       }}
     >
-      <Paper variant="notebook" sx={{ '--margin-x': '50px', p: 1.5, pt: 0 }}>
+      <Paper
+        ref={paperRef}
+        variant="notebook"
+        sx={{ '--margin-x': '50px', px: 1.5, pb: showContent ? 0 : 1.5 }}
+      >
         <PullToRefreshIndicator
           isPulling={isPulling}
           refreshReady={refreshReady}

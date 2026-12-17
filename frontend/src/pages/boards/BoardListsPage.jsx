@@ -26,6 +26,7 @@ import { usePageGestures } from '../../hooks/gestures/usePageGestures';
 
 export default function BoardListsPage({
   active = true,
+  paperRef,
   gesturesEnabled = true,
   onOpenDrawer,
   drawerGestureRef,
@@ -312,6 +313,7 @@ export default function BoardListsPage({
   return (
     <>
       <BoardPageShell
+        paperRef={paperRef}
         title={isReordering ? 'Reorder Lists' : boardName}
         fallbackTitle="Board lists"
         loading={loading}

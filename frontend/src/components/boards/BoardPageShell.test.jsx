@@ -1,7 +1,7 @@
 /* eslint-disable testing-library/no-node-access -- Assert the surrounding paper/wrapper do not add a second displacement. */
 import { screen } from '@testing-library/react';
 
-import BoardPageShell from './BoardPageShell';
+import BoardPageShell, { BoardRowAction } from './BoardPageShell';
 import { renderWithProviders } from '../../test-helpers/utils';
 
 function renderShell(props = {}) {
@@ -15,18 +15,29 @@ function renderShell(props = {}) {
       isRefreshing={false}
       {...props}
     >
-      <div>Rows go here</div>
+      {props.children ?? <div>Rows go here</div>}
     </BoardPageShell>,
   );
 }
 
 describe('BoardPageShell', () => {
+  test.runIf(import.meta.env.MODE === 'phone')(
+    'phone board spacing keeps the full tap target flush with the paper edge',
+    () => {
+      renderShell({ children: <BoardRowAction>Add list</BoardRowAction> });
+      const add = screen.getByRole('button', { name: 'Add list' });
+      const button = add.getBoundingClientRect();
+      const paper = add.closest('.MuiPaper-root').getBoundingClientRect();
+      expect(button.height).toBeGreaterThanOrEqual(48);
+      expect(paper.bottom).toBeCloseTo(button.bottom);
+    },
+  );
   test('the ready indicator takes no layout space', () => {
     renderShell({ isPulling: true, refreshReady: true });
     const indicator = screen.getByTestId('pull-to-refresh-indicator');
     expect(indicator).toHaveStyle({ height: '0px' });
     expect(indicator.parentElement).not.toHaveStyle({ transform: 'translateY(32px)' });
-    expect(indicator.closest('.MuiPaper-root')).toHaveStyle({ paddingBottom: '12px' });
+    expect(indicator.closest('.MuiPaper-root')).toHaveStyle({ paddingBottom: '0px' });
   });
   test('when ready, it renders the title and child content', () => {
     renderShell();

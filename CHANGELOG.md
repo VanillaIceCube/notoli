@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The notebook grows or shrinks when moving between boards, lists and notes. With reduced motion enabled, it resizes immediately.
 - Obi-Wan receives the vulnerability and malware results when reviewing Dependabot lockfile updates.
 - On phones, Connected Apps shows Revoke below the client ID so long app names have the full row.
 - Links on sign-in and account forms have a larger tap area.

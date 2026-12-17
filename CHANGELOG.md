@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The feedback confirmation now uses the app’s colors and keeps View issue within reach on narrow screens.
+- The selection slides between General, Bug and Feature in Send feedback. With reduced motion enabled, it changes immediately.
 - The notebook grows or shrinks when moving between boards, lists and notes. With reduced motion enabled, it resizes immediately.
 - Obi-Wan receives the vulnerability and malware results when reviewing Dependabot lockfile updates.
 - On phones, Connected Apps shows Revoke below the client ID so long app names have the full row.
@@ -36,6 +38,7 @@ All notable changes to this project are documented in this file.
 
 ### Removed
 
+- Reopening Send feedback no longer shows View last issue. View issue remains in the confirmation after posting.
 - The frontend lint tools now resolve `minimatch` 11.0.10 without a temporary npm override.
 
 ## 2026-12-15

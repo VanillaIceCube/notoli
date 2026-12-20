@@ -104,6 +104,11 @@ and save the task and its ordered list membership in one transaction. The
 - Shared board activity notifies other board members about board renames and deletions, list and task changes, task completions, and collaborator changes. Added and removed collaborators also receive a direct notification.
 - Board, list, and task activity notifications are best effort. If a notification write fails, the backend logs the failure and saves the edit. The add and remove collaborator actions save their notifications and the access change in one transaction. Both roll back on failure.
 
+Admin, REST and MCP changes record the first read time and clear it on unread.
+Repeated reads keep the original time. Unrelated edits leave both fields alone.
+There is no historical backfill. An explicit API read with a missing time
+records when the read was requested. Marking unread clears a stray timestamp.
+
 ### Board and list changes
 
 Keep the `updated_at` and `revision` from the board or list you reviewed.

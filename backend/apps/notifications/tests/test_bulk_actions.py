@@ -1,5 +1,6 @@
 """Bulk notification updates and deletion remain recipient-scoped."""
 
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -9,6 +10,15 @@ from .helpers import NotificationFixture
 
 class NotificationBulkActionTests(NotificationFixture, APITestCase):
     def test_mark_all_read_only_updates_request_users_notifications(self):
+        first_read = timezone.now()
+        seen = Notification.objects.create(
+            recipient=self.owner,
+            title="Seen",
+            message="Earlier",
+            is_read=True,
+            read_at=first_read,
+            event_type=Notification.EVENT_TASK_UPDATED,
+        )
         owner_notification = Notification.objects.create(
             recipient=self.owner,
             actor=self.collaborator,
@@ -33,6 +43,10 @@ class NotificationBulkActionTests(NotificationFixture, APITestCase):
         self.assertEqual(response.data, {"updated": 1})
         owner_notification.refresh_from_db()
         outsider_notification.refresh_from_db()
+        seen.refresh_from_db()
+        self.assertEqual(seen.read_at, first_read)
+        self.assertIsNotNone(owner_notification.read_at)
+        self.assertIsNone(outsider_notification.read_at)
         self.assertTrue(owner_notification.is_read)
         self.assertFalse(outsider_notification.is_read)
 

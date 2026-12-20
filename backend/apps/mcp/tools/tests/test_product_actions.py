@@ -490,6 +490,10 @@ class ProductToolTests(TestCase):
         self.assertIsNone(result["next_offset"])
         result = self.call("update_notification", notification_id=own.pk, is_read=True)
         self.assertIsNotNone(result["read_at"])
+        repeated = self.call(
+            "update_notification", notification_id=own.pk, is_read=True
+        )
+        self.assertEqual(repeated["read_at"], result["read_at"])
         self.assertEqual(
             self.call("get_notification", notification_id=own.pk),
             {

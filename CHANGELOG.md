@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Marking a notification read or unread in Django admin now updates its read time just as REST and MCP do.
 - Board and list renames keep your draft if someone else saved first. Remove checks for changes to the board or list and its contents before deleting anything.
 - If another tab or collaborator changes a task, Notoli keeps your draft visible and prevents you from overwriting the newer version.
 - If a task changes while its menu is open, Remove now warns you and refreshes the list without deleting the task.

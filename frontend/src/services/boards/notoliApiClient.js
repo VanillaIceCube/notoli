@@ -54,14 +54,20 @@ export const createBoard = (payload) =>
     getResponseErrorMessage(response, `Unable to create board (HTTP ${response.status})`),
   );
 
-export const updateBoard = (boardId, payload) =>
-  requestData(`/api/boards/${boardId}/`, jsonRequest('PATCH', payload), (response) =>
-    getResponseErrorMessage(response, `Unable to update board (HTTP ${response.status})`),
+export const updateBoard = (boardId, payload, updatedAt) =>
+  requestData(
+    `/api/boards/${boardId}/`,
+    jsonRequest('PATCH', { ...payload, expected_updated_at: updatedAt }),
+    (response) =>
+      getResponseErrorMessage(response, `Unable to update board (HTTP ${response.status})`),
   );
 
-export const deleteBoard = async (boardId) => {
-  await requestNotoli(`/api/boards/${boardId}/`, deleteOptions, (response) =>
-    getResponseErrorMessage(response, `Unable to delete board (HTTP ${response.status})`),
+export const deleteBoard = async (boardId, revision) => {
+  await requestNotoli(
+    `/api/boards/${boardId}/?${new URLSearchParams({ expected_revision: revision })}`,
+    deleteOptions,
+    (response) =>
+      getResponseErrorMessage(response, `Unable to delete board (HTTP ${response.status})`),
   );
 };
 
@@ -82,11 +88,17 @@ export const fetchList = (listId) => requestData(`/api/lists/${listId}/`);
 export const createList = (boardId, payload) =>
   requestData(`/api/lists/?board=${boardId}`, jsonRequest('POST', payload));
 
-export const updateList = (listId, payload) =>
-  requestData(`/api/lists/${listId}/`, jsonRequest('PATCH', payload));
+export const updateList = (listId, payload, updatedAt) =>
+  requestData(
+    `/api/lists/${listId}/`,
+    jsonRequest('PATCH', { ...payload, expected_updated_at: updatedAt }),
+  );
 
-export const deleteList = async (listId) => {
-  await requestNotoli(`/api/lists/${listId}/`, deleteOptions);
+export const deleteList = async (listId, revision) => {
+  await requestNotoli(
+    `/api/lists/${listId}/?${new URLSearchParams({ expected_revision: revision })}`,
+    deleteOptions,
+  );
 };
 
 export const reorderLists = (boardId, orderedIds) =>

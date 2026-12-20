@@ -94,9 +94,23 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
         other = services.create_list(
             self.owner, {"board": self.board, "name": "Proofs", "tasks": [self.task]}
         )
-        services.update_list(self.owner, {"tasks": [self.task]}, other)
-        services.update_list(self.owner, {"tasks": []}, self.list)
-        services.delete_list(self.owner, other)
+        other = services.update_list(
+            self.owner,
+            {"tasks": [self.task]},
+            other,
+            expected_updated_at=other.updated_at,
+            expected_revision=services.removal_revision(other),
+        )
+        services.update_list(
+            self.owner,
+            {"tasks": []},
+            self.list,
+            expected_updated_at=self.list.updated_at,
+            expected_revision=services.removal_revision(self.list),
+        )
+        services.delete_list(
+            self.owner, other, expected_revision=services.removal_revision(other)
+        )
         self.board.collaborators.remove(self.collaborator)
         self.client.force_authenticate(self.owner)
         changes = self.events(kind="history")["results"]

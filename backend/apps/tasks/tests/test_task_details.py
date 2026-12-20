@@ -225,7 +225,12 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         board_url = f"/api/boards/{self.board.pk}/"
         changed = self.client.patch(
             board_url,
-            {"owner": self.collaborator.pk, "collaborators": [self.owner.pk]},
+            {
+                "owner": self.collaborator.pk,
+                "collaborators": [self.owner.pk],
+                "expected_updated_at": self.board.updated_at.isoformat(),
+                "expected_revision": self.client.get(board_url).data["revision"],
+            },
             format="json",
         )
         self.assertEqual(changed.status_code, 200, changed.data)

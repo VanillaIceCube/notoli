@@ -74,11 +74,11 @@ establish authorization.
 | `remove_board_collaborator` | Prepare for signed-in approval: Remove a collaborator by their discovered user ID from a board you own | read + share |
 | `get_board` | Read a board's name and description | read |
 | `create_board` | Create a board owned by you | read + organize |
-| `update_board` | Edit an owned board's name/description | read + organize |
+| `update_board` | Edit an owned board’s name or description. Send the reviewed `updated_at` as `expected_updated_at`. | read + organize |
 | `delete_board` | Prepare for signed-in approval: Permanently delete an owned board and all its lists/tasks | read + delete |
 | `get_list` | Read a list's name, description, and board ID | read |
 | `create_list` | Create a list at the end of an accessible board | read + organize |
-| `update_list` | Edit a list's name/description | read + organize |
+| `update_list` | Edit a list’s name or description. Send the reviewed `updated_at` as `expected_updated_at`. | read + organize |
 | `delete_list` | Prepare for signed-in approval: Remove a list; keep its tasks in the board/other lists | read + delete |
 | `reorder_lists` | Reorder the complete current list ID set in a board | read + organize |
 | `list_board_tasks` | Page through matching board tasks, including tasks in no list | read |

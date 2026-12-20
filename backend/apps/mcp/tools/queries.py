@@ -1,6 +1,7 @@
 """Read-only Notoli queries and authoritative actor-scoped lookups."""
 
 from django.core.exceptions import PermissionDenied
+from django.db.models import Max
 
 from apps.notifications import services as notifications
 from apps.settings import services as account_settings
@@ -222,6 +223,9 @@ def snapshot(user, action, args, selected_ids):
         board_tasks = board_tasks.filter(pk=args["task_id"])
         memberships = memberships.filter(task_id=args["task_id"])
         lists = lists.filter(pk__in=memberships.values("list_id"))
+    if action == "delete_board":
+        # New comments are deleted with their tasks but don't change task.updated_at.
+        board_tasks = board_tasks.annotate(last_activity=Max("activity__id"))
     current.update(
         lists=selected_rows(lists.values()),
         tasks=selected_rows(board_tasks.values()),

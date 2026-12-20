@@ -86,23 +86,19 @@ describe('notoliApiClient', () => {
     });
   });
   test('when updating a board, it patches JSON', async () => {
-    await updateBoard(3, {
-      name: 'Beta',
-    });
+    await updateBoard(3, { name: 'Beta' }, 'timestamp');
     expect(apiFetch).toHaveBeenCalledWith('/api/boards/3/', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        name: 'Beta',
-      }),
+      body: JSON.stringify({ name: 'Beta', expected_updated_at: 'timestamp' }),
     });
   });
   test('when deleting a board, it deletes', async () => {
     apiFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    await expect(deleteBoard(3)).resolves.toBeUndefined();
-    expect(apiFetch).toHaveBeenCalledWith('/api/boards/3/', {
+    await expect(deleteBoard(3, 'original')).resolves.toBeUndefined();
+    expect(apiFetch).toHaveBeenCalledWith('/api/boards/3/?expected_revision=original', {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
@@ -132,22 +128,18 @@ describe('notoliApiClient', () => {
     });
   });
   test('when updating a list, it patches JSON', async () => {
-    await updateList(5, {
-      name: 'Updated',
-    });
+    await updateList(5, { name: 'Updated' }, 'timestamp');
     expect(apiFetch).toHaveBeenCalledWith('/api/lists/5/', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        name: 'Updated',
-      }),
+      body: JSON.stringify({ name: 'Updated', expected_updated_at: 'timestamp' }),
     });
   });
   test('when deleting a list, it deletes', async () => {
-    await deleteList(5);
-    expect(apiFetch).toHaveBeenCalledWith('/api/lists/5/', {
+    await deleteList(5, 'original');
+    expect(apiFetch).toHaveBeenCalledWith('/api/lists/5/?expected_revision=original', {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',

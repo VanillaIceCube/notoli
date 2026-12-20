@@ -34,6 +34,7 @@ class VisibilityPage(ResultMetadata):
 
 
 class BoardSummary(ResultMetadata):
+    updated_at: str
     id: int
     name: str
     description: str

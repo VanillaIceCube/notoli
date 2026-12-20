@@ -91,6 +91,10 @@ Use **Hide** in a board or list menu to remove it from your navigation. In **Set
 
 Board management lives in the right sidebar. Open the Board list, use a board row's action menu, and choose Share. The Share dialog displays the board owner and collaborators. Owners can add collaborators by username/email and remove collaborators; non-owners can view access in read-only mode.
 
+If someone changes a board or list while you rename it, copy your draft before closing it. Reopen **Rename** to review the latest name and apply your changes.
+
+**Remove** works in one click. If the board, list or what you would remove has changed, Notoli refreshes the rows and leaves everything in place. Review the contents before choosing **Remove** again. Removing a list keeps its tasks. Removing a board deletes its tasks.
+
 #### Tasks
 
 By default, tapping a title toggles completion. Note links return to the list or board without opening the note. Turn on **Settings → Views → Descriptive Tasks** to open notes from their titles or shared links and use **Details** during quick add. The checkbox, inline rename and reorder controls work in either mode. Each person on a shared board chooses their own setting.

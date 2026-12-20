@@ -43,7 +43,10 @@ class TaskDomainServiceTests(TestCase):
         )
         for operation in (
             lambda: services.update_list(
-                self.member, {"name": "Denied"}, self.board_list
+                self.member,
+                {"name": "Denied"},
+                self.board_list,
+                expected_updated_at=self.board_list.updated_at,
             ),
             lambda: services.update_task(
                 self.member,
@@ -51,7 +54,11 @@ class TaskDomainServiceTests(TestCase):
                 self.task,
                 expected_updated_at=self.task.updated_at,
             ),
-            lambda: services.delete_list(self.member, self.board_list),
+            lambda: services.delete_list(
+                self.member,
+                self.board_list,
+                expected_revision=services.removal_revision(self.board_list),
+            ),
             lambda: services.delete_task(
                 self.member, self.task, expected_updated_at=self.task.updated_at
             ),
@@ -71,7 +78,12 @@ class TaskDomainServiceTests(TestCase):
         Board.objects.filter(pk=self.board.pk).update(owner=self.member)
         # The in-memory board still claims that the caller is the owner.
         with self.assertRaises(PermissionDenied):
-            services.update_board(self.owner, {"name": "Denied"}, self.board)
+            services.update_board(
+                self.owner,
+                {"name": "Denied"},
+                self.board,
+                expected_updated_at=self.board.updated_at,
+            )
         with self.assertRaises(PermissionDenied):
             services.add_collaborator(self.owner, self.board.pk, self.outsider.username)
         self.assertFalse(self.board.collaborators.filter(pk=self.outsider.pk).exists())
@@ -81,7 +93,12 @@ class TaskDomainServiceTests(TestCase):
         other = services.create_board(self.owner, {"name": "Other"})
         foreign = services.create_task(self.owner, {"board": other, "text": "Foreign"})
         for operation in (
-            lambda: services.update_list(self.owner, {"board": other}, self.board_list),
+            lambda: services.update_list(
+                self.owner,
+                {"board": other},
+                self.board_list,
+                expected_updated_at=self.board_list.updated_at,
+            ),
             lambda: services.update_task(
                 self.owner,
                 {"board": other},
@@ -89,7 +106,10 @@ class TaskDomainServiceTests(TestCase):
                 expected_updated_at=self.task.updated_at,
             ),
             lambda: services.update_list(
-                self.owner, {"tasks": [foreign]}, self.board_list
+                self.owner,
+                {"tasks": [foreign]},
+                self.board_list,
+                expected_updated_at=self.board_list.updated_at,
             ),
             lambda: services.update_task(
                 self.owner,
@@ -120,7 +140,11 @@ class TaskDomainServiceTests(TestCase):
         ):
             with self.assertLogs("apps.tasks.services", level="ERROR"):
                 services.update_list(
-                    self.member, {"name": "Changed", "tasks": [other]}, self.board_list
+                    self.member,
+                    {"name": "Changed", "tasks": [other]},
+                    self.board_list,
+                    expected_updated_at=self.board_list.updated_at,
+                    expected_revision=services.removal_revision(self.board_list),
                 )
         self.board_list.refresh_from_db()
         self.assertEqual(self.board_list.name, "Changed")

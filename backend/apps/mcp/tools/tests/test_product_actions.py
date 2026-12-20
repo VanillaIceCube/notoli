@@ -198,9 +198,14 @@ class ProductToolTests(TestCase):
         self.assertEqual(saved.created_by, self.owner)
         self.assertEqual(
             self.call("get_board", board_id=saved.pk),
-            {key: board[key] for key in ("id", "name", "description")},
+            {key: board[key] for key in ("id", "name", "description", "updated_at")},
         )
-        result = self.call("update_board", board_id=self.board.pk, name="Team")
+        result = self.call(
+            "update_board",
+            board_id=self.board.pk,
+            name="Team",
+            expected_updated_at=self.board.updated_at.isoformat(),
+        )
         self.assertEqual(result["name"], "Team")
         self.assertTrue(
             Notification.objects.filter(
@@ -217,10 +222,17 @@ class ProductToolTests(TestCase):
         self.assertEqual(TaskList.objects.get(pk=new_list["id"]).position, 2)
         self.assertEqual(
             self.call("get_list", list_id=new_list["id"]),
-            {key: new_list[key] for key in ("id", "name", "description", "board_id")},
+            {
+                key: new_list[key]
+                for key in ("id", "name", "description", "board_id", "updated_at")
+            },
         )
         changed = self.call(
-            "update_list", token="member", list_id=new_list["id"], description="Updated"
+            "update_list",
+            token="member",
+            list_id=new_list["id"],
+            description="Updated",
+            expected_updated_at=new_list["updated_at"],
         )
         self.assertEqual(changed["description"], "Updated")
         self.assertTrue(
@@ -232,6 +244,22 @@ class ProductToolTests(TestCase):
             self.call("update_board", board_id=self.board.pk)
         with self.assertRaises(ValueError):
             self.call("update_list", list_id=self.first.pk, name="")
+
+    def test_stale_board_and_list_edits_require_a_fresh_read(self):
+        for kind, row in (("board", self.board), ("list", self.first)):
+            key = {f"{kind}_id": row.pk}
+            version = self.call(f"get_{kind}", **key)["updated_at"]
+            self.call(
+                f"update_{kind}", **key, name="Latest", expected_updated_at=version
+            )
+            count = Notification.objects.count()
+            with self.assertRaisesRegex(ValueError, f"This {kind} changed"):
+                self.call(
+                    f"update_{kind}", **key, name="Draft", expected_updated_at=version
+                )
+            row.refresh_from_db()
+            self.assertEqual(row.name, "Latest")
+            self.assertEqual(Notification.objects.count(), count)
 
     def test_board_mutations_remain_owner_only_and_outsiders_are_denied(self):
         for operation, args in (
@@ -778,6 +806,23 @@ class ProductToolTests(TestCase):
         self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
         self.assertTrue(Board.objects.filter(pk=self.board.pk).exists())
         self.assertFalse(Confirmation.objects.exists())
+
+    def test_board_and_list_approvals_expire_when_their_impact_changes(self):
+        prepared = self.prepare_action()
+        self.approve_action(prepared)
+        self.call(
+            "add_task_comment",
+            token="member",
+            board_id=self.board.pk,
+            task_id=self.tasks[0].pk,
+            body="Please keep this",
+        )
+        self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
+        prepared = self.prepare_action("delete_list", list_id=self.first.pk)
+        self.approve_action(prepared)
+        self.first.tasks.add(self.tasks[2])
+        self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
+        self.assertTrue(self.first.tasks.filter(pk=self.tasks[2].pk).exists())
 
     def test_stale_content_collaborators_memberships_and_payload_cancel_actions(self):
         prepared = self.prepare_action(

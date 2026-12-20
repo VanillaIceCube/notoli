@@ -1,8 +1,8 @@
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 // BoardListsPage loads one board's lists and plugs board-specific CRUD/navigation into board UI.
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
-import { Button, IconButton, Paper, Typography } from '@mui/material';
+import { Alert, Button, IconButton, Paper, Typography } from '@mui/material';
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
@@ -50,7 +50,9 @@ export default function BoardListsPage({
   const [selectedList, setSelectedList] = useState(null);
   const [isAdding, setIsAdding] = useState(false);
   const [newListName, setNewListName] = useState('');
-  const [editingListId, setEditingListId] = useState(null);
+  const conflictId = useId();
+  const [busy, setBusy] = useState(false);
+  const [editingList, setEditingList] = useState(null);
   const [editListName, setEditListName] = useState('');
   const actionMenuOpen = Boolean(actionMenuAnchorEl);
 
@@ -75,14 +77,26 @@ export default function BoardListsPage({
     setLoading(true);
     try {
       const data = await fetchListsApi(boardId);
+      if (!isCurrentSession()) return;
       setLists(data);
+      setEditingList((current) =>
+        current && data.some((row) => row.id === current.id) ? current : null,
+      );
       setLoadError('');
-    } catch {
+    } catch (err) {
+      if (!isCurrentSession()) return;
+      if (err.status === 403 || err.status === 404) {
+        setLists([]);
+        closeEdit();
+        setBoardName('');
+        navigate('/');
+        return;
+      }
       setLoadError('Couldn’t load lists.');
     } finally {
       setLoading(false);
     }
-  }, [token, boardId, isCurrentSession]);
+  }, [token, boardId, isCurrentSession, navigate]);
 
   const fetchBoardName = useCallback(async () => {
     if (!token || !isCurrentSession()) return;
@@ -116,7 +130,7 @@ export default function BoardListsPage({
   };
 
   const closeEdit = () => {
-    setEditingListId(null);
+    setEditingList(null);
     setEditListName('');
   };
 
@@ -153,26 +167,51 @@ export default function BoardListsPage({
   };
 
   const startEditing = () => {
-    setEditingListId(selectedList.id);
+    setEditingList(selectedList);
     setEditListName(selectedList.name);
     closeActionMenu();
   };
 
+  const handleWriteError = async (err, record, renaming) => {
+    if (!isCurrentSession()) return;
+    if (err.status === 409) {
+      if (renaming) setEditingList({ ...record, conflict: true });
+      else showSnackbar('warning', 'This list changed. Review it before deleting.');
+    } else if (err.status === 403 || err.status === 404) {
+      closeEdit();
+      setLists((prev) => prev.filter((item) => item.id !== record.id));
+      showSnackbar('warning', 'This list is no longer available.');
+    } else {
+      setError(err.message);
+      return;
+    }
+    await fetchLists();
+  };
+
   const onEdit = async () => {
+    if (busy || editingList?.conflict) return;
     if (!token || !isCurrentSession()) return;
     if (!editListName.trim()) return;
     setError(null);
 
     try {
-      const updated = await updateList(editingListId, { name: editListName });
+      setBusy(true);
+      const updated = await updateList(
+        editingList.id,
+        { name: editListName },
+        editingList.updated_at,
+      );
+      if (!isCurrentSession()) return;
       setLists((prev) => prev.map((list) => (list.id === updated.id ? updated : list)));
       closeEdit();
     } catch (err) {
-      setError(err.message);
+      await handleWriteError(err, editingList, true);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const editing = isReordering || isAdding || Boolean(editingListId) || actionMenuOpen;
+  const editing = isReordering || isAdding || Boolean(editingList) || actionMenuOpen;
   const gestures = usePageGestures({
     enabled: gesturesEnabled && !editing,
     active,
@@ -182,19 +221,23 @@ export default function BoardListsPage({
     onRefresh: fetchLists,
   });
 
-  const onDelete = async (id) => {
+  const onDelete = async () => {
+    if (busy || !selectedList) return;
+    const { id, revision } = selectedList;
     if (!token || !isCurrentSession()) return;
     setError(null);
 
     try {
-      await deleteList(id);
+      closeActionMenu();
+      setBusy(true);
+      await deleteList(id, revision);
       if (!isCurrentSession()) return;
       setLists((prev) => prev.filter((list) => list.id !== id));
       showSnackbar('success', 'List deleted.');
     } catch (err) {
-      if (isCurrentSession()) setError(err.message);
+      await handleWriteError(err, selectedList, false);
     } finally {
-      closeActionMenu();
+      setBusy(false);
     }
   };
 
@@ -240,15 +283,26 @@ export default function BoardListsPage({
 
   const renderListRow = (list, handleProps, index) => {
     const number = <RowMarker>{String(index + 1).padStart(2, '0')}</RowMarker>;
-    if (editingListId === list.id) {
+    if (editingList?.id === list.id) {
       return (
-        <InlineTextEditor
-          marker={number}
-          value={editListName}
-          onChange={setEditListName}
-          onSubmit={onEdit}
-          onCancel={closeEdit}
-        />
+        <>
+          <InlineTextEditor
+            editLabel="List name"
+            busy={busy && !editingList.conflict}
+            conflictId={editingList.conflict ? conflictId : undefined}
+            marker={number}
+            value={editListName}
+            onChange={setEditListName}
+            onSubmit={onEdit}
+            onCancel={closeEdit}
+          />
+          {editingList.conflict && (
+            <Alert severity="error" id={conflictId}>
+              This list changed while you were editing. Close this draft and reopen it to review the
+              latest changes.
+            </Alert>
+          )}
+        </>
       );
     }
 
@@ -300,6 +354,7 @@ export default function BoardListsPage({
         </Button>
         <IconButton
           size="small"
+          disabled={busy || Boolean(editingList)}
           aria-label={`List actions for ${list.name}`}
           onClick={(event) => openActionMenu(event, list)}
           color="inherit"
@@ -367,7 +422,7 @@ export default function BoardListsPage({
         onClose={closeActionMenu}
         onRename={startEditing}
         onReorder={startReordering}
-        onRemove={() => onDelete(selectedList.id)}
+        onRemove={onDelete}
         onHide={hideList}
         reorderDisabled={lists.length < 2}
       />

@@ -104,7 +104,36 @@ and save the task and its ordered list membership in one transaction. The
 - Shared board activity notifies other board members about board renames and deletions, list and task changes, task completions, and collaborator changes. Added and removed collaborators also receive a direct notification.
 - Board, list, and task activity notifications are best effort. If a notification write fails, the backend logs the failure and saves the edit. The add and remove collaborator actions save their notifications and the access change in one transaction. Both roll back on failure.
 
+Admin, REST and MCP changes record the first read time and clear it on unread.
+Repeated reads keep the original time. Unrelated edits leave both fields alone.
+There is no historical backfill. An explicit API read with a missing time
+records when the read was requested. Marking unread clears a stray timestamp.
+
+### Board and list changes
+
+Keep the `updated_at` and `revision` from the board or list you reviewed.
+For PATCH or PUT, send `expected_updated_at` in the request body. When
+replacing `collaborators` or `tasks`, also send `expected_revision` in the body.
+
+For DELETE, send the opaque `revision` as the `expected_revision` query
+parameter. A list removal checks its memberships and leaves tasks intact.
+A board removal also checks collaborators, hidden lists, tasks outside
+lists and new task activity. These changes can leave `updated_at` unchanged.
+
+Missing or malformed values return 400. A conflict returns 409 after access
+checks. Reload the affected records and wait for the user to act again.
+
 ### Task details
+
+Keep the exact `updated_at` returned when editing starts. Send it as
+`expected_updated_at` in the PATCH or PUT body.
+A missing or invalid timestamp returns 400. A newer task returns 409 after
+the access check. Fetch the current task and review it with the draft before
+retrying.
+
+For DELETE, send the revision shown when the menu opened in the
+`expected_updated_at` query parameter. On 409, reload the task and wait for
+the user to choose Remove again. Never retry the deletion automatically.
 
 Create tasks with a board or list ID and a required title (`text`, up to 255 characters). `description` accepts longer text and clears with an empty string. `priority` accepts `Very Low`, `Low`, `Medium`, `High`, or `Very High`. It defaults to `Medium` and cannot be cleared. `due_date` is a calendar date (`YYYY-MM-DD`) and clears with `null`. Send a member’s user ID as `assignee`, or `null` to unassign. Board details include `eligible_assignees` with IDs and display names. Task reads include the assigned ID, `assignee_name`, and list memberships with IDs and names.
 

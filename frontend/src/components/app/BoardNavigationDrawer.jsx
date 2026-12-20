@@ -4,8 +4,9 @@ import NavigationDrawerFooter from '../app-core/NavigationDrawerFooter';
 import GestureDrawer from '../app-core/GestureDrawer';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import { getSessionSnapshot } from '../../services/authentication/sessionState';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Box,
   List,
   ListItemButton,
@@ -70,7 +71,7 @@ export default function BoardNavigationDrawer({
   useEffect(() => {
     if (!token) {
       setIsAdding(false);
-      setEditingBoardId(null);
+      setEditingBoard(null);
     }
   }, [token]);
 
@@ -138,16 +139,47 @@ export default function BoardNavigationDrawer({
     }
   };
 
-  const [editingBoardId, setEditingBoardId] = useState(null);
+  const conflictId = useId();
+  const [busy, setBusy] = useState(false);
+  const [editingBoard, setEditingBoard] = useState(null);
   const [editBoardName, setEditBoardName] = useState('');
 
+  useEffect(() => {
+    if (editingBoard && !boards.some((board) => board.id === editingBoard.id)) {
+      setEditingBoard(null);
+      setEditBoardName('');
+    }
+  }, [boards, editingBoard]);
+
   const startEditing = () => {
-    setEditingBoardId(selectedBoard.id);
+    setEditingBoard(selectedBoard);
     setEditBoardName(selectedBoard.name);
     handleTripleDotClose();
   };
 
+  const handleWriteError = async (err, record, renaming) => {
+    if (!isCurrentSession()) return;
+    if (err.status === 409) {
+      if (renaming) setEditingBoard({ ...record, conflict: true });
+      else showSnackbar('warning', 'This board changed. Review it before deleting.');
+    } else if (err.status === 403 || err.status === 404) {
+      closeEdit();
+      updateBoards((prev) => prev.filter((item) => item.id !== record.id));
+      if (String(record.id) === boardId) navigate('/');
+      showSnackbar('warning', 'This board is no longer available.');
+    } else {
+      setError(
+        err?.message ||
+          err?.toString() ||
+          (renaming ? 'Unable to update board.' : 'Unable to delete board.'),
+      );
+      return;
+    }
+    await boardList.retry();
+  };
+
   const onEdit = async () => {
+    if (busy || editingBoard?.conflict) return;
     if (!editBoardName.trim()) return;
     if (!getSessionSnapshot().accessToken) {
       setError('Authentication required.');
@@ -157,20 +189,26 @@ export default function BoardNavigationDrawer({
     setError(null);
 
     try {
-      const updated = await updateBoard(editingBoardId, { name: editBoardName });
+      setBusy(true);
+      const updated = await updateBoard(
+        editingBoard.id,
+        { name: editBoardName },
+        editingBoard.updated_at,
+      );
       if (!isCurrentSession()) return;
       updateBoards((prev) => prev.map((board) => (board.id === updated.id ? updated : board)));
 
       closeEdit();
       showSnackbar('success', `Board renamed to "${updated.name}".`);
     } catch (err) {
-      if (!isCurrentSession()) return;
-      setError(err?.message || err?.toString() || 'Unable to update board.');
+      await handleWriteError(err, editingBoard, true);
+    } finally {
+      setBusy(false);
     }
   };
 
   const closeEdit = () => {
-    setEditingBoardId(null);
+    setEditingBoard(null);
     setEditBoardName('');
   };
 
@@ -197,7 +235,9 @@ export default function BoardNavigationDrawer({
   };
 
   // Remove board
-  const onDelete = async (id) => {
+  const onDelete = async () => {
+    if (busy || !selectedBoard) return;
+    const { id, revision } = selectedBoard;
     if (!getSessionSnapshot().accessToken) {
       setError('Authentication required.');
       handleTripleDotClose();
@@ -207,7 +247,9 @@ export default function BoardNavigationDrawer({
     setError(null);
 
     try {
-      await deleteBoard(id);
+      handleTripleDotClose();
+      setBusy(true);
+      await deleteBoard(id, revision);
       if (!isCurrentSession()) return;
 
       updateBoards((prev) => prev.filter((board) => board.id !== id));
@@ -216,10 +258,9 @@ export default function BoardNavigationDrawer({
         navigate('/');
       }
     } catch (err) {
-      if (!isCurrentSession()) return;
-      setError(err?.message || err?.toString() || 'Unable to delete board.');
+      await handleWriteError(err, selectedBoard, false);
     } finally {
-      handleTripleDotClose();
+      setBusy(false);
     }
   };
 
@@ -244,7 +285,7 @@ export default function BoardNavigationDrawer({
     const observer = new ResizeObserver(positionMarker);
     observer.observe(list);
     return () => observer.disconnect();
-  }, [boardDrawerOpen, boardId, boards, editingBoardId, error]);
+  }, [boardDrawerOpen, boardId, boards, editingBoard, error]);
 
   const drawer = (
     <GestureDrawer
@@ -325,14 +366,36 @@ export default function BoardNavigationDrawer({
                 {boards.map((board, i) => (
                   <React.Fragment key={board.id}>
                     {i !== 0 && <Divider sx={{ mx: 2, my: 0.1 }} />}
-                    {editingBoardId === board.id ? (
-                      <InlineTextEditor
-                        value={editBoardName}
-                        onChange={setEditBoardName}
-                        onSubmit={onEdit}
-                        onCancel={closeEdit}
-                        containerSx={{ pl: 3, pr: 0, pt: 1.5, pb: 0.75, mr: 1 }}
-                      />
+                    {editingBoard?.id === board.id ? (
+                      <>
+                        <InlineTextEditor
+                          editLabel="Board name"
+                          busy={busy && !editingBoard.conflict}
+                          conflictId={editingBoard.conflict ? conflictId : undefined}
+                          value={editBoardName}
+                          onChange={setEditBoardName}
+                          onSubmit={onEdit}
+                          onCancel={closeEdit}
+                          containerSx={{ pl: 3, pr: 0, pt: 1.5, pb: 0.75, mr: 1 }}
+                        />
+                        {editingBoard.conflict && (
+                          <Alert
+                            severity="error"
+                            id={conflictId}
+                            sx={{
+                              bgcolor: 'transparent',
+                              color: 'var(--notebook-error)',
+                              alignItems: 'center',
+                              pl: 2,
+                              py: 0,
+                              '& .MuiAlert-icon': { color: 'inherit', mr: 1 },
+                            }}
+                          >
+                            This board changed while you were editing. Close this draft and reopen
+                            it to review the latest changes.
+                          </Alert>
+                        )}
+                      </>
                     ) : (
                       <Box sx={{ display: 'flex', alignItems: 'center', pl: 3, pr: 1 }}>
                         <ListItemButton
@@ -347,6 +410,7 @@ export default function BoardNavigationDrawer({
                         <IconButton
                           size="small"
                           sx={{ color: 'inherit' }}
+                          disabled={busy || Boolean(editingBoard)}
                           aria-label={`Board actions for ${board.name}`}
                           aria-haspopup="menu"
                           aria-expanded={tripleDotOpen && selectedBoard?.id === board.id}
@@ -422,7 +486,7 @@ export default function BoardNavigationDrawer({
             Rename
           </MenuItem>,
           <Divider key="remove-divider" sx={{ my: 0, mx: 1 }} />,
-          <MenuItem key="remove" dense onClick={() => onDelete(selectedBoard.id)}>
+          <MenuItem key="remove" dense onClick={onDelete}>
             <Delete />
             Remove
           </MenuItem>,

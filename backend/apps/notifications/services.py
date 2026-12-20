@@ -92,14 +92,9 @@ def update_notification(actor, data, instance):
     )
     if notification is None:
         raise PermissionDenied("Notification not found or not yours.")
-    is_read = data.get("is_read")
-    if is_read is True and not notification.read_at:
-        notification.read_at = timezone.now()
-    elif is_read is False:
-        notification.read_at = None
     if "is_read" in data:
-        notification.is_read = is_read
-    notification.save()
+        notification.set_read(data["is_read"])
+        notification.save(update_fields=["is_read", "read_at"])
     return notification
 
 

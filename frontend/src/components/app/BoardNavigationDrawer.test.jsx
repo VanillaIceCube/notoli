@@ -63,6 +63,75 @@ async function openBoardList() {
   );
 }
 describe('BoardNavigationDrawer', () => {
+  test('a board removed during refresh leaves the other boards usable', async () => {
+    await renderDrawer();
+    await openBoardList();
+    updateBoard.mockRejectedValueOnce({ status: 409 });
+    fetchBoardsApi.mockResolvedValueOnce([boardFixtures[1]]);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Board actions for test_board_01' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: /rename/i }));
+    await userEvent.type(screen.getByRole('textbox'), ' draft{enter}');
+    await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Board actions for test_board_02' })).toBeEnabled();
+  });
+  test('a stale rename keeps the draft read-only until closed and reloads the latest name', async () => {
+    await renderDrawer();
+    await openBoardList();
+    updateBoard.mockRejectedValueOnce({ status: 409 });
+    fetchBoardsApi.mockResolvedValueOnce([
+      { ...boardFixtures[0], name: 'Latest', updated_at: 'next' },
+    ]);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Board actions for test_board_01' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: /rename/i }));
+    const input = screen.getByRole('textbox', { name: 'Board name' });
+    await userEvent.type(input, ' draft{enter}');
+    expect(await screen.findByText(/This board changed while you were editing/)).toBeVisible();
+    expect(input).toHaveValue('test_board_01 draft');
+    expect(input).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Board actions for Latest' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /rename/i }));
+    expect(screen.getByRole('textbox')).toHaveValue('Latest');
+    expect(updateBoard).toHaveBeenCalledTimes(1);
+  });
+  test('a changed board requires a separate Remove using the refreshed revision', async () => {
+    await renderDrawer();
+    await openBoardList();
+    deleteBoard.mockRejectedValueOnce({ status: 409 }).mockResolvedValueOnce();
+    fetchBoardsApi.mockResolvedValueOnce([
+      { ...boardFixtures[0], name: 'Latest', revision: 'next' },
+    ]);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Board actions for test_board_01' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
+    expect(await screen.findByText('This board changed. Review it before deleting.')).toBeVisible();
+    expect(deleteBoard).toHaveBeenCalledTimes(1);
+    await userEvent.click(await screen.findByRole('button', { name: 'Board actions for Latest' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
+    expect(deleteBoard).toHaveBeenLastCalledWith(1, 'next');
+  });
+  test.each([403, 404])(
+    'an unavailable board is removed without exposing server details (%i)',
+    async (status) => {
+      await renderDrawer();
+      await openBoardList();
+      deleteBoard.mockRejectedValueOnce({ status, message: 'Private' });
+      fetchBoardsApi.mockResolvedValueOnce([boardFixtures[1]]);
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Board actions for test_board_01' }),
+      );
+      await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
+      expect(await screen.findByText('This board is no longer available.')).toBeVisible();
+      expect(screen.queryByText('Private')).not.toBeInTheDocument();
+      expect(screen.queryByText('test_board_01')).not.toBeInTheDocument();
+    },
+  );
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.setItem('accessToken', 'token');
@@ -297,9 +366,11 @@ describe('BoardNavigationDrawer', () => {
     await userEvent.clear(input);
     await userEvent.type(input, 'test_board_01 Updated{enter}');
     await waitFor(() => {
-      expect(updateBoard).toHaveBeenCalledWith(1, {
-        name: 'test_board_01 Updated',
-      });
+      expect(updateBoard).toHaveBeenCalledWith(
+        1,
+        { name: 'test_board_01 Updated' },
+        boardFixtures[0].updated_at,
+      );
     });
     expect(await screen.findByRole('link', { name: 'test_board_01 Updated' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Board test_board_01 Updated' })).toBeVisible();
@@ -315,7 +386,7 @@ describe('BoardNavigationDrawer', () => {
       }),
     );
     await waitFor(() => {
-      expect(deleteBoard).toHaveBeenCalledWith(1);
+      expect(deleteBoard).toHaveBeenCalledWith(1, 'original');
     });
     await waitFor(() => {
       expect(screen.queryByText('test_board_01')).not.toBeInTheDocument();
@@ -629,7 +700,7 @@ describe('BoardNavigationDrawer', () => {
     await openBoardList();
     await userEvent.click((await screen.findAllByTestId('MoreVertIcon'))[0]);
     await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
-    expect(deleteBoard).toHaveBeenCalledWith(1);
+    expect(deleteBoard).toHaveBeenCalledWith(1, 'original');
     act(() => startSession({ access: 'new', refresh: 'new-r' }));
     await act(async () => {
       pending.resolve(undefined);

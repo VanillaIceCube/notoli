@@ -169,7 +169,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
         self.client.force_authenticate(user=self.owner)
         response = self.client.patch(
             f"/api/boards/{self.board.id}/",
-            {"name": "Renamed Shared Board"},
+            {
+                "name": "Renamed Shared Board",
+                "expected_updated_at": self.board.updated_at.isoformat(),
+            },
             format="json",
         )
 
@@ -191,7 +194,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
         self.client.force_authenticate(user=self.owner)
         response = self.client.patch(
             f"/api/boards/{self.board.id}/",
-            {"description": "Updated description"},
+            {
+                "description": "Updated description",
+                "expected_updated_at": self.board.updated_at.isoformat(),
+            },
             format="json",
         )
 
@@ -206,7 +212,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
         self.client.force_authenticate(user=self.collaborator)
         response = self.client.patch(
             f"/api/lists/{self.list.id}/",
-            {"name": "Renamed Shared List"},
+            {
+                "name": "Renamed Shared List",
+                "expected_updated_at": self.list.updated_at.isoformat(),
+            },
             format="json",
         )
 
@@ -228,7 +237,11 @@ class NotificationEventTests(NotificationFixture, APITestCase):
 
     def test_collaborator_list_delete_notifies_other_board_members(self):
         self.client.force_authenticate(user=self.collaborator)
-        response = self.client.delete(f"/api/lists/{self.list.id}/")
+        url = f"/api/lists/{self.list.id}/"
+        response = self.client.delete(
+            url,
+            query_params={"expected_revision": self.client.get(url).data["revision"]},
+        )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         notifications = Notification.objects.filter(
@@ -261,7 +274,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
 
         update_response = self.client.patch(
             f"/api/tasks/{task_id}/",
-            {"description": "Updated by collaborator"},
+            {
+                "description": "Updated by collaborator",
+                "expected_updated_at": create_response.data["updated_at"],
+            },
             format="json",
         )
 
@@ -285,7 +301,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
                 f"/board/{self.board.id}/list/{self.list.id}",
             )
 
-        delete_response = self.client.delete(f"/api/tasks/{task_id}/")
+        delete_response = self.client.delete(
+            f"/api/tasks/{task_id}/",
+            query_params={"expected_updated_at": update_response.data["updated_at"]},
+        )
 
         self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
         deleted_notifications = Notification.objects.filter(
@@ -304,7 +323,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
         self.client.force_authenticate(user=self.collaborator)
         response = self.client.patch(
             f"/api/tasks/{self.task.id}/",
-            {"status": TaskStatus.COMPLETE},
+            {
+                "status": TaskStatus.COMPLETE,
+                "expected_updated_at": self.task.updated_at.isoformat(),
+            },
             format="json",
         )
 
@@ -334,7 +356,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
 
         repeat_response = self.client.patch(
             f"/api/tasks/{self.task.id}/",
-            {"description": "Saved again after completion"},
+            {
+                "description": "Saved again after completion",
+                "expected_updated_at": response.data["updated_at"],
+            },
             format="json",
         )
 
@@ -354,7 +379,11 @@ class NotificationEventTests(NotificationFixture, APITestCase):
     def test_owner_board_delete_notifies_collaborators_and_preserves_board_name(self):
         board_id = self.board.id
         self.client.force_authenticate(user=self.owner)
-        response = self.client.delete(f"/api/boards/{board_id}/")
+        url = f"/api/boards/{board_id}/"
+        response = self.client.delete(
+            url,
+            query_params={"expected_revision": self.client.get(url).data["revision"]},
+        )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         notifications = Notification.objects.filter(

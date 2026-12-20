@@ -89,12 +89,15 @@ describe('ListTasksPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    deleteTask.mockReset();
     sessionStorage.setItem('accessToken', 'token');
     mockUseParams.mockReturnValue({
       boardId: '1',
       listId: '5',
     });
-    fetchTasks.mockResolvedValue(taskFixtures);
+    fetchTasks.mockResolvedValue(
+      taskFixtures.map((task) => ({ ...task, updated_at: '2026-12-11T09:26:00Z' })),
+    );
     fetchSettings.mockResolvedValue({ auto_hide_timing: 'off', descriptive_task_modal: false });
     fetchListApi.mockResolvedValue({
       name: 'List 5',
@@ -265,9 +268,13 @@ describe('ListTasksPage', () => {
     await userEvent.clear(input);
     await userEvent.type(input, 'test_task_01 Updated{enter}');
     await waitFor(() => {
-      expect(updateTask).toHaveBeenCalledWith(101, {
-        text: 'test_task_01 Updated',
-      });
+      expect(updateTask).toHaveBeenCalledWith(
+        101,
+        {
+          text: 'test_task_01 Updated',
+        },
+        '2026-12-11T09:26:00Z',
+      );
     });
     expect(await screen.findByText('test_task_01 Updated')).toBeInTheDocument();
   });
@@ -285,33 +292,157 @@ describe('ListTasksPage', () => {
     await userEvent.click(checkbox);
     expect(checkbox).toBeChecked();
     await waitFor(() => {
-      expect(updateTask).toHaveBeenCalledWith(101, {
-        status: 'Complete',
-      });
+      expect(updateTask).toHaveBeenCalledWith(
+        101,
+        {
+          status: 'Complete',
+        },
+        '2026-12-11T09:26:00Z',
+      );
     });
     expect(screen.getByText('test_task_01')).toHaveStyle('text-decoration: line-through');
   });
-  test('when delete is confirmed, it removes the item', async () => {
-    deleteTask.mockResolvedValueOnce(undefined);
+  async function chooseTaskAction(user, action, title = 'test_task_01') {
+    await user.click(await screen.findByRole('button', { name: 'Task actions for ' + title }));
+    await user.click(await screen.findByRole('menuitem', { name: action }));
+  }
+
+  const latest = {
+    id: 101,
+    text: 'New version',
+    status: 'Not Started',
+    updated_at: '2026-12-11T10:00:00Z',
+  };
+  const rejected = (status) => Object.assign(new Error('Request failed'), { status });
+
+  test('a stale rename keeps the draft until closed and reopens with the refreshed revision', async () => {
+    const user = userEvent.setup();
     await renderTaskPage();
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: /task actions for test_task_01/i,
-      }),
+    await chooseTaskAction(user, 'Rename');
+    fetchTasks.mockResolvedValueOnce([latest]);
+    updateTask
+      .mockRejectedValueOnce(rejected(409))
+      .mockResolvedValueOnce({ ...latest, text: 'New version edited' });
+    const input = await screen.findByRole('textbox', { name: 'Task title' });
+    await user.type(input, ' edited{enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This task changed while you were editing. Close this draft and reopen it to review the latest changes.',
     );
-    await userEvent.click(
-      screen.getByRole('menuitem', {
-        name: /remove/i,
-      }),
+    expect(input).toHaveValue('test_task_01 edited');
+    await user.keyboard('{Enter}');
+    expect(updateTask).toHaveBeenCalledExactlyOnceWith(
+      101,
+      { text: 'test_task_01 edited' },
+      '2026-12-11T09:26:00Z',
     );
-    await waitFor(() => {
-      expect(deleteTask).toHaveBeenCalledWith(101);
-    });
-    expect(await screen.findByText('Task deleted.')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.queryByText('test_task_01')).not.toBeInTheDocument();
-    });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await chooseTaskAction(user, 'Rename', latest.text);
+    await user.type(await screen.findByDisplayValue(latest.text), ' edited{enter}');
+    expect(updateTask).toHaveBeenLastCalledWith(
+      101,
+      { text: 'New version edited' },
+      latest.updated_at,
+    );
+    expect(await screen.findByText('New version edited')).toBeVisible();
   });
+
+  test('auto-hide cannot hide a draft when another user completes its task', async () => {
+    fetchSettings.mockResolvedValue({ auto_hide_timing: 'immediate' });
+    const user = userEvent.setup();
+    await renderTaskPage();
+    await chooseTaskAction(user, 'Rename');
+    fetchTasks.mockResolvedValueOnce([{ ...latest, status: 'Complete' }]);
+    updateTask.mockRejectedValueOnce(rejected(409));
+    await user.type(await screen.findByRole('textbox', { name: 'Task title' }), ' draft{enter}');
+    expect(await screen.findByDisplayValue('test_task_01 draft')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(await screen.findByText('No visible tasks.')).toBeInTheDocument();
+  });
+
+  test('a stale completion refreshes without applying the checkbox again', async () => {
+    await renderTaskPage();
+    fetchTasks.mockResolvedValueOnce([latest]);
+    updateTask.mockRejectedValueOnce(rejected(409));
+    await userEvent.click(screen.getByRole('checkbox', { name: /mark test_task_01 complete/i }));
+    expect(await screen.findByText('This task changed. Review it before updating.')).toBeVisible();
+    expect(
+      await screen.findByRole('checkbox', { name: /mark New version complete/i }),
+    ).not.toBeChecked();
+    expect(updateTask).toHaveBeenCalledTimes(1);
+  });
+
+  test('Remove deletes immediately using the displayed revision without a dialog', async () => {
+    const user = userEvent.setup();
+    const removal = createDeferred();
+    deleteTask.mockReturnValueOnce(removal.promise);
+    await renderTaskPage();
+    await chooseTaskAction(user, 'Remove');
+    expect(deleteTask).toHaveBeenCalledExactlyOnceWith(101, '2026-12-11T09:26:00Z');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /task actions for test_task_01/i }),
+    ).toBeDisabled();
+    await act(async () => removal.resolve());
+    expect(await screen.findByText('Task deleted.')).toBeVisible();
+    expect(screen.queryByText('test_task_01')).not.toBeInTheDocument();
+  });
+
+  test('a stale removal refreshes the list and waits for another Remove on the new version', async () => {
+    const user = userEvent.setup();
+    await renderTaskPage();
+    fetchTasks.mockResolvedValueOnce([latest]);
+    deleteTask.mockRejectedValueOnce(rejected(409)).mockResolvedValueOnce(undefined);
+    await chooseTaskAction(user, 'Remove');
+    expect(await screen.findByText('This task changed. Review it before deleting.')).toBeVisible();
+    expect(await screen.findByText(latest.text)).toBeVisible();
+    expect(deleteTask).toHaveBeenCalledExactlyOnceWith(101, '2026-12-11T09:26:00Z');
+    await chooseTaskAction(user, 'Remove', latest.text);
+    expect(deleteTask).toHaveBeenCalledTimes(2);
+    expect(deleteTask).toHaveBeenLastCalledWith(101, latest.updated_at);
+    expect(await screen.findByText('Task deleted.')).toBeVisible();
+  });
+
+  test('Retry after a failed conflict refresh only reloads the list', async () => {
+    const user = userEvent.setup();
+    await renderTaskPage();
+    deleteTask.mockRejectedValueOnce(rejected(409));
+    fetchTasks.mockRejectedValueOnce(rejected(503)).mockResolvedValueOnce([latest]);
+    await chooseTaskAction(user, 'Remove');
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(latest.text)).toBeVisible();
+    expect(deleteTask).toHaveBeenCalledExactlyOnceWith(101, '2026-12-11T09:26:00Z');
+  });
+
+  test.each([403, 404])(
+    'Remove hides an unavailable task on %i even if refresh fails',
+    async (status) => {
+      const user = userEvent.setup();
+      await renderTaskPage();
+      fetchTasks.mockRejectedValueOnce(rejected(status));
+      deleteTask.mockRejectedValueOnce(rejected(status));
+      await chooseTaskAction(user, 'Remove');
+      expect(await screen.findByText('This task is no longer available.')).toBeVisible();
+      expect(screen.queryByText('test_task_01')).not.toBeInTheDocument();
+      expect(deleteTask).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('a change while the menu is open cannot replace the revision the user saw', async () => {
+    const user = userEvent.setup();
+    const update = createDeferred();
+    await renderTaskPage();
+    updateTask.mockReturnValueOnce(update.promise);
+    await user.click(screen.getByRole('checkbox', { name: /mark test_task_01 complete/i }));
+    await user.click(screen.getByRole('button', { name: /task actions for test_task_01/i }));
+    await act(async () => update.resolve(latest));
+    fetchTasks.mockResolvedValueOnce([latest]);
+    deleteTask.mockRejectedValueOnce(rejected(409));
+    await user.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    expect(await screen.findByText('This task changed. Review it before deleting.')).toBeVisible();
+    expect(deleteTask).toHaveBeenCalledExactlyOnceWith(101, '2026-12-11T09:26:00Z');
+  });
+
   test('with the modal off, tapping the title completes and reopens the task', async () => {
     updateTask.mockImplementation(async (id, fields) => ({ id, ...fields }));
     await renderTaskPage();
@@ -319,12 +450,20 @@ describe('ListTasksPage', () => {
     const checkbox = screen.getByRole('checkbox', { name: /mark test_task_01 complete/i });
     await userEvent.click(title);
     expect(updateTask).toHaveBeenCalledTimes(1);
-    expect(updateTask).toHaveBeenLastCalledWith(101, { status: 'Complete' });
+    expect(updateTask).toHaveBeenLastCalledWith(
+      101,
+      { status: 'Complete' },
+      '2026-12-11T09:26:00Z',
+    );
     expect(title).toHaveStyle('text-decoration: line-through');
     expect(checkbox).toBeChecked();
     await userEvent.click(title);
     expect(updateTask).toHaveBeenCalledTimes(2);
-    expect(updateTask).toHaveBeenLastCalledWith(101, { status: 'Not Started' });
+    expect(updateTask).toHaveBeenLastCalledWith(
+      101,
+      { status: 'Not Started' },
+      '2026-12-11T09:26:00Z',
+    );
     expect(checkbox).not.toBeChecked();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

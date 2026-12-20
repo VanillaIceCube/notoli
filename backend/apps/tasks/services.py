@@ -4,14 +4,24 @@ Callers validate transport fields with serializers. These services recheck live
 board access and own mutations, memberships, ordering and activity events.
 """
 
+import hashlib
+import json
 import logging
 import re
 from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as ModelValidationError
-from django.db import transaction
-from django.db.models import Exists, F, Max, OuterRef, Q
+from django.db import connection, transaction
+from django.db.models import (
+    Exists,
+    F,
+    Max,
+    OuterRef,
+    Prefetch,
+    Q,
+    prefetch_related_objects,
+)
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import (
@@ -512,10 +522,108 @@ def create_board(actor, data):
     return board
 
 
+class RecordChanged(APIException):
+    status_code = 409
+
+    def __init__(self, record):
+        kind = record._meta.model_name
+        super().__init__(
+            f"This {kind} changed. Review the current {kind} before trying again.",
+            code=f"{kind}_changed",
+        )
+
+
+def _lock_writer(instance):
+    if connection.vendor == "sqlite":
+        # SQLite ignores SELECT FOR UPDATE. Obtain the writer lock before reading
+        # so two simultaneous writes cannot both start as readers.
+        type(instance).objects.filter(pk=instance.pk).update(updated_at=F("updated_at"))
+
+
+def _check_updated_at(record, expected_updated_at):
+    if not isinstance(expected_updated_at, datetime):
+        try:
+            expected_updated_at = datetime.fromisoformat(expected_updated_at)
+        except (TypeError, ValueError):
+            raise ValidationError(
+                {
+                    "expected_updated_at": f"Supply the {record._meta.model_name}'s updated_at timestamp."
+                }
+            ) from None
+    if timezone.is_naive(expected_updated_at):
+        raise ValidationError({"expected_updated_at": "Include the time zone."})
+    if record.updated_at != expected_updated_at:
+        raise RecordChanged(record)
+
+
+def board_impact():
+    # Fetch only the child identifiers and versions, including hidden lists and unlisted tasks.
+    return (
+        "collaborators",
+        Prefetch(
+            "lists",
+            queryset=List.objects.only("board_id", "updated_at").prefetch_related(
+                "task_memberships"
+            ),
+        ),
+        Prefetch(
+            "tasks",
+            queryset=Task.objects.only("board_id", "updated_at").annotate(
+                last_activity=Max("activity__id")
+            ),
+            to_attr="removal_tasks",
+        ),
+    )
+
+
+def removal_revision(record):
+    """A rename needs only updated_at. Removal also affects rows that don't touch it."""
+
+    def list_state(row):
+        return (
+            row.pk,
+            row.updated_at,
+            sorted(
+                (link.pk, link.task_id, link.position)
+                for link in row.task_memberships.all()
+            ),
+        )
+
+    if isinstance(record, Board):
+        prefetch_related_objects([record], *board_impact())
+        state = (
+            record.pk,
+            record.updated_at,
+            record.owner_id,
+            sorted(user.pk for user in record.collaborators.all()),
+            sorted(list_state(row) for row in record.lists.all()),
+            sorted(
+                (task.pk, task.updated_at, task.last_activity)
+                for task in record.removal_tasks
+            ),
+        )
+    else:
+        state = list_state(record)
+    return hashlib.sha256(json.dumps(state, default=str).encode()).hexdigest()
+
+
+def _check_revision(record, expected_revision):
+    if not isinstance(expected_revision, str) or not re.fullmatch(
+        r"[0-9a-f]{64}", expected_revision
+    ):
+        raise ValidationError({"expected_revision": "Supply the current revision."})
+    if removal_revision(record) != expected_revision:
+        raise RecordChanged(record)
+
+
 @transaction.atomic
-def update_board(actor, data, instance):
+def update_board(actor, data, instance, *, expected_updated_at, expected_revision=None):
+    _lock_writer(instance)
     board = _locked_board(actor, instance.pk)
     require_owner(actor, board, "Only the board owner can update this board.")
+    _check_updated_at(board, expected_updated_at)
+    if "collaborators" in data:
+        _check_revision(board, expected_revision)
     previous_name = board.name
 
     fields = dict(data)
@@ -539,13 +647,15 @@ def update_board(actor, data, instance):
             f"Board renamed: {board.name}",
             f'{display_name(actor)} renamed "{previous_name}" to "{board.name}".',
         )
-    return board
+    return Board.objects.get(pk=board.pk) if collaborators is not None else board
 
 
 @transaction.atomic
-def delete_board(actor, instance):
+def delete_board(actor, instance, *, expected_revision):
+    _lock_writer(instance)
     board = _locked_board(actor, instance.pk)
     require_owner(actor, board, "Only the board owner can delete this board.")
+    _check_revision(board, expected_revision)
     _notify_board_activity(
         board,
         actor,
@@ -590,9 +700,21 @@ def create_list(actor, data, *, source="member"):
 
 
 @transaction.atomic
-def update_list(actor, data, instance, *, source="member"):
+def update_list(
+    actor,
+    data,
+    instance,
+    *,
+    expected_updated_at,
+    expected_revision=None,
+    source="member",
+):
+    _lock_writer(instance)
     board_list = _locked_instance(actor, instance, List)
     validate_list_data(data, board_list)
+    _check_updated_at(board_list, expected_updated_at)
+    if "tasks" in data:
+        _check_revision(board_list, expected_revision)
     fields = dict(data)
     tasks = fields.pop("tasks", None)
     for field, value in fields.items():
@@ -600,6 +722,7 @@ def update_list(actor, data, instance, *, source="member"):
     board_list.save()
     if tasks is not None:
         _replace_list_tasks(board_list, tasks, actor, source)
+        board_list.refresh_from_db()
 
     _notify_board_activity(
         board_list.board,
@@ -614,9 +737,11 @@ def update_list(actor, data, instance, *, source="member"):
 
 
 @transaction.atomic
-def delete_list(actor, instance, *, source="member"):
+def delete_list(actor, instance, *, expected_revision, source="member"):
+    _lock_writer(instance)
     board_list = _locked_instance(actor, instance, List)
     board = board_list.board
+    _check_revision(board_list, expected_revision)
     _notify_board_activity(
         board,
         actor,
@@ -668,9 +793,16 @@ def create_task(actor, data, *, source="member"):
     return task
 
 
-@transaction.atomic
-def update_task(actor, data, instance, *, source="member"):
+def _locked_task(actor, instance, expected_updated_at):
+    _lock_writer(instance)
     task = _locked_instance(actor, instance, Task)
+    _check_updated_at(task, expected_updated_at)
+    return task
+
+
+@transaction.atomic
+def update_task(actor, data, instance, *, expected_updated_at, source="member"):
+    task = _locked_task(actor, instance, expected_updated_at)
     validate_task_data(actor, data, task)
     previous_status = task.status
     fields = dict(data)
@@ -705,8 +837,8 @@ def update_task(actor, data, instance, *, source="member"):
 
 
 @transaction.atomic
-def delete_task(actor, instance):
-    task = _locked_instance(actor, instance, Task)
+def delete_task(actor, instance, *, expected_updated_at):
+    task = _locked_task(actor, instance, expected_updated_at)
     board = task.board
     _notify_board_activity(
         board,

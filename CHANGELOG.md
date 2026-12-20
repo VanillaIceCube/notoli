@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-19
+
+### Fixed
+
+- Marking a notification read or unread in Django admin now updates its read time just as REST and MCP do.
+- Board and list renames keep your draft if someone else saved first. Remove checks for changes to the board or list and its contents before deleting anything.
+- If another tab or collaborator changes a task, Notoli keeps your draft visible and prevents you from overwriting the newer version.
+- If a task changes while its menu is open, Remove now warns you and refreshes the list without deleting the task.
+
+### Changed
+
+- Board and list edits require `expected_updated_at` through REST and MCP. REST deletions and membership replacements also check the reviewed `revision`.
+- Task edits through the API and MCP require the reviewed task's `updated_at` as `expected_updated_at`.
+- Task deletion through the API requires `expected_updated_at` in the query string.
+
 ## 2026-12-16
 
 ### Added

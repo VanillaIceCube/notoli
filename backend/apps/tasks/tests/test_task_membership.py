@@ -101,10 +101,8 @@ class TaskMembershipTests(TaskApiFixtures, APITestCase):
         )
 
         self.client.force_authenticate(user=self.owner)
-        response = self.client.patch(
-            f"/api/tasks/{self.task.id}/",
-            {"list": other_list.id},
-            format="json",
+        response = self.patch_current_task(
+            f"/api/tasks/{self.task.id}/", {"list": other_list.id}
         )
 
         self.assertEqual(
@@ -129,7 +127,10 @@ class TaskMembershipTests(TaskApiFixtures, APITestCase):
         self.client.force_authenticate(user=self.task_only_collaborator)
         response = self.client.patch(
             f"/api/tasks/{self.task.id}/",
-            {"list": other_list.id},
+            {
+                "list": other_list.id,
+                "expected_updated_at": self.task.updated_at.isoformat(),
+            },
             format="json",
         )
 
@@ -153,10 +154,8 @@ class TaskMembershipTests(TaskApiFixtures, APITestCase):
         )
 
         self.client.force_authenticate(user=self.owner)
-        response = self.client.patch(
-            f"/api/tasks/{self.task.id}/",
-            {"list": other_list.id},
-            format="json",
+        response = self.patch_current_task(
+            f"/api/tasks/{self.task.id}/", {"list": other_list.id}
         )
 
         self.assertEqual(
@@ -178,10 +177,8 @@ class TaskMembershipTests(TaskApiFixtures, APITestCase):
         )
 
         self.client.force_authenticate(user=self.owner)
-        response = self.client.patch(
-            f"/api/tasks/{self.task.id}/",
-            {"board": other_board.id},
-            format="json",
+        response = self.patch_current_task(
+            f"/api/tasks/{self.task.id}/", {"board": other_board.id}
         )
 
         self.assertEqual(
@@ -213,10 +210,9 @@ class TaskMembershipTests(TaskApiFixtures, APITestCase):
         # report the board immutability error (clearer semantics) rather than a
         # derived board/list mismatch error.
         self.client.force_authenticate(user=self.owner)
-        response = self.client.patch(
+        response = self.patch_current_task(
             f"/api/tasks/{self.task.id}/",
             {"board": other_board.id, "list": self.list.id},
-            format="json",
         )
 
         self.assertEqual(

@@ -276,7 +276,11 @@ class MCPToolTransportTests(TransactionTestCase):
                         self.assertFalse(added.get("isError"), added)
                         item = added["structuredContent"]
                         self.assertEqual({key: item[key] for key in details}, details)
-                        target_task = {**scope, "task_id": item["id"]}
+                        target_task = {
+                            **scope,
+                            "task_id": item["id"],
+                            "expected_updated_at": item["updated_at"],
+                        }
                         edited = await invoke(
                             edit, {**target_task, "description": "New context"}
                         )
@@ -289,6 +293,9 @@ class MCPToolTransportTests(TransactionTestCase):
                         self.assertEqual(
                             edited["structuredContent"]["updated_by"], self.user.pk
                         )
+                        target_task["expected_updated_at"] = edited[
+                            "structuredContent"
+                        ]["updated_at"]
                         invalid = await invoke(
                             edit, {**target_task, "assignee": 999999}
                         )
@@ -314,6 +321,9 @@ class MCPToolTransportTests(TransactionTestCase):
                         {
                             "list_id": board_list.pk,
                             "task_id": task_id,
+                            "expected_updated_at": created["structuredContent"][
+                                "updated_at"
+                            ],
                             "status": "Complete",
                         },
                     )

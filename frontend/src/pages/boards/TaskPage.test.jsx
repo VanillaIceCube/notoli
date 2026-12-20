@@ -170,7 +170,7 @@ test('edits the title and description inline and saves drawer fields separately'
   const description = screen.getByRole('textbox', { name: 'Description' });
   await user.clear(description);
   await user.tab();
-  expect(updateTask).toHaveBeenLastCalledWith('12', { description: '' });
+  expect(updateTask).toHaveBeenLastCalledWith('12', { description: '' }, note.updated_at);
   expect(description).toHaveAttribute('readonly');
   await act(() => saving.resolve({ ...note, text: 'Final proof', description: '' }));
   expect(description).toHaveValue('');
@@ -186,7 +186,7 @@ test('edits the title and description inline and saves drawer fields separately'
     'Very High',
   ]);
   await user.click(screen.getByRole('option', { name: 'Very Low' }));
-  expect(updateTask).toHaveBeenLastCalledWith('12', { priority: 'Very Low' });
+  expect(updateTask).toHaveBeenLastCalledWith('12', { priority: 'Very Low' }, note.updated_at);
   await user.click(screen.getByRole('combobox', { name: 'Status' }));
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
     'Not Started',
@@ -196,8 +196,78 @@ test('edits the title and description inline and saves drawer fields separately'
     'Cancelled',
   ]);
   await user.click(screen.getByRole('option', { name: 'Done' }));
-  expect(updateTask).toHaveBeenLastCalledWith('12', { status: 'Complete' });
+  expect(updateTask).toHaveBeenLastCalledWith('12', { status: 'Complete' }, note.updated_at);
   expect(updateTask).toHaveBeenCalledTimes(4);
+});
+
+test.each(['Title', 'Description'])(
+  'polling keeps the original revision for a dirty %s',
+  async (label) => {
+    const latest = {
+      ...note,
+      text: 'New title',
+      description: 'New description',
+      updated_at: '2026-12-11T10:00:00Z',
+    };
+    fetchTask.mockResolvedValueOnce(note).mockResolvedValue(latest);
+    updateTask.mockRejectedValueOnce(Object.assign(new Error('Task changed'), { status: 409 }));
+    vi.useFakeTimers();
+    try {
+      await act(async () => open());
+      if (label === 'Title') fireEvent.click(screen.getByRole('button', { name: 'Edit title' }));
+      const editor = screen.getByRole('textbox', { name: label });
+      fireEvent.change(editor, { target: { value: 'My draft' } });
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      expect(fetchTask).toHaveBeenCalledTimes(2);
+      expect(editor).toHaveValue('My draft');
+      await act(async () => {
+        if (label === 'Title') fireEvent.click(screen.getByRole('button', { name: 'Save title' }));
+        else fireEvent.blur(editor);
+      });
+      expect(updateTask).toHaveBeenCalledExactlyOnceWith(
+        '12',
+        { [label === 'Title' ? 'text' : 'description']: 'My draft' },
+        note.updated_at,
+      );
+      expect(editor).toHaveValue('My draft');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'This task changed while you were editing.',
+      );
+      expect(fetchTask).toHaveBeenCalledTimes(3);
+      if (label === 'Title') {
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel title edit' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit title' }));
+        expect(screen.getByRole('textbox', { name: label })).toHaveValue(latest.text);
+      } else {
+        fireEvent.blur(editor);
+        fireEvent.click(screen.getByRole('button', { name: 'Close draft' }));
+        expect(editor).toHaveValue(latest.description);
+      }
+      expect(updateTask).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+test('a stale property change refreshes the drawer and waits for a new selection', async () => {
+  const user = userEvent.setup();
+  const latest = { ...note, status: 'Blocked', updated_at: '2026-12-11T10:00:00Z' };
+  fetchTask.mockResolvedValueOnce(note).mockResolvedValue(latest);
+  updateTask
+    .mockRejectedValueOnce(Object.assign(new Error(), { status: 409 }))
+    .mockResolvedValueOnce({ ...latest, status: 'Complete' });
+  open();
+  await user.click(await screen.findByRole('button', { name: 'Details' }));
+  const status = screen.getByRole('combobox', { name: 'Status' });
+  await user.click(status);
+  await user.click(screen.getByRole('option', { name: 'Done' }));
+  expect(await screen.findByText('This task changed. Review it before updating.')).toBeVisible();
+  expect(status).toHaveTextContent('Blocked');
+  expect(updateTask).toHaveBeenCalledExactlyOnceWith('12', { status: 'Complete' }, note.updated_at);
+  await user.click(status);
+  await user.click(screen.getByRole('option', { name: 'Done' }));
+  expect(updateTask).toHaveBeenLastCalledWith('12', { status: 'Complete' }, latest.updated_at);
 });
 
 test('a refresh started before a save cannot overwrite the new description', async () => {
@@ -217,7 +287,11 @@ test('a refresh started before a save cannot overwrite the new description', asy
     expect(description).not.toHaveAttribute('readonly');
     await act(() => refresh.resolve(note));
     expect(description).toHaveValue('Approved');
-    expect(updateTask).toHaveBeenCalledExactlyOnceWith('12', { description: 'Approved' });
+    expect(updateTask).toHaveBeenCalledExactlyOnceWith(
+      '12',
+      { description: 'Approved' },
+      note.updated_at,
+    );
   } finally {
     vi.useRealTimers();
   }

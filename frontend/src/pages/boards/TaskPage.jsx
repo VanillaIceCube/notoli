@@ -8,6 +8,7 @@ import SubjectOutlined from '@mui/icons-material/SubjectOutlined';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import KeyboardArrowUpRounded from '@mui/icons-material/KeyboardArrowUpRounded';
 import { Navigate, useParams, useSearchParams } from 'react-router';
+import { taskEditConflict, taskUpdateConflict } from '../../utils/taskStatus';
 import { taskReturnPath } from '../../utils/navigation';
 import useTaskSettings from '../../hooks/boards/useTaskSettings';
 import useSession from '../../hooks/authentication/useSession';
@@ -18,13 +19,16 @@ import TaskActivity, { DraftError } from '../../components/boards/TaskActivity';
 import { fetchTask, updateTask } from '../../services/boards/notoliApiClient';
 import styles from './TaskPage.module.css';
 
-function TaskTitle({ text, writable, saving, save, onCancel, error }) {
-  const [draft, setDraft] = useState(null);
+function TaskTitle({ task, draft, setDraft, writable, saving, save, onCancel, error }) {
   if (!writable || draft === null) {
     return (
-      <NotebookHeader title={text}>
+      <NotebookHeader title={task.text}>
         {writable && (
-          <IconButton aria-label="Edit title" color="inherit" onClick={() => setDraft(text)}>
+          <IconButton
+            aria-label="Edit title"
+            color="inherit"
+            onClick={() => setDraft({ value: task.text, revision: task.updated_at })}
+          >
             <EditOutlined fontSize="small" />
           </IconButton>
         )}
@@ -39,20 +43,22 @@ function TaskTitle({ text, writable, saving, save, onCancel, error }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (await save('text', draft.trim())) setDraft(null);
+    if (draft.conflict) return;
+    if (await save('text', draft.value.trim(), draft.revision)) setDraft(null);
   }
 
   return (
     <form className={styles.titleForm} onSubmit={submit}>
       <input
         aria-label="Title"
-        aria-invalid={Boolean(error)}
+        aria-invalid={Boolean(error || draft.conflict)}
         maxLength={255}
         required
         autoFocus
-        value={draft}
+        value={draft.value}
+        readOnly={Boolean(draft.conflict)}
         disabled={saving}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => setDraft({ ...draft, value: event.target.value })}
         onKeyDown={(event) => {
           if (event.key === 'Escape') cancel();
         }}
@@ -60,10 +66,14 @@ function TaskTitle({ text, writable, saving, save, onCancel, error }) {
       <IconButton aria-label="Cancel title edit" disabled={saving} onClick={cancel}>
         <CloseRounded />
       </IconButton>
-      {error ? (
-        <DraftError disabled={saving || !draft.trim()}>{error}</DraftError>
+      {draft.conflict ? (
+        <Alert severity="error" className={styles.titleConflict}>
+          {taskEditConflict}
+        </Alert>
+      ) : error ? (
+        <DraftError disabled={saving || !draft.value.trim()}>{error}</DraftError>
       ) : (
-        <IconButton aria-label="Save title" type="submit" disabled={saving || !draft.trim()}>
+        <IconButton aria-label="Save title" type="submit" disabled={saving || !draft.value.trim()}>
           <CheckRounded />
         </IconButton>
       )}
@@ -107,7 +117,9 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
   const [task, setTask] = useState(null);
   const [unavailable, setUnavailable] = useState(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [refreshNow, setRefreshNow] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(null);
   const [description, setDescription] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
@@ -120,12 +132,13 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
     setWritable(false);
     setDrawerOpen(false);
     setDescription(null);
+    setTitleDraft(null);
     setSaveError(null);
   }
 
   useEffect(() => {
-    // Pause polling during a save so an older response cannot replace the edit.
-    if (saving || unavailable) return;
+    // Hold the revision shown in the open property picker until a save or conflict.
+    if (saving || unavailable || (drawerOpen && !refreshNow)) return;
     let ignore = false;
     let timer;
     async function loadTask() {
@@ -142,15 +155,16 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
         }
         setRefreshFailed(true);
       }
-      timer = setTimeout(loadTask, 4000);
+      if (refreshNow) setRefreshNow(false);
+      else timer = setTimeout(loadTask, 4000);
     }
-    if (loaded) timer = setTimeout(loadTask, 4000);
+    if (loaded && !refreshNow) timer = setTimeout(loadTask, 4000);
     else loadTask();
     return () => {
       ignore = true;
       clearTimeout(timer);
     };
-  }, [boardId, taskId, loaded, saving, unavailable]);
+  }, [boardId, taskId, loaded, saving, unavailable, refreshNow, drawerOpen]);
 
   useEffect(() => {
     if (loaded) onPageReady();
@@ -163,17 +177,24 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
     }
   }, [active, listName, taskTitle, setAppBarHeader]);
 
-  async function save(field, value) {
+  async function save(field, value, revision = task.updated_at) {
     setSaveError(null);
     if (task[field] === value) return true;
     setSaving(true);
     try {
-      setTask(await updateTask(taskId, { [field]: value }));
+      setTask(await updateTask(taskId, { [field]: value }, revision));
       return true;
     } catch (err) {
       if (err.status === 403) makeReadOnly();
       else if (err.status === 404) setUnavailable(err.status);
-      else {
+      else if (err.status === 409) {
+        // Refresh the backing note without changing either open draft's revision.
+        if (field === 'text') setTitleDraft((draft) => draft && { ...draft, conflict: true });
+        else if (field === 'description')
+          setDescription((draft) => draft && { ...draft, conflict: true });
+        else setSaveError({ field, message: taskUpdateConflict });
+        setRefreshNow(true);
+      } else {
         const failedTitle = field === 'text' && (err.status >= 500 || err instanceof TypeError);
         setSaveError({ field, message: failedTitle ? 'Couldn’t save title.' : err.message });
       }
@@ -184,8 +205,8 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
   }
 
   async function saveDescription() {
-    if (description === null) return;
-    if (await save('description', description)) setDescription(null);
+    if (!description || description.conflict) return;
+    if (await save('description', description.value, description.revision)) setDescription(null);
   }
 
   if (!loaded)
@@ -214,7 +235,7 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
       : board?.collaborators_details?.find((member) => member.username === username);
   const titleError = saveError?.field === 'text' ? saveError.message : null;
   const saveMessage = saveError && !titleError && (
-    <Alert severity="error" onClose={() => setSaveError(null)}>
+    <Alert severity="error" className={styles.saveMessage} onClose={() => setSaveError(null)}>
       {saveError.message}
     </Alert>
   );
@@ -229,7 +250,9 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
         {task && (
           <>
             <TaskTitle
-              text={task.text}
+              task={task}
+              draft={titleDraft}
+              setDraft={setTitleDraft}
               writable={writable}
               saving={saving}
               save={save}
@@ -261,11 +284,25 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
               rows={3}
               className={styles.description}
               placeholder={writable ? 'Add a description…' : 'No description.'}
-              readOnly={!writable || saving}
-              value={description ?? task.description}
-              onChange={(event) => setDescription(event.target.value)}
+              readOnly={!writable || saving || Boolean(description?.conflict)}
+              aria-invalid={Boolean(description?.conflict)}
+              value={description?.value ?? task.description}
+              onChange={(event) =>
+                setDescription({
+                  value: event.target.value,
+                  revision: description?.revision ?? task.updated_at,
+                })
+              }
               onBlur={saveDescription}
             />
+            {description?.conflict && (
+              <Alert severity="error" className={styles.descriptionConflict}>
+                {taskEditConflict}
+                <Button color="inherit" onClick={() => setDescription(null)}>
+                  Close draft
+                </Button>
+              </Alert>
+            )}
             {!drawerOpen && saveMessage}
             {saveError?.field === 'description' && (
               <Button onClick={saveDescription}>Retry description</Button>

@@ -86,23 +86,19 @@ describe('notoliApiClient', () => {
     });
   });
   test('when updating a board, it patches JSON', async () => {
-    await updateBoard(3, {
-      name: 'Beta',
-    });
+    await updateBoard(3, { name: 'Beta' }, 'timestamp');
     expect(apiFetch).toHaveBeenCalledWith('/api/boards/3/', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        name: 'Beta',
-      }),
+      body: JSON.stringify({ name: 'Beta', expected_updated_at: 'timestamp' }),
     });
   });
   test('when deleting a board, it deletes', async () => {
     apiFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    await expect(deleteBoard(3)).resolves.toBeUndefined();
-    expect(apiFetch).toHaveBeenCalledWith('/api/boards/3/', {
+    await expect(deleteBoard(3, 'original')).resolves.toBeUndefined();
+    expect(apiFetch).toHaveBeenCalledWith('/api/boards/3/?expected_revision=original', {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
@@ -132,22 +128,18 @@ describe('notoliApiClient', () => {
     });
   });
   test('when updating a list, it patches JSON', async () => {
-    await updateList(5, {
-      name: 'Updated',
-    });
+    await updateList(5, { name: 'Updated' }, 'timestamp');
     expect(apiFetch).toHaveBeenCalledWith('/api/lists/5/', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        name: 'Updated',
-      }),
+      body: JSON.stringify({ name: 'Updated', expected_updated_at: 'timestamp' }),
     });
   });
   test('when deleting a list, it deletes', async () => {
-    await deleteList(5);
-    expect(apiFetch).toHaveBeenCalledWith('/api/lists/5/', {
+    await deleteList(5, 'original');
+    expect(apiFetch).toHaveBeenCalledWith('/api/lists/5/?expected_revision=original', {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
@@ -194,16 +186,17 @@ describe('notoliApiClient', () => {
   });
 
   test.each([{ text: 'Updated' }, { status: 'Complete' }, { due_date: null, assignee: null }])(
-    'updateTask patches only the supplied fields %o',
+    'updateTask sends the reviewed revision with the supplied fields %o',
     async (changes) => {
       const updated = { id: 2, text: 'Original', status: 'Not Started', ...changes };
       apiFetch.mockResolvedValueOnce(Response.json(updated));
 
-      await expect(updateTask(2, changes)).resolves.toEqual(updated);
+      const revision = '2026-12-18T10:30:00.123456Z';
+      await expect(updateTask(2, changes, revision)).resolves.toEqual(updated);
       expect(apiFetch).toHaveBeenCalledWith('/api/tasks/2/', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(changes),
+        body: JSON.stringify({ ...changes, expected_updated_at: revision }),
       });
     },
   );
@@ -211,11 +204,25 @@ describe('notoliApiClient', () => {
   test('deleteTask deletes through the tasks endpoint', async () => {
     apiFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
-    await expect(deleteTask(2)).resolves.toBeUndefined();
-    expect(apiFetch).toHaveBeenCalledWith('/api/tasks/2/', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+    await expect(deleteTask(2, '2026-12-18T10:30:00+00:00')).resolves.toBeUndefined();
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/tasks/2/?expected_updated_at=2026-12-18T10%3A30%3A00%2B00%3A00',
+      {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+      },
+    );
+  });
+
+  test('deleteTask preserves a conflict for review without retrying', async () => {
+    apiFetch.mockResolvedValueOnce(
+      Response.json({ detail: 'This task changed.' }, { status: 409 }),
+    );
+    await expect(deleteTask(2, '2026-12-18T10:30:00Z')).rejects.toMatchObject({
+      status: 409,
+      message: 'This task changed.',
     });
+    expect(apiFetch).toHaveBeenCalledTimes(1);
   });
 
   test('reorderTasks returns the reordered tasks using frontend fields', async () => {

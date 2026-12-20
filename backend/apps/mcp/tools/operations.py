@@ -39,13 +39,13 @@ ROUTINE = {
     "set_visibility": ("kind", "item_id", "visible"),
     "update_settings": ("auto_hide_timing", "descriptive_task_modal"),
     "create_board": ("name", "description"),
-    "update_board": ("board_id", "name", "description"),
+    "update_board": ("board_id", "expected_updated_at", "name", "description"),
     "create_list": ("board_id", "name", "description"),
-    "update_list": ("list_id", "name", "description"),
+    "update_list": ("list_id", "expected_updated_at", "name", "description"),
     "add_task": ("list_id", *TASK_FIELDS),
-    "update_task": ("list_id", "task_id", *TASK_FIELDS),
+    "update_task": ("list_id", "task_id", "expected_updated_at", *TASK_FIELDS),
     "add_board_task": ("board_id", *TASK_FIELDS),
-    "update_board_task": ("board_id", "task_id", *TASK_FIELDS),
+    "update_board_task": ("board_id", "task_id", "expected_updated_at", *TASK_FIELDS),
     "add_task_comment": ("board_id", "task_id", "body"),
     "attach_task": ("list_id", "task_id"),
     "reorder_lists": ("board_id", "ordered_ids"),
@@ -134,12 +134,19 @@ def _update_board(actor, *, board_id, **arguments):
     board = board_for(actor, board_id)
     fields = _changed_fields(arguments, ("name", "description"))
     fields = _validated_fields(BoardSerializer, actor, fields, board)
-    return summary(tasks.update_board(actor, fields, board))
+    return summary(
+        tasks.update_board(
+            actor,
+            fields,
+            board,
+            expected_updated_at=arguments.get("expected_updated_at"),
+        )
+    )
 
 
 def _delete_board(actor, *, board_id):
     board = board_for(actor, board_id)
-    tasks.delete_board(actor, board)
+    tasks.delete_board(actor, board, expected_revision=tasks.removal_revision(board))
     return {"id": board_id, "action": "deleted"}
 
 
@@ -157,12 +164,24 @@ def _update_list(actor, *, list_id, **arguments):
     board_list = accessible_list(actor, list_id)
     fields = _changed_fields(arguments, ("name", "description"))
     fields = _validated_fields(ListSerializer, actor, fields, board_list)
-    return summary(tasks.update_list(actor, fields, board_list))
+    return summary(
+        tasks.update_list(
+            actor,
+            fields,
+            board_list,
+            expected_updated_at=arguments.get("expected_updated_at"),
+        )
+    )
 
 
 def _delete_list(actor, *, list_id):
     board_list = accessible_list(actor, list_id)
-    tasks.delete_list(actor, board_list, source="mcp")
+    tasks.delete_list(
+        actor,
+        board_list,
+        expected_revision=tasks.removal_revision(board_list),
+        source="mcp",
+    )
     return {"id": list_id, "action": "deleted"}
 
 
@@ -180,7 +199,16 @@ def _create_task_record(actor, fields):
 def _edit_task_record(actor, task, arguments):
     fields = _changed_fields(arguments, TASK_FIELDS, NULLABLE_TASK_FIELDS)
     validated = _validated_fields(TaskSerializer, actor, fields, task)
-    return tasks.update_task(actor, validated, task, source="mcp")
+    try:
+        return tasks.update_task(
+            actor,
+            validated,
+            task,
+            expected_updated_at=arguments.get("expected_updated_at"),
+            source="mcp",
+        )
+    except tasks.RecordChanged as error:
+        raise OperationError(str(error.detail)) from None
 
 
 def _add_task(actor, *, list_id, **arguments):
@@ -234,7 +262,7 @@ def _add_task_comment(actor, *, board_id, task_id, body):
 def _delete_task(actor, *, board_id, task_id):
     board = board_for(actor, board_id)
     task = task_for(actor, board.pk, task_id)
-    tasks.delete_task(actor, task)
+    tasks.delete_task(actor, task, expected_updated_at=task.updated_at)
     return {"id": task_id, "action": "deleted"}
 
 
@@ -243,7 +271,10 @@ def _attach_task(actor, *, list_id, task_id):
     task = task_for(actor, board_list.board_id, task_id)
     fields = _validated_fields(TaskSerializer, actor, {"list": board_list.pk}, task)
     return task_result(
-        tasks.update_task(actor, fields, task, source="mcp"), board_list.pk
+        tasks.update_task(
+            actor, fields, task, expected_updated_at=task.updated_at, source="mcp"
+        ),
+        board_list.pk,
     )
 
 
@@ -255,7 +286,14 @@ def _set_list_tasks(actor, *, list_id, task_ids):
     if visible_tasks.filter(pk__in=task_ids).count() != len(task_ids):
         raise PermissionDenied("Every task must belong to the accessible list's board.")
     fields = _validated_fields(ListSerializer, actor, {"tasks": task_ids}, board_list)
-    tasks.update_list(actor, fields, board_list, source="mcp")
+    tasks.update_list(
+        actor,
+        fields,
+        board_list,
+        expected_updated_at=board_list.updated_at,
+        expected_revision=tasks.removal_revision(board_list),
+        source="mcp",
+    )
     return {"id": board_list.pk, "ordered_ids": task_ids}
 
 
@@ -349,6 +387,8 @@ def apply_action(actor, action, arguments):
         raise OperationError("Unknown tool.")
     try:
         return handler(actor, **arguments)
+    except tasks.RecordChanged as error:
+        raise OperationError(str(error.detail)) from None
     except tasks.SharingChangeError as error:
         raise OperationError(str(error.detail["error"])) from None
     except APIException as error:

@@ -61,6 +61,57 @@ function setMobilePullViewport() {
   });
 }
 describe('BoardListsPage', () => {
+  test('a stale rename keeps the draft read-only until closed and reloads the latest name', async () => {
+    await renderLists();
+    updateList.mockRejectedValueOnce({ status: 409 });
+    fetchListsApi.mockResolvedValueOnce([
+      { ...listFixtures[0], name: 'Latest', updated_at: 'next' },
+    ]);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'List actions for test_list_01' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: /rename/i }));
+    const input = screen.getByRole('textbox', { name: 'List name' });
+    await userEvent.type(input, ' draft{enter}');
+    expect(await screen.findByText(/This list changed while you were editing/)).toBeVisible();
+    expect(input).toHaveValue('test_list_01 draft');
+    expect(input).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'List actions for Latest' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /rename/i }));
+    expect(screen.getByRole('textbox')).toHaveValue('Latest');
+    expect(updateList).toHaveBeenCalledTimes(1);
+  });
+  test('a changed list requires a separate Remove using the refreshed revision', async () => {
+    await renderLists();
+    deleteList.mockRejectedValueOnce({ status: 409 }).mockResolvedValueOnce();
+    fetchListsApi.mockResolvedValueOnce([{ ...listFixtures[0], name: 'Latest', revision: 'next' }]);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'List actions for test_list_01' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
+    expect(await screen.findByText('This list changed. Review it before deleting.')).toBeVisible();
+    expect(deleteList).toHaveBeenCalledTimes(1);
+    await userEvent.click(await screen.findByRole('button', { name: 'List actions for Latest' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
+    expect(deleteList).toHaveBeenLastCalledWith(10, 'next');
+  });
+  test.each([403, 404])(
+    'an unavailable list is removed without exposing server details (%i)',
+    async (status) => {
+      await renderLists();
+      deleteList.mockRejectedValueOnce({ status, message: 'Private' });
+      fetchListsApi.mockResolvedValueOnce([listFixtures[1]]);
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'List actions for test_list_01' }),
+      );
+      await userEvent.click(screen.getByRole('menuitem', { name: /remove/i }));
+      expect(await screen.findByText('This list is no longer available.')).toBeVisible();
+      expect(screen.queryByText('Private')).not.toBeInTheDocument();
+      expect(screen.queryByText('test_list_01')).not.toBeInTheDocument();
+    },
+  );
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.setItem('accessToken', 'token');
@@ -230,9 +281,11 @@ describe('BoardListsPage', () => {
     await userEvent.clear(input);
     await userEvent.type(input, 'test_list_01 Updated{enter}');
     await waitFor(() => {
-      expect(updateList).toHaveBeenCalledWith(10, {
-        name: 'test_list_01 Updated',
-      });
+      expect(updateList).toHaveBeenCalledWith(
+        10,
+        { name: 'test_list_01 Updated' },
+        listFixtures[0].updated_at,
+      );
     });
     expect(await screen.findByText('test_list_01 Updated')).toBeInTheDocument();
   });
@@ -294,7 +347,7 @@ describe('BoardListsPage', () => {
       }),
     );
     await waitFor(() => {
-      expect(deleteList).toHaveBeenCalledWith(10);
+      expect(deleteList).toHaveBeenCalledWith(10, 'original');
     });
     expect(await screen.findByText('List deleted.')).toBeInTheDocument();
     await waitFor(() => {

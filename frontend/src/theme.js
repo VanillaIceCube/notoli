@@ -49,6 +49,7 @@ const appTheme = createTheme({
           '--surface-background': themeTokens.surfaceBackground,
           '--surface-text': themeTokens.surfaceText,
           '--page-text': themeTokens.pageText,
+          '--notebook-error': '#792d21',
           '--notebook-inset': 'color-mix(in srgb, var(--surface-background) 80%, var(--page-text))',
           '--dialog-rule': theme.palette.divider,
           '--margin-rule': 'rgb(180 92 67 / 42%)',
@@ -223,7 +224,7 @@ const appTheme = createTheme({
                   border: 0,
                   paddingInline: 0,
                   color: 'inherit',
-                  '&.MuiAlert-colorError': { color: '#792d21' },
+                  '&.MuiAlert-colorError': { color: 'var(--notebook-error)' },
                   '& .MuiAlert-icon': {
                     width: 'calc(var(--row-indent) - 12px)',
                     flexShrink: 0,

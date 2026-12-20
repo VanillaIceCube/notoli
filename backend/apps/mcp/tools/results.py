@@ -144,7 +144,12 @@ def page(queryset, limit, offset, serialize):
 
 
 def summary(row):
-    result = {"id": row.pk, "name": row.name, "description": row.description}
+    result = {
+        "id": row.pk,
+        "name": row.name,
+        "description": row.description,
+        "updated_at": row.updated_at.isoformat(),
+    }
     if hasattr(row, "board_id"):
         result["board_id"] = row.board_id
     return result

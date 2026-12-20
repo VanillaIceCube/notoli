@@ -89,6 +89,7 @@ describe('ListTasksPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    deleteTask.mockReset();
     sessionStorage.setItem('accessToken', 'token');
     mockUseParams.mockReturnValue({
       boardId: '1',
@@ -371,27 +372,77 @@ describe('ListTasksPage', () => {
     expect(updateTask).toHaveBeenCalledTimes(1);
   });
 
-  test('when delete is confirmed, it removes the item', async () => {
-    deleteTask.mockResolvedValueOnce(undefined);
+  test('Remove deletes immediately using the displayed revision without a dialog', async () => {
+    const user = userEvent.setup();
+    const removal = createDeferred();
+    deleteTask.mockReturnValueOnce(removal.promise);
     await renderTaskPage();
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: /task actions for test_task_01/i,
-      }),
-    );
-    await userEvent.click(
-      screen.getByRole('menuitem', {
-        name: /remove/i,
-      }),
-    );
-    await waitFor(() => {
-      expect(deleteTask).toHaveBeenCalledWith(101);
-    });
-    expect(await screen.findByText('Task deleted.')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.queryByText('test_task_01')).not.toBeInTheDocument();
-    });
+    await chooseTaskAction(user, 'Remove');
+    expect(deleteTask).toHaveBeenCalledExactlyOnceWith(101, '2026-12-11T09:26:00Z');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /task actions for test_task_01/i }),
+    ).toBeDisabled();
+    await act(async () => removal.resolve());
+    expect(await screen.findByText('Task deleted.')).toBeVisible();
+    expect(screen.queryByText('test_task_01')).not.toBeInTheDocument();
   });
+
+  test('a stale removal refreshes the list and waits for another Remove on the new version', async () => {
+    const user = userEvent.setup();
+    await renderTaskPage();
+    fetchTasks.mockResolvedValueOnce([latest]);
+    deleteTask.mockRejectedValueOnce(rejected(409)).mockResolvedValueOnce(undefined);
+    await chooseTaskAction(user, 'Remove');
+    expect(await screen.findByText('This task changed. Review it before deleting.')).toBeVisible();
+    expect(await screen.findByText(latest.text)).toBeVisible();
+    expect(deleteTask).toHaveBeenCalledExactlyOnceWith(101, '2026-12-11T09:26:00Z');
+    await chooseTaskAction(user, 'Remove', latest.text);
+    expect(deleteTask).toHaveBeenCalledTimes(2);
+    expect(deleteTask).toHaveBeenLastCalledWith(101, latest.updated_at);
+    expect(await screen.findByText('Task deleted.')).toBeVisible();
+  });
+
+  test('Retry after a failed conflict refresh only reloads the list', async () => {
+    const user = userEvent.setup();
+    await renderTaskPage();
+    deleteTask.mockRejectedValueOnce(rejected(409));
+    fetchTasks.mockRejectedValueOnce(rejected(503)).mockResolvedValueOnce([latest]);
+    await chooseTaskAction(user, 'Remove');
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(latest.text)).toBeVisible();
+    expect(deleteTask).toHaveBeenCalledExactlyOnceWith(101, '2026-12-11T09:26:00Z');
+  });
+
+  test.each([403, 404])(
+    'Remove hides an unavailable task on %i even if refresh fails',
+    async (status) => {
+      const user = userEvent.setup();
+      await renderTaskPage();
+      fetchTasks.mockRejectedValueOnce(rejected(status));
+      deleteTask.mockRejectedValueOnce(rejected(status));
+      await chooseTaskAction(user, 'Remove');
+      expect(await screen.findByText('This task is no longer available.')).toBeVisible();
+      expect(screen.queryByText('test_task_01')).not.toBeInTheDocument();
+      expect(deleteTask).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('a change while the menu is open cannot replace the revision the user saw', async () => {
+    const user = userEvent.setup();
+    const update = createDeferred();
+    await renderTaskPage();
+    updateTask.mockReturnValueOnce(update.promise);
+    await user.click(screen.getByRole('checkbox', { name: /mark test_task_01 complete/i }));
+    await user.click(screen.getByRole('button', { name: /task actions for test_task_01/i }));
+    await act(async () => update.resolve(latest));
+    fetchTasks.mockResolvedValueOnce([latest]);
+    deleteTask.mockRejectedValueOnce(rejected(409));
+    await user.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    expect(await screen.findByText('This task changed. Review it before deleting.')).toBeVisible();
+    expect(deleteTask).toHaveBeenCalledExactlyOnceWith(101, '2026-12-11T09:26:00Z');
+  });
+
   test('with the modal off, tapping the title completes and reopens the task', async () => {
     updateTask.mockImplementation(async (id, fields) => ({ id, ...fields }));
     await renderTaskPage();

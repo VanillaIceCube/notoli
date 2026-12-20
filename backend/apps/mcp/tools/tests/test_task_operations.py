@@ -132,6 +132,7 @@ class TaskToolTests(TestCase):
         self.assertEqual(
             web.patch(url, {**stale, "text": "Old"}, format="json").status_code, 409
         )
+        self.assertEqual(web.delete(url, query_params=stale).status_code, 409)
         current = Task.objects.get(pk=task["id"])
         self.assertEqual(current.updated_at.isoformat(), result["updated_at"])
         self.assertEqual(current.text, "New")

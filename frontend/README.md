@@ -99,6 +99,8 @@ Use the pencil to edit the title. The description saves when you leave the field
 
 If a task changes while you edit it, Notoli keeps your draft visible. Copy any text you want to keep before closing the draft. Reopen the task to review the current version and reapply your changes.
 
+Choose **Remove** to delete a task immediately. If someone changed the task after you opened its menu, Notoli blocks the deletion and refreshes the list. Review the updated task before choosing **Remove** again.
+
 **Activity log** shows dated comments and expanded changes, including edits from MCP. Filter by Comments or Field changes. The timeline checks for new entries while open and keeps your draft as updates arrive. **Load earlier activity** retrieves older entries.
 
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The page displays `Complete` as **Done**. **Not Started**, **In Progress** and **Blocked** are open. **Done** and **Cancelled** are checked and follow your auto-hide setting.

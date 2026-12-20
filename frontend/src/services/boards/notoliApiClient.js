@@ -117,8 +117,9 @@ export const updateTask = (taskId, fields, revision) =>
     taskWriteError,
   );
 
-export async function deleteTask(taskId) {
-  await requestNotoli(`/api/tasks/${taskId}/`, deleteOptions);
+export async function deleteTask(taskId, revision) {
+  const query = new URLSearchParams({ expected_updated_at: revision });
+  await requestNotoli(`/api/tasks/${taskId}/?${query}`, deleteOptions, taskWriteError);
 }
 
 export const reorderTasks = (listId, orderedIds) =>

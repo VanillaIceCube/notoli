@@ -731,8 +731,8 @@ def update_task(actor, data, instance, *, expected_updated_at, source="member"):
 
 
 @transaction.atomic
-def delete_task(actor, instance):
-    task = _locked_instance(actor, instance, Task)
+def delete_task(actor, instance, *, expected_updated_at):
+    task = _locked_task(actor, instance, expected_updated_at)
     board = task.board
     _notify_board_activity(
         board,

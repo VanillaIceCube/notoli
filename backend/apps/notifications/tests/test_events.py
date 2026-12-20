@@ -288,7 +288,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
                 f"/board/{self.board.id}/list/{self.list.id}",
             )
 
-        delete_response = self.client.delete(f"/api/tasks/{task_id}/")
+        delete_response = self.client.delete(
+            f"/api/tasks/{task_id}/",
+            query_params={"expected_updated_at": update_response.data["updated_at"]},
+        )
 
         self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
         deleted_notifications = Notification.objects.filter(

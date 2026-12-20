@@ -243,7 +243,7 @@ def _add_task_comment(actor, *, board_id, task_id, body):
 def _delete_task(actor, *, board_id, task_id):
     board = board_for(actor, board_id)
     task = task_for(actor, board.pk, task_id)
-    tasks.delete_task(actor, task)
+    tasks.delete_task(actor, task, expected_updated_at=task.updated_at)
     return {"id": task_id, "action": "deleted"}
 
 

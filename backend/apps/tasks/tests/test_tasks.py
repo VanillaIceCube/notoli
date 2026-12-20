@@ -14,7 +14,7 @@ from .helpers import TaskApiFixtures
 
 
 class TaskLifecycleTests(TaskApiFixtures, APITestCase):
-    def test_two_editors_cannot_overwrite_a_newer_task(self):
+    def test_two_editors_cannot_overwrite_or_delete_a_newer_task(self):
         url = f"/api/tasks/{self.task.pk}/"
         self.client.force_authenticate(self.owner)
         original = self.client.get(url).data["updated_at"]
@@ -37,6 +37,9 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
             ):
                 response = self.client.patch(url, {**draft, **stale}, format="json")
                 self.assertEqual(response.status_code, 409, response.data)
+            self.assertEqual(
+                self.client.delete(url, query_params=stale).status_code, 409
+            )
         self.assertEqual(list(self.task.activity.values()), activity)
         self.assertEqual(list(Notification.objects.values()), notifications)
         self.assertTrue(self.list.tasks.filter(pk=self.task.pk).exists())
@@ -49,6 +52,19 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
             format="json",
         )
         self.assertEqual(saved.status_code, 200)
+        reviewed = {"expected_updated_at": saved.data["updated_at"]}
+        self.assertEqual(
+            self.client.delete(url, query_params=reviewed).status_code, 204
+        )
+        self.assertEqual(
+            self.client.delete(url, query_params=reviewed).status_code, 404
+        )
+        self.assertEqual(
+            Notification.objects.filter(
+                event_type=Notification.EVENT_TASK_DELETED
+            ).count(),
+            1,
+        )
 
     def test_revision_required_and_lost_access_hides_conflicts(self):
         url = f"/api/tasks/{self.task.pk}/"
@@ -64,6 +80,16 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
                 ).status_code,
                 400,
             )
+            self.assertEqual(
+                self.client.delete(url, query_params=args).status_code, 400
+            )
+        stamp = self.task.updated_at.isoformat()
+        self.assertEqual(
+            self.client.delete(
+                url, query_params={"expected_updated_at": [stamp, stamp]}
+            ).status_code,
+            400,
+        )
         self.board.collaborators.remove(self.collaborator)
         stale = {"expected_updated_at": "2026-01-01T00:00:00Z"}
         self.assertEqual(
@@ -72,6 +98,7 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
             ).status_code,
             404,
         )
+        self.assertEqual(self.client.delete(url, query_params=stale).status_code, 404)
         self.task.refresh_from_db()
         self.assertEqual(self.task.text, "Owner Task")
 

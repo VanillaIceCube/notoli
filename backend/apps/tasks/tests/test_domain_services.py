@@ -52,7 +52,9 @@ class TaskDomainServiceTests(TestCase):
                 expected_updated_at=self.task.updated_at,
             ),
             lambda: services.delete_list(self.member, self.board_list),
-            lambda: services.delete_task(self.member, self.task),
+            lambda: services.delete_task(
+                self.member, self.task, expected_updated_at=self.task.updated_at
+            ),
             lambda: services.create_task(
                 self.member, {"list": self.board_list, "text": "Denied"}
             ),

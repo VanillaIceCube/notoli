@@ -212,11 +212,25 @@ describe('notoliApiClient', () => {
   test('deleteTask deletes through the tasks endpoint', async () => {
     apiFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
-    await expect(deleteTask(2)).resolves.toBeUndefined();
-    expect(apiFetch).toHaveBeenCalledWith('/api/tasks/2/', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+    await expect(deleteTask(2, '2026-12-18T10:30:00+00:00')).resolves.toBeUndefined();
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/tasks/2/?expected_updated_at=2026-12-18T10%3A30%3A00%2B00%3A00',
+      {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+      },
+    );
+  });
+
+  test('deleteTask preserves a conflict for review without retrying', async () => {
+    apiFetch.mockResolvedValueOnce(
+      Response.json({ detail: 'This task changed.' }, { status: 409 }),
+    );
+    await expect(deleteTask(2, '2026-12-18T10:30:00Z')).rejects.toMatchObject({
+      status: 409,
+      message: 'This task changed.',
     });
+    expect(apiFetch).toHaveBeenCalledTimes(1);
   });
 
   test('reorderTasks returns the reordered tasks using frontend fields', async () => {

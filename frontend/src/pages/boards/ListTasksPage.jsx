@@ -67,6 +67,7 @@ export default function ListTasksPage({
   const [editingTask, setEditingTask] = useState(null);
   const [editedTaskText, setEditedTaskText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const conflictId = useId();
   const visibleTasks = useVisibleTasks(tasks, settings?.auto_hide_timing ?? 'off', editingTask?.id);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -193,7 +194,13 @@ export default function ListTasksPage({
       showSnackbar('warning', 'This task is no longer available.');
     } else if (err.status === 409) {
       if (action === 'rename') setEditingTask({ ...task, conflict: true });
-      else showSnackbar('warning', taskUpdateConflict);
+      else
+        showSnackbar(
+          'warning',
+          action === 'delete'
+            ? 'This task changed. Review it before deleting.'
+            : taskUpdateConflict,
+        );
     } else {
       setError(err.message);
       return;
@@ -238,7 +245,7 @@ export default function ListTasksPage({
     }
   };
 
-  const editing = isReordering || isAdding || Boolean(editingTask) || actionMenuOpen;
+  const editing = isReordering || isAdding || Boolean(editingTask) || deleting || actionMenuOpen;
   const gestures = usePageGestures({
     enabled: gesturesEnabled && !editing,
     active,
@@ -248,19 +255,22 @@ export default function ListTasksPage({
     onRefresh: loadTasks,
   });
 
-  const removeTask = async (id) => {
-    if (!token || !isCurrentSession()) return;
+  const removeTask = async () => {
+    if (deleting || !selectedTask || !token || !isCurrentSession()) return;
+    const { id, updated_at } = selectedTask;
+    closeActionMenu();
+    setDeleting(true);
     setError(null);
 
     try {
-      await deleteTask(id);
+      await deleteTask(id, updated_at);
       if (!isCurrentSession()) return;
       setTasks((prev) => prev.filter((task) => task.id !== id));
       showSnackbar('success', 'Task deleted.');
     } catch (err) {
-      if (isCurrentSession()) setError(err.message);
+      await handleWriteFailure(err, selectedTask, 'delete');
     } finally {
-      closeActionMenu();
+      setDeleting(false);
     }
   };
 
@@ -386,7 +396,7 @@ export default function ListTasksPage({
         ) : (
           <IconButton
             size="small"
-            disabled={Boolean(editingTask)}
+            disabled={Boolean(editingTask) || deleting}
             aria-label={`Task actions for ${task.text}`}
             onClick={(event) => {
               event.stopPropagation();
@@ -462,7 +472,7 @@ export default function ListTasksPage({
         onClose={closeActionMenu}
         onRename={startEditingTask}
         onReorder={enterReorderMode}
-        onRemove={() => removeTask(selectedTask.id)}
+        onRemove={removeTask}
         reorderDisabled={visibleTasks.length < 2}
       />
       {descriptiveTasks && editorOpen && (

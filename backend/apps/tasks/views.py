@@ -150,7 +150,12 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         )
 
     def perform_destroy(self, instance):
-        services.delete_task(self.request.user, instance)
+        revisions = self.request.query_params.getlist("expected_updated_at")
+        services.delete_task(
+            self.request.user,
+            instance,
+            expected_updated_at=revisions[0] if len(revisions) == 1 else None,
+        )
 
     @action(detail=True, methods=["get"])
     def activity(self, request, pk=None):

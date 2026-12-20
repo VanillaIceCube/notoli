@@ -55,7 +55,7 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
             ({"status": "Complete"}, 200),
         ]:
             self.assertEqual(
-                self.client.patch(self.url, changes, format="json").status_code, code
+                self.patch_current_task(self.url, changes).status_code, code
             )
         transitions = self.events(kind="status")["results"]
         self.assertEqual(
@@ -90,13 +90,27 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
         )
 
     def test_membership_diffs_and_automatic_unassignment(self):
-        self.client.patch(self.url, {"assignee": self.collaborator.pk}, format="json")
+        self.patch_current_task(self.url, {"assignee": self.collaborator.pk})
         other = services.create_list(
             self.owner, {"board": self.board, "name": "Proofs", "tasks": [self.task]}
         )
-        services.update_list(self.owner, {"tasks": [self.task]}, other)
-        services.update_list(self.owner, {"tasks": []}, self.list)
-        services.delete_list(self.owner, other)
+        other = services.update_list(
+            self.owner,
+            {"tasks": [self.task]},
+            other,
+            expected_updated_at=other.updated_at,
+            expected_revision=services.removal_revision(other),
+        )
+        services.update_list(
+            self.owner,
+            {"tasks": []},
+            self.list,
+            expected_updated_at=self.list.updated_at,
+            expected_revision=services.removal_revision(self.list),
+        )
+        services.delete_list(
+            self.owner, other, expected_revision=services.removal_revision(other)
+        )
         self.board.collaborators.remove(self.collaborator)
         self.client.force_authenticate(self.owner)
         changes = self.events(kind="history")["results"]

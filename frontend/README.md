@@ -91,11 +91,19 @@ Use **Hide** in a board or list menu to remove it from your navigation. In **Set
 
 Board management lives in the right sidebar. Open the Board list, use a board row's action menu, and choose Share. The Share dialog displays the board owner and collaborators. Owners can add collaborators by username/email and remove collaborators; non-owners can view access in read-only mode.
 
+If someone changes a board or list while you rename it, copy your draft before closing it. Reopen **Rename** to review the latest name and apply your changes.
+
+**Remove** works in one click. If the board, list or what you would remove has changed, Notoli refreshes the rows and leaves everything in place. Review the contents before choosing **Remove** again. Removing a list keeps its tasks. Removing a board deletes its tasks.
+
 #### Tasks
 
 By default, tapping a title toggles completion. Note links return to the list or board without opening the note. Turn on **Settings → Views → Descriptive Tasks** to open notes from their titles or shared links and use **Details** during quick add. The checkbox, inline rename and reorder controls work in either mode. Each person on a shared board chooses their own setting.
 
 Use the pencil to edit the title. The description saves when you leave the field. Open **Details** to change the assignee, priority, status or due date and see the Ticket Record. Changes to these fields save immediately. The drawer opens from the right on desktop and from the bottom on phones.
+
+If a task changes while you edit it, Notoli keeps your draft visible. Copy any text you want to keep before closing the draft. Reopen the task to review the current version and reapply your changes.
+
+Choose **Remove** to delete a task immediately. If someone changed the task after you opened its menu, Notoli blocks the deletion and refreshes the list. Review the updated task before choosing **Remove** again.
 
 **Activity log** shows dated comments and expanded changes, including edits from MCP. Filter by Comments or Field changes. The timeline checks for new entries while open and keeps your draft as updates arrive. **Load earlier activity** retrieves older entries.
 

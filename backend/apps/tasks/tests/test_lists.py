@@ -6,12 +6,164 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.test import TransactionTestCase
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
+from apps.notifications.models import Notification
+
+from ..activity import TaskActivity
 from ..models import Board, List, Task
 from .helpers import ListApiFixtures
 
 User = get_user_model()
+
+
+class BoardAndListRevisionTests(ListApiFixtures, APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.owner)
+        self.other = APIClient()
+        self.other.force_authenticate(self.collaborator)
+        self.board_url = f"/api/boards/{self.board.pk}/"
+        self.list_url = f"/api/lists/{self.list.pk}/"
+
+    def effects(self):
+        return Notification.objects.count(), TaskActivity.objects.count()
+
+    def test_only_the_first_rename_succeeds_until_the_other_tab_reloads(self):
+        for url in (self.board_url, self.list_url):
+            # Board renames are owner-only. Both collaborators can rename lists.
+            self.other.force_authenticate(
+                self.owner if url == self.board_url else self.collaborator
+            )
+            before = self.client.get(url).data
+            stamp = self.other.get(url).data["updated_at"]
+            saved = self.other.patch(
+                url, {"name": "Latest", "expected_updated_at": stamp}, format="json"
+            )
+            self.assertEqual(saved.status_code, 200, saved.data)
+            effects = self.effects()
+            stale = self.client.patch(
+                url,
+                {"name": "Draft", "expected_updated_at": before["updated_at"]},
+                format="json",
+            )
+            self.assertEqual(stale.status_code, 409, stale.data)
+            self.assertEqual(
+                self.client.delete(
+                    url, query_params={"expected_revision": before["revision"]}
+                ).status_code,
+                409,
+            )
+            self.assertEqual(self.effects(), effects)
+            latest = self.client.get(url).data
+            self.assertEqual(latest["name"], "Latest")
+            retry = self.client.patch(
+                url,
+                {"name": "Draft", "expected_updated_at": latest["updated_at"]},
+                format="json",
+            )
+            self.assertEqual(retry.status_code, 200, retry.data)
+
+    def test_new_task_blocks_both_deletes_and_membership_replacement(self):
+        board = self.client.get(self.board_url).data
+        row = self.client.get(self.list_url).data
+        created = self.other.post(
+            "/api/tasks/", {"text": "New task", "list": self.list.pk}, format="json"
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        effects = self.effects()
+        for url, old in ((self.board_url, board), (self.list_url, row)):
+            rejected = self.client.delete(
+                url, query_params={"expected_revision": old["revision"]}
+            )
+            self.assertEqual(rejected.status_code, 409, rejected.data)
+        stale = self.client.patch(
+            self.list_url,
+            {
+                "tasks": [],
+                "expected_updated_at": row["updated_at"],
+                "expected_revision": row["revision"],
+            },
+            format="json",
+        )
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(self.effects(), effects)
+        self.assertTrue(self.list.tasks.filter(pk=created.data["id"]).exists())
+        # Child changes alone do not invalidate an unrelated rename.
+        for url, old in ((self.board_url, board), (self.list_url, row)):
+            renamed = self.client.patch(
+                url,
+                {"name": "Updated", "expected_updated_at": old["updated_at"]},
+                format="json",
+            )
+            self.assertEqual(renamed.status_code, 200, renamed.data)
+        for url in (self.list_url, self.board_url):
+            current = self.client.get(url).data
+            self.assertEqual(
+                self.client.delete(
+                    url, query_params={"expected_revision": current["revision"]}
+                ).status_code,
+                204,
+            )
+            self.assertEqual(
+                Task.objects.filter(pk=created.data["id"]).exists(),
+                url == self.list_url,
+            )
+
+    def test_collection_revisions_match_detail_and_include_hidden_content(self):
+        self.list.hidden_by.add(self.owner)
+        items = self.client.get("/api/boards/").data
+        board = next(item for item in items if item["id"] == self.board.pk)
+        self.assertEqual(
+            board["revision"], self.client.get(self.board_url).data["revision"]
+        )
+        task = Task.objects.create(
+            board=self.board, created_by=self.collaborator, text="Unlisted"
+        )
+        updated = self.client.get(self.board_url).data
+        self.assertNotEqual(updated["revision"], board["revision"])
+        self.list.tasks.add(task)
+        self.assertNotEqual(
+            self.client.get(self.board_url).data["revision"], updated["revision"]
+        )
+        rows = self.other.get("/api/lists/", {"board": self.board.pk}).data
+        self.assertEqual(
+            rows[0]["revision"], self.other.get(self.list_url).data["revision"]
+        )
+
+    def test_missing_or_ambiguous_preconditions_reject_without_side_effects(self):
+        effects = self.effects()
+        for url in (self.board_url, self.list_url):
+            self.assertEqual(self.client.patch(url, {"name": "Draft"}).status_code, 400)
+            revision = self.client.get(url).data["revision"]
+            for params in (
+                {},
+                {"expected_revision": "bad"},
+                {"expected_revision": [revision, revision]},
+            ):
+                self.assertEqual(
+                    self.client.delete(url, query_params=params).status_code, 400
+                )
+        self.assertEqual(self.effects(), effects)
+
+    def test_lost_access_takes_precedence_over_stale_data(self):
+        before = self.other.get(self.list_url).data
+        self.board.collaborators.remove(self.collaborator)
+        self.list.name = "Private new name"
+        self.list.save()
+        effects = self.effects()
+        for response in (
+            self.other.patch(
+                self.list_url,
+                {"name": "Draft", "expected_updated_at": before["updated_at"]},
+            ),
+            self.other.delete(
+                self.list_url, query_params={"expected_revision": before["revision"]}
+            ),
+        ):
+            self.assertEqual(response.status_code, 404)
+            self.assertNotIn("Private new name", str(response.data))
+        self.assertEqual(self.effects(), effects)
 
 
 class ListApiTests(ListApiFixtures, APITestCase):

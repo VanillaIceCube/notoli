@@ -49,7 +49,11 @@ class BoardViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         if self.action == "list":
-            return services.visible_boards(self.request.user)
+            return (
+                services.visible_boards(self.request.user)
+                .select_related("owner")
+                .prefetch_related(*services.board_impact())
+            )
         return services.boards_for(self.request.user)
 
     def perform_create(self, serializer):
@@ -59,11 +63,20 @@ class BoardViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.instance = services.update_board(
-            self.request.user, serializer.validated_data, serializer.instance
+            self.request.user,
+            serializer.validated_data,
+            serializer.instance,
+            expected_updated_at=self.request.data.get("expected_updated_at"),
+            expected_revision=self.request.data.get("expected_revision"),
         )
 
     def perform_destroy(self, instance):
-        services.delete_board(self.request.user, instance)
+        revisions = self.request.query_params.getlist("expected_revision")
+        services.delete_board(
+            self.request.user,
+            instance,
+            expected_revision=revisions[0] if len(revisions) == 1 else None,
+        )
 
     @action(detail=True, methods=["post"], url_path="collaborators")
     def add_collaborator(self, request, pk=None):
@@ -90,7 +103,7 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         if self.action == "list":
             return services.visible_lists(
                 self.request.user, board_id=self.request.query_params.get("board")
-            )
+            ).prefetch_related("tasks", "task_memberships")
         return services.lists_for(
             self.request.user, board_id=self.request.query_params.get("board")
         )
@@ -102,11 +115,20 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.instance = services.update_list(
-            self.request.user, serializer.validated_data, serializer.instance
+            self.request.user,
+            serializer.validated_data,
+            serializer.instance,
+            expected_updated_at=self.request.data.get("expected_updated_at"),
+            expected_revision=self.request.data.get("expected_revision"),
         )
 
     def perform_destroy(self, instance):
-        services.delete_list(self.request.user, instance)
+        revisions = self.request.query_params.getlist("expected_revision")
+        services.delete_list(
+            self.request.user,
+            instance,
+            expected_revision=revisions[0] if len(revisions) == 1 else None,
+        )
 
     @action(detail=False, methods=["patch"], url_path="reorder")
     def reorder(self, request):
@@ -116,6 +138,7 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
             request.data.get("ordered_ids"),
             visible_only=True,
         )
+        prefetch_related_objects(rows, "tasks", "task_memberships")
         return Response(self.get_serializer(rows, many=True).data)
 
 
@@ -143,11 +166,19 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.instance = services.update_task(
-            self.request.user, serializer.validated_data, serializer.instance
+            self.request.user,
+            serializer.validated_data,
+            serializer.instance,
+            expected_updated_at=self.request.data.get("expected_updated_at"),
         )
 
     def perform_destroy(self, instance):
-        services.delete_task(self.request.user, instance)
+        revisions = self.request.query_params.getlist("expected_updated_at")
+        services.delete_task(
+            self.request.user,
+            instance,
+            expected_updated_at=revisions[0] if len(revisions) == 1 else None,
+        )
 
     @action(detail=True, methods=["get"])
     def activity(self, request, pk=None):

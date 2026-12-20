@@ -345,6 +345,7 @@ def create_server():
         request_id: RequestID,
         list_id: ID,
         task_id: ID,
+        expected_updated_at: str,
         text: Title | None = None,
         description: Description | None = None,
         status: TaskStatus | None = None,
@@ -354,6 +355,7 @@ def create_server():
     ) -> Task:
         """Update a task from get_tasks; set status to Complete to finish it. Requires notoli:write.
 
+        Pass the updated_at you reviewed as expected_updated_at.
         The same task may appear in multiple lists; edits affect every occurrence and notify collaborators.
         """
         return await call(
@@ -361,6 +363,7 @@ def create_server():
             request_id=request_id,
             list_id=list_id,
             task_id=task_id,
+            expected_updated_at=expected_updated_at,
             text=text,
             description=description,
             status=status,
@@ -458,13 +461,15 @@ def create_server():
     async def update_board(
         request_id: RequestID,
         board_id: ID,
+        expected_updated_at: str,
         name: Title | None = None,
         description: Description | None = None,
     ) -> BoardSummary:
-        """Change an owned board's name/description. Requires notoli:organize; ownership and collaborators stay managed separately."""
+        """Change an owned board's name/description. Requires notoli:organize; ownership and collaborators stay managed separately. Pass the updated_at you reviewed as expected_updated_at."""
         return await call(
             "update_board",
             request_id=request_id,
+            expected_updated_at=expected_updated_at,
             board_id=board_id,
             name=name,
             description=description,
@@ -516,13 +521,15 @@ def create_server():
     async def update_list(
         request_id: RequestID,
         list_id: ID,
+        expected_updated_at: str,
         name: Title | None = None,
         description: Description | None = None,
     ) -> ListSummary:
-        """Change an accessible list's name/description. Requires notoli:organize. Lists stay in their original board."""
+        """Change an accessible list's name/description. Requires notoli:organize. Lists stay in their original board. Pass the updated_at you reviewed as expected_updated_at."""
         return await call(
             "update_list",
             request_id=request_id,
+            expected_updated_at=expected_updated_at,
             list_id=list_id,
             name=name,
             description=description,
@@ -685,6 +692,7 @@ def create_server():
         request_id: RequestID,
         board_id: ID,
         task_id: ID,
+        expected_updated_at: str,
         text: Title | None = None,
         description: Description | None = None,
         status: TaskStatus | None = None,
@@ -692,12 +700,13 @@ def create_server():
         assignee: Assignee | None | MISSING = MISSING,
         priority: TaskPriority | MISSING = MISSING,
     ) -> Task:
-        """Edit an accessible board task, including one in no list. Requires notoli:write. Edits affect every occurrence."""
+        """Edit an accessible board task, including one in no list. Requires notoli:write. Edits affect every occurrence. Pass the updated_at you reviewed as expected_updated_at."""
         return await call(
             "update_board_task",
             request_id=request_id,
             board_id=board_id,
             task_id=task_id,
+            expected_updated_at=expected_updated_at,
             text=text,
             description=description,
             status=status,

@@ -24,6 +24,8 @@ class UserSummarySerializer(serializers.ModelSerializer):
 
 
 class BoardSerializer(serializers.ModelSerializer):
+    revision = serializers.SerializerMethodField()
+    get_revision = staticmethod(services.removal_revision)
     owner_details = UserSummarySerializer(source="owner", read_only=True)
     collaborators_details = UserSummarySerializer(
         source="collaborators", many=True, read_only=True
@@ -47,6 +49,8 @@ class BoardDetailSerializer(BoardSerializer):
 
 
 class ListSerializer(serializers.ModelSerializer):
+    revision = serializers.SerializerMethodField()
+    get_revision = staticmethod(services.removal_revision)
     tasks = serializers.PrimaryKeyRelatedField(
         many=True,
         queryset=Task.objects.all(),

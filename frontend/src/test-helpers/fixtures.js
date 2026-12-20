@@ -1,6 +1,8 @@
 export const boardFixtures = [
   {
     id: 1,
+    updated_at: '2026-01-01T00:00:00Z',
+    revision: 'original',
     name: 'test_board_01',
     owner: 1,
     owner_details: { id: 1, username: 'owner', email: 'owner@example.com', display_name: 'owner' },
@@ -18,7 +20,7 @@ export const boardFixtures = [
 ];
 
 export const listFixtures = [
-  { id: 10, name: 'test_list_01' },
+  { id: 10, updated_at: '2026-01-01T00:00:00Z', revision: 'original', name: 'test_list_01' },
   { id: 11, name: 'test_list_02' },
 ];
 

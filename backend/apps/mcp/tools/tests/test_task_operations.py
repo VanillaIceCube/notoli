@@ -70,6 +70,7 @@ class TaskToolTests(TestCase):
             "update_task",
             list_id=self.board_list.pk,
             task_id=task["id"],
+            expected_updated_at=task["updated_at"],
             text=None,
             description=None,
             status="Complete",
@@ -98,6 +99,50 @@ class TaskToolTests(TestCase):
             events, {Notification.EVENT_TASK_CREATED, Notification.EVENT_TASK_COMPLETED}
         )
 
+    def test_mcp_edit_invalidates_web_drafts_and_replay_does_not_write_twice(self):
+        from rest_framework.test import APIClient
+
+        task = self.call("add_task", list_id=self.board_list.pk, text="Original")
+        web = APIClient()
+        web.force_authenticate(self.other)
+        url = f"/api/tasks/{task['id']}/"
+        version = web.get(url).data["updated_at"]
+        request = dict(
+            list_id=self.board_list.pk,
+            task_id=task["id"],
+            request_id=str(uuid4()),
+            expected_updated_at=task["updated_at"],
+            text="New",
+        )
+        result = self.call("update_task", **request)
+        self.assertTrue(self.call("update_task", **request)["replayed"])
+        for operation, scope in (
+            ("update_task", {"list_id": self.board_list.pk}),
+            ("update_board_task", {"board_id": self.board.pk}),
+        ):
+            with self.assertRaisesRegex(ValueError, "task changed"):
+                self.call(
+                    operation,
+                    **scope,
+                    task_id=task["id"],
+                    status="Complete",
+                    expected_updated_at=task["updated_at"],
+                )
+        stale = {"expected_updated_at": version}
+        self.assertEqual(
+            web.patch(url, {**stale, "text": "Old"}, format="json").status_code, 409
+        )
+        self.assertEqual(web.delete(url, query_params=stale).status_code, 409)
+        current = Task.objects.get(pk=task["id"])
+        self.assertEqual(current.updated_at.isoformat(), result["updated_at"])
+        self.assertEqual(current.text, "New")
+        self.assertEqual(
+            Notification.objects.filter(
+                event_type=Notification.EVENT_TASK_UPDATED, task=current
+            ).count(),
+            1,
+        )
+
     def test_shared_comments_history_and_retries(self):
         task = self.call(
             "add_board_task",
@@ -115,10 +160,19 @@ class TaskToolTests(TestCase):
         self.assertTrue(self.call("add_task_comment", **request)["replayed"])
         self.assertEqual(posted["actor"], self.user.pk)
         self.assertEqual(posted["source"], "mcp")
-        self.call(
-            "update_board_task", **target, priority="High", assignee=self.other.pk
+        edited = self.call(
+            "update_board_task",
+            **target,
+            expected_updated_at=task["updated_at"],
+            priority="High",
+            assignee=self.other.pk,
         )
-        closed = self.call("update_board_task", **target, status="Cancelled")
+        closed = self.call(
+            "update_board_task",
+            **target,
+            expected_updated_at=edited["updated_at"],
+            status="Cancelled",
+        )
         self.assertEqual(closed["completed_by"], self.user.pk)
 
         make_token(self.other, self.app, "reader", scope="notoli:read")
@@ -333,6 +387,7 @@ class TaskToolTests(TestCase):
                 "update_task",
                 list_id=self.board_list.pk,
                 task_id=foreign.pk,
+                expected_updated_at=foreign.updated_at.isoformat(),
                 text=None,
                 description=None,
                 status="Complete",

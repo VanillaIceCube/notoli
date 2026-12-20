@@ -14,6 +14,14 @@ describe('lastBoard', () => {
     expect(getLastBoardId()).toBe('12');
   });
 
+  test('uses email when a session has no username', () => {
+    sessionStorage.setItem('email', 'reader@example.test');
+    rememberLastBoard(12);
+    expect(getLastBoardId()).toBe('12');
+    sessionStorage.setItem('username', 'reader');
+    expect(getLastBoardId()).toBeNull();
+  });
+
   test('does not leak one user board choice to another user', () => {
     sessionStorage.setItem('username', 'andrew');
     rememberLastBoard(12);

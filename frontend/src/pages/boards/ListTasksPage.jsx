@@ -6,13 +6,13 @@ import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { Link, useLocation, useParams } from 'react-router';
-import { taskPath } from '../../utils/navigation';
+import { taskPath, taskReturnPath } from '../../utils/navigation';
 import { isClosed, taskEditConflict, taskUpdateConflict } from '../../utils/taskStatus';
 import { useSnackbar } from '../../components/app-core/AppSnackbar';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell, { BoardRowAction, RowMarker } from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
-import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from '../../components/boards/SortableRows';
+import SortableRows from '../../components/boards/SortableRows';
 import styles from './ListTasksPage.module.css';
 import {
   createTask,
@@ -356,13 +356,15 @@ export default function ListTasksPage({
             pointerEvents: isReordering ? 'none' : 'auto',
           }}
           slotProps={{
-            input: { 'aria-label': `Mark ${task.text} complete` },
+            input: { 'aria-label': `Mark ${task.text} complete`, 'data-page-gesture-start': true },
           }}
         />
         {titleInteractive && descriptiveTasks ? (
           <Button
             component={Link}
             to={taskPath(boardId, task.id, listId)}
+            state={{ from: taskReturnPath(boardId, listId) }}
+            data-page-gesture-start
             aria-label={`View ${task.text}`}
             sx={{ flexGrow: 1, minWidth: 0, alignSelf: 'stretch', p: 0, textTransform: 'none' }}
           >
@@ -388,7 +390,6 @@ export default function ListTasksPage({
             data-testid={`task-drag-handle-${task.id}`}
             color="inherit"
             sx={{ cursor: 'grab' }}
-            style={DRAG_HANDLE_TOUCH_STYLE}
             {...handleProps}
           >
             <DragIndicator />

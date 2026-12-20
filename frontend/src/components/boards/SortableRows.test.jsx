@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from './SortableRows';
+import SortableRows from './SortableRows';
 import { renderWithProviders } from '../../test-helpers/utils';
 const rows = [
   {
@@ -52,12 +52,7 @@ describe('SortableRows', () => {
         isReordering
         onDragEnd={vi.fn()}
         renderRow={(row, handleProps) => (
-          <button
-            type="button"
-            data-testid={`drag-${row.id}`}
-            style={DRAG_HANDLE_TOUCH_STYLE}
-            {...handleProps}
-          >
+          <button type="button" data-testid={`drag-${row.id}`} {...handleProps}>
             {row.name}
           </button>
         )}

@@ -55,6 +55,9 @@ vi.mock('./pages/boards/BoardListsPage', async () => {
           <button type="button" onClick={() => navigate('/board/1/list/2')}>
             OpenList
           </button>
+          <button type="button" onClick={() => navigate(-1)}>
+            Back
+          </button>
           BoardListsPage
         </div>
       );
@@ -168,6 +171,15 @@ describe('App', () => {
       }),
     );
     expect(screen.getByTestId('drawer')).toHaveTextContent('DrawerOpen');
+  });
+  test('Back abandons a pending list while the previous board is still visible', async () => {
+    sessionStorage.setItem('accessToken', 'token');
+    renderApp('/board/1');
+    await userEvent.click(await screen.findByRole('button', { name: 'OpenList' }));
+    expect(await screen.findByTestId('hidden-list-page')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByTestId('hidden-list-page')).not.toBeInTheDocument();
+    expect(screen.getByTestId('active-board-page')).toBeVisible();
   });
   test('when a board route is loading, it keeps the previous page visible until ready', async () => {
     sessionStorage.setItem('accessToken', 'token');
@@ -344,6 +356,24 @@ describe('real session route lifecycle', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+
+  test.each(['menu', 'user profile', 'notifications'])(
+    'browser Back reveals the prior board with %s open',
+    async (name) => {
+      const { startSession } = await import('./services/authentication/sessionState');
+      startSession(credentials);
+      window.history.replaceState({}, '', '/board/1');
+      window.history.pushState({ idx: 1, key: 'list' }, '', '/board/1/list/2');
+      render(<SessionApp />);
+      await waitFor(() => expect(document.title).toBe('Notoli - Campout - At the lake'));
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(screen.queryByRole('button', { name: 'menu' })).not.toBeInTheDocument();
+      window.history.back();
+      await waitFor(() => expect(window.location.pathname).toBe('/board/1'));
+      expect(await screen.findByRole('button', { name: 'menu' })).toBeVisible();
+      await waitFor(() => expect(screen.getByText('Campout')).toBeVisible());
+    },
+  );
 
   test('opening Connected Apps from a list clears the board header and list title', async () => {
     const { startSession } = await import('./services/authentication/sessionState');

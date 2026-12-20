@@ -1,6 +1,6 @@
 import { McpAvailabilityContext } from './McpAvailability';
 import useSession from '../../hooks/authentication/useSession';
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import {
   AppBar,
   Box,
@@ -29,6 +29,7 @@ export default function AppHeader({ appBarHeader, setDrawerOpen, boards = [] }) 
   const navigate = useNavigate();
 
   const [profileAnchorEl, setProfileAnchorEl] = useState(null);
+  useEffect(() => setProfileAnchorEl(null), [location.key]);
   const profileMenuOpen = Boolean(profileAnchorEl);
   const session = useSession();
   const { username: profileUsername, email: profileEmail } = session;
@@ -51,7 +52,11 @@ export default function AppHeader({ appBarHeader, setDrawerOpen, boards = [] }) 
               startIcon={<ChevronLeft />}
               aria-label={originList ? `Back to list ${appBarHeader}` : 'Back to board'}
               sx={{ minWidth: 0, mr: 'auto', textTransform: 'none' }}
-              onClick={() => navigate(taskReturnPath(board.boardId, originList), { replace: true })}
+              onClick={() => {
+                const parent = taskReturnPath(board.boardId, originList);
+                if (location.state?.from === parent) navigate(-1);
+                else navigate(parent, { replace: true });
+              }}
             >
               <Typography variant="h6" component="span" noWrap>
                 {appBarHeader || parentBoard?.name || 'Back to board'}

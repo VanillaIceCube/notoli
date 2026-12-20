@@ -90,6 +90,15 @@ describe('AppHeader', () => {
     renderWithProviders(<AppHeader appBarHeader="Board" setDrawerOpen={setDrawerOpen} />);
     expect(screen.queryByLabelText('Back to board')).not.toBeInTheDocument();
   });
+  test.each([
+    ['/board/1/list/2', '', '/board/1'],
+    ['/board/1/task/5', '?list=2', '/board/1/list/2'],
+  ])('uses the existing parent entry from %s', async (pathname, search, from) => {
+    mockUseLocation.mockReturnValue({ pathname, search, state: { from } });
+    renderWithProviders(<AppHeader appBarHeader="Parent" setDrawerOpen={setDrawerOpen} />);
+    await userEvent.click(screen.getByRole('button', { name: /Back to/ }));
+    expect(mockNavigate).toHaveBeenCalledWith(-1);
+  });
   test('the note back button returns to the originating list', async () => {
     mockUseLocation.mockReturnValue({ pathname: '/board/1/task/5', search: '?list=2' });
     renderWithProviders(

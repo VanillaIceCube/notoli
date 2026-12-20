@@ -18,13 +18,19 @@ export default defineConfig(({ mode }) => ({
     mode === 'phone'
       ? {
           include: [
+            '@dnd-kit/core',
+            '@dnd-kit/sortable',
+            '@dnd-kit/utilities',
             '@testing-library/react',
             '@testing-library/user-event',
             '@mui/icons-material/ArrowBack',
             '@mui/icons-material/ArrowBackRounded',
             '@mui/icons-material/ChatBubbleOutlineOutlined',
+            '@mui/icons-material/CheckRounded',
+            '@mui/icons-material/DragIndicator',
             '@mui/icons-material/LinkOffOutlined',
             '@mui/icons-material/Refresh',
+            '@mui/icons-material/Reorder',
           ],
         }
       : undefined,

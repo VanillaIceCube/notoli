@@ -1,14 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchBoards } from '../../services/boards/notoliApiClient';
 import useSession, { useSessionGuard } from '../authentication/useSession';
 
+function readOrder(key) {
+  if (!key) return [];
+  try {
+    const ids = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(ids) ? ids.filter(Number.isSafeInteger) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function useBoardList() {
-  const { accessToken } = useSession();
+  const { accessToken, username, email } = useSession();
+  const account = username || email;
+  const orderKey = account && `notoli:boardOrder:${account}`;
+  const [order, setOrder] = useState(() => readOrder(orderKey));
   const isCurrentSession = useSessionGuard();
   const [boards, setBoards] = useState([]);
   const [loading, setLoading] = useState(Boolean(accessToken));
   const [loadError, setLoadError] = useState(null);
   const pendingChangesRef = useRef(null);
+
+  useEffect(() => {
+    if (!orderKey) return;
+    function syncOrder(event) {
+      if (event.key === orderKey || event.key === null) setOrder(readOrder(orderKey));
+    }
+    window.addEventListener('storage', syncOrder);
+    return () => window.removeEventListener('storage', syncOrder);
+  }, [orderKey]);
+
   const loadBoards = useCallback(async () => {
     if (!accessToken) {
       setBoards([]);
@@ -50,5 +73,31 @@ export default function useBoardList() {
     setLoadError(null);
   }
 
-  return { boards, loading, loadError, updateBoards, retry: loadBoards };
+  // Only rank the current API result. New boards follow the saved ones in server order.
+  const orderedBoards = useMemo(() => {
+    if (!order.length) return boards;
+    const positions = new Map(order.map((id, index) => [id, index]));
+    return [...boards].sort(
+      (a, b) => (positions.get(a.id) ?? order.length) - (positions.get(b.id) ?? order.length),
+    );
+  }, [boards, order]);
+
+  function moveBoard(id, overId) {
+    if (!isCurrentSession() || !orderKey) return false;
+    const ids = orderedBoards.map((board) => board.id);
+    const from = ids.indexOf(id);
+    const to = ids.indexOf(overId);
+    if (from < 0 || to < 0 || from === to) return false;
+    ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    try {
+      localStorage.setItem(orderKey, JSON.stringify(ids));
+    } catch {
+      return false;
+    }
+    setOrder(ids);
+    return true;
+  }
+
+  return { boards: orderedBoards, loading, loadError, updateBoards, moveBoard, retry: loadBoards };
 }

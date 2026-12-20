@@ -60,6 +60,10 @@ function PullHarness({
       <span data-testid="ready">{refreshReady ? 'ready' : 'idle'}</span>
       <span data-testid="refreshing">{isRefreshing ? 'refreshing' : 'idle'}</span>
       <input aria-label="name" />
+      <a href="/board/1">Ordinary link</a>
+      <a href="/board/1/task/2" data-page-gesture-start>
+        Task link
+      </a>
       <button type="button" onClick={onActivate}>
         <svg data-testid="action-icon" aria-hidden="true" />
         Open item
@@ -280,6 +284,25 @@ describe('usePageGestures', () => {
     });
     expect(onRefresh).not.toHaveBeenCalled();
   });
+  test('leaves ordinary links and scrolled task links to the browser', () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} onOpenDrawer={vi.fn()} />);
+    for (const [name, scrollY] of [
+      ['Ordinary link', 0],
+      ['Task link', 120],
+    ]) {
+      setTouchViewport({ scrollY });
+      const target = screen.getByRole('link', { name });
+      const move = touchEvent('touchmove', { target, y: 90 });
+      act(() => {
+        target.dispatchEvent(touchEvent('touchstart', { target }));
+        target.dispatchEvent(move);
+        target.dispatchEvent(touchEvent('touchend', { target }));
+      });
+      expect(move.defaultPrevented).toBe(false);
+    }
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
   test.each(['Open item', 'action-icon', 'Custom action'])(
     'claims drawer swipes and refresh pulls starting on %s',
     async (name) => {
@@ -311,6 +334,7 @@ describe('usePageGestures', () => {
     ['nested icon', () => screen.getByTestId('action-icon')],
     ['ARIA button', () => screen.getByRole('button', { name: 'Custom action' })],
     ['opted-in checkbox label', () => screen.getByText('Checklist item')],
+    ['opted-in task link', () => screen.getByRole('link', { name: 'Task link' })],
   ])('keeps moves and releases native within 10 pixels of a %s', (_name, getTarget) => {
     const onRefresh = vi.fn();
     const onOpenDrawer = vi.fn();
@@ -442,6 +466,22 @@ describe('usePageGestures', () => {
     expect(screen.getByTestId('ready')).toHaveTextContent('idle');
     act(() => window.dispatchEvent(touchEvent('touchend')));
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test('continues a slow pull after Chrome takes over scrolling at the top', async () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} />);
+    const target = screen.getByRole('link', { name: 'Task link' });
+    const move = touchEvent('touchmove', { target, y: REFRESH_PULL_PX });
+    Object.defineProperty(move, 'cancelable', { value: false });
+    await act(async () => {
+      target.dispatchEvent(touchEvent('touchstart', { target }));
+      target.dispatchEvent(touchEvent('touchmove', { target, y: 9 }));
+      target.dispatchEvent(move);
+      target.dispatchEvent(touchEvent('touchend', { target }));
+    });
+    expect(move.preventDefault).not.toHaveBeenCalled();
+    expect(onRefresh).toHaveBeenCalledOnce();
   });
 
   test('tracks early movement and lets a small diagonal start resolve into a pull', async () => {

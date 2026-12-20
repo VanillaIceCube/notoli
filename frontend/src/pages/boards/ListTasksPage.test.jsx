@@ -85,7 +85,9 @@ function setMobilePullViewport() {
 }
 describe('ListTasksPage', () => {
   // Load the lazy dialog before timed assertions so each test can run in isolation.
-  beforeAll(() => import('../../components/boards/TaskEditor'));
+  beforeAll(() => {
+    if (import.meta.env.MODE !== 'phone') return import('../../components/boards/TaskEditor');
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -104,6 +106,40 @@ describe('ListTasksPage', () => {
     });
     fetchBoardApi.mockResolvedValue(boardFixtures[0]);
   });
+  test.runIf(import.meta.env.MODE === 'phone')(
+    'phone board pulls refresh once from task controls and across the divider',
+    async () => {
+      const { commands, page } = await import('vitest/browser');
+      await renderWithDescriptiveTasks();
+      const list = within(screen.getByTestId('task-list'));
+      const divider = list.getAllByRole('separator')[0];
+      const title = list.getByText('test_task_01');
+      const checkbox = list.getAllByRole('checkbox')[0];
+      const actions = list.getAllByRole('button')[0];
+      await commands.pullFrom(page.elementLocator(title), { distance: 32 });
+      expect(fetchTasks).toHaveBeenCalledTimes(1);
+      for (const [name, target, options] of [
+        ['title', title],
+        ['checkbox', checkbox],
+        ['actions', actions],
+        ['left divider', divider, { across: 0.06 }],
+        ['middle divider', divider, { across: 0.5 }],
+        ['right divider', divider, { across: 0.94 }],
+        ['diagonal start on divider', divider, { drift: 11 }],
+        ['device mode divider', divider, { mouse: true }],
+        ['device mode title', title, { mouse: true }],
+        ['device mode checkbox', checkbox, { mouse: true }],
+        ['device mode actions', actions, { mouse: true }],
+      ]) {
+        const before = fetchTasks.mock.calls.length;
+        await commands.pullFrom(page.elementLocator(target), options);
+        await waitFor(() => expect(fetchTasks, name).toHaveBeenCalledTimes(before + 1));
+        expect(screen.getByTestId('location')).toHaveTextContent('/board/1/list/5');
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(updateTask).not.toHaveBeenCalled();
+      }
+    },
+  );
   test('when the page loads, it shows a loading state', async () => {
     const deferred = createDeferred();
     fetchTasks.mockReturnValueOnce(deferred.promise);
@@ -793,45 +829,71 @@ describe('ListTasksPage', () => {
       }),
     ).toBeInTheDocument();
   });
-  test('when a mobile user pulls down from a task title, it refreshes without checking it off', async () => {
-    setMobilePullViewport();
-    fetchSettings.mockResolvedValue({ auto_hide_timing: 'off', descriptive_task_modal: false });
-    await renderTaskPage();
-    const taskTitle = screen.getByText('test_task_01');
-    fireEvent.touchStart(taskTitle, {
-      touches: [
-        {
-          clientX: 120,
-          clientY: 20,
-        },
-      ],
-    });
-    fireEvent.touchMove(taskTitle, {
-      touches: [
-        {
-          clientX: 122,
-          clientY: 112,
-        },
-      ],
-    });
-    expect(
-      await screen.findByRole('status', {
-        name: /release to refresh/i,
-      }),
-    ).toBeInTheDocument();
-    fireEvent.touchEnd(taskTitle, {
-      changedTouches: [
-        {
-          clientX: 122,
-          clientY: 112,
-        },
-      ],
-    });
-    await waitFor(() => {
-      expect(fetchTasks).toHaveBeenCalledTimes(2);
-    });
-    expect(screen.getByRole('checkbox', { name: 'Mark test_task_01 complete' })).not.toBeChecked();
-  });
+  test.each([false, true])(
+    'a pull on a task title refreshes without activating it (descriptive tasks %s)',
+    async (descriptive) => {
+      setMobilePullViewport();
+      fetchSettings.mockResolvedValue({
+        auto_hide_timing: 'off',
+        descriptive_task_modal: descriptive,
+      });
+      await renderTaskPage();
+      const taskTitle = screen.getByText('test_task_01');
+      fireEvent.touchStart(taskTitle, {
+        touches: [
+          {
+            clientX: 120,
+            clientY: 20,
+          },
+        ],
+      });
+      fireEvent.touchMove(taskTitle, {
+        touches: [
+          {
+            clientX: 122,
+            clientY: 112,
+          },
+        ],
+      });
+      expect(
+        await screen.findByRole('status', {
+          name: /release to refresh/i,
+        }),
+      ).toBeInTheDocument();
+      fireEvent.touchEnd(taskTitle, {
+        changedTouches: [
+          {
+            clientX: 122,
+            clientY: 112,
+          },
+        ],
+      });
+      await waitFor(() => {
+        expect(fetchTasks).toHaveBeenCalledTimes(2);
+      });
+      expect(
+        screen.getByRole('checkbox', { name: 'Mark test_task_01 complete' }),
+      ).not.toBeChecked();
+      expect(screen.getByTestId('location')).toHaveTextContent('/board/1/list/5');
+    },
+  );
+  test.each(['separator', 'checkbox', 'button'])(
+    'pulling between tasks refreshes once when the touch lands on a %s',
+    async (role) => {
+      setMobilePullViewport();
+      await renderWithDescriptiveTasks();
+      const list = within(screen.getByTestId('task-list'));
+      const target = list.getAllByRole(role)[0];
+      fireEvent.touchStart(target, { touches: [{ clientX: 40, clientY: 120 }] });
+      fireEvent.touchMove(target, { touches: [{ clientX: 40, clientY: 204 }] });
+      expect(await screen.findByRole('status', { name: /release to refresh/i })).toBeVisible();
+      expect(fireEvent.touchEnd(target)).toBe(false);
+      await waitFor(() => expect(fetchTasks).toHaveBeenCalledTimes(2));
+      expect(updateTask).not.toHaveBeenCalled();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent('/board/1/list/5');
+    },
+  );
   test('when a mobile refresh is pending, it keeps existing tasks visible', async () => {
     setMobilePullViewport();
     await renderTaskPage();

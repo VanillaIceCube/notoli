@@ -204,6 +204,12 @@ describe('BoardNavigationDrawer', () => {
       expect(screen.queryByText('test_board_01')).not.toBeInTheDocument();
     });
   });
+  test('the header close button dismisses navigation from the keyboard', async () => {
+    const { setDrawerOpen } = await renderDrawer();
+    screen.getByRole('button', { name: 'Close navigation' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(setDrawerOpen).toHaveBeenCalledWith(false);
+  });
   test('when a board item is clicked, it navigates to the board route', async () => {
     await renderDrawer();
     await openBoardList();
@@ -213,6 +219,37 @@ describe('BoardNavigationDrawer', () => {
     await userEvent.click(board);
     expect(board).toHaveAttribute('aria-current', 'page');
   });
+  test.runIf(import.meta.env.MODE === 'phone')(
+    'phone board reordering saves the drop and leaves the active board selected',
+    async () => {
+      const user = userEvent.setup();
+      const view = await renderDrawer({ route: '/board/1' });
+      await openBoardList();
+      await user.click(
+        await screen.findByRole('button', { name: 'Board actions for test_board_02' }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Reorder' }));
+      expect(screen.queryByText('Loading page…')).not.toBeInTheDocument();
+      const handle = await screen.findByRole('button', { name: 'Drag test_board_02' });
+      await waitFor(() => expect(handle).toHaveFocus());
+      await user.keyboard('[Space]');
+      await waitFor(() => expect(handle).toHaveAttribute('aria-pressed', 'true'));
+      const first = screen.getByRole('button', { name: 'Drag test_board_01' });
+      await user.keyboard('[ArrowUp]');
+      await waitFor(() => {
+        expect(handle.getBoundingClientRect().top).toBeLessThan(first.getBoundingClientRect().top);
+      });
+      await user.keyboard('[Space]');
+      await user.click(screen.getByRole('button', { name: 'Done reordering' }));
+      expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', '/board/2');
+      expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', '/board/1');
+      view.unmount();
+      await renderDrawer({ route: '/board/1' });
+      await openBoardList();
+      expect((await screen.findAllByRole('link'))[0]).toHaveAttribute('href', '/board/2');
+      localStorage.removeItem('notoli:boardOrder:owner');
+    },
+  );
   test.runIf(import.meta.env.MODE === 'phone')(
     'phone board indicator starts on the selected row and slides only after expansion',
     async () => {
@@ -229,6 +266,35 @@ describe('BoardNavigationDrawer', () => {
       );
 
       await waitFor(() => expect(marker.transitionProperty).toBe('transform'));
+    },
+  );
+  test.runIf(import.meta.env.MODE === 'phone')(
+    'phone board selection keeps rows in place and preserves wrapping through reorder',
+    async () => {
+      const name = 'Research and conference planning for the spring workshop';
+      fetchBoardsApi.mockResolvedValueOnce([{ ...boardFixtures[0], name }, boardFixtures[1]]);
+      await renderDrawer({ route: '/board/2' });
+      await openBoardList();
+      const link = await screen.findByRole('link', { name });
+      // Focusing a link during expansion can scroll the partially revealed list.
+      const list = screen.getByRole('list', { name: 'Boards' });
+      const marker = getComputedStyle(list, '::before');
+      await waitFor(() => expect(marker.transitionProperty).toBe('transform'));
+      const metrics = () => {
+        const label = within(screen.getByLabelText('Boards')).getByText(name);
+        return [getComputedStyle(label).fontWeight, label.offsetWidth, label.offsetHeight];
+      };
+      const original = metrics();
+      const rowTop = link.getBoundingClientRect().top;
+      await userEvent.click(link);
+      expect(link).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('button', { name: 'Board ' + name })).toBeVisible();
+      expect(link.getBoundingClientRect().top).toBe(rowTop);
+      expect(metrics()).toEqual(original);
+      await userEvent.click(screen.getByRole('button', { name: 'Board actions for ' + name }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Reorder' }));
+      await screen.findByRole('button', { name: 'Drag ' + name });
+      expect(metrics()).toEqual(original);
     },
   );
   test('the marker follows the current board even when a name wraps', async () => {
@@ -269,7 +335,7 @@ describe('BoardNavigationDrawer', () => {
       }),
     ).toBeInTheDocument();
   });
-  test('when a collaborator opens a shared board menu, only Share is visible', async () => {
+  test('a collaborator can reorder shared boards without owner actions', async () => {
     sessionStorage.setItem('username', 'collab');
     sessionStorage.setItem('email', 'collab@example.com');
     await renderDrawer();
@@ -290,6 +356,25 @@ describe('BoardNavigationDrawer', () => {
         name: /remove/i,
       }),
     ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Reorder' }));
+    expect(await screen.findByRole('button', { name: 'Drag test_board_01' })).toBeVisible();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    const done = screen.getByRole('button', { name: 'Done reordering' });
+    expect(within(done).getByTestId('CheckRoundedIcon')).toBeVisible();
+    await userEvent.click(done);
+    expect(screen.getByRole('button', { name: 'Board actions for test_board_01' })).toHaveFocus();
+  });
+  test('a single visible board cannot enter reorder mode', async () => {
+    fetchBoardsApi.mockResolvedValueOnce([boardFixtures[0]]);
+    await renderDrawer();
+    await openBoardList();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Board actions for test_board_01' }),
+    );
+    expect(screen.getByRole('menuitem', { name: 'Reorder' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
   test('when Add board is clicked, it shows the new board input', async () => {
     await renderDrawer();
@@ -748,8 +833,9 @@ describe('BoardNavigationDrawer menu transitions', () => {
       expect(actions.map((item) => item.textContent)).toEqual([
         'Share',
         'Rename',
-        'Remove',
+        'Reorder',
         'Hide',
+        'Remove',
       ]);
       // Force a measurable exit interval in jsdom (it does not lay out the paper).
       vi.spyOn(menu.parentElement, 'clientHeight', 'get').mockReturnValue(180);

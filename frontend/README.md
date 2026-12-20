@@ -127,6 +127,21 @@ helper and snackbar feedback, guard missing tokens, and navigate away after
 deleting the active board. Keep routing helper invalid-input coverage alongside
 the documented singular/plural compatibility behavior.
 
+Board, list and note navigation uses browser history. The header goes back one
+entry when the parent opened the current page. A direct link uses the parent
+route instead. Browser Back reveals the previous page without leaving the
+drawer or Settings over it. Direct entry adds no artificial history.
+
+To arrange visible boards, open a board’s three-dot menu and choose **Reorder**.
+Drag the handles or press Space on a handle, move with the arrow keys and press
+Space to drop. Each drop saves the order for your account in this browser.
+Select **Done reordering** to return to board links. Your order does not
+change anyone else’s view, move tasks or change which board opens at sign-in.
+
+In both task views, pull down at the top to refresh. You can start on a task
+title, a checkbox or the line between tasks. Swipe left to open navigation or
+scroll normally away from the top. Reordering uses the dedicated drag handles.
+
 #### Menu exit and refresh behavior
 
 Keep permission-dependent menu selection through MUI's exit transition and clear
@@ -198,9 +213,11 @@ npm run format:check
 npm run build
 ```
 
-The phone calendar dismissal test also runs with `npm test`. To check the board drawer indicator,
-calendar dismissal, feedback dialog layout and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
-`npx playwright install chromium` and run `npm run test:browser`.
+Install Chromium once with `npx playwright install chromium` and run `npm run test:browser`.
+The Playwright tests cover drawer selection and reordering, calendar dismissal,
+feedback dialog layout and long client IDs on Connected Apps. They also drag from
+task titles, checkboxes, action buttons and several points on the divider,
+checking that each full pull refreshes exactly once.
 
 ## 🛠️ Maintenance
 

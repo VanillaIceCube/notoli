@@ -26,7 +26,7 @@ const VERTICAL_REORDER_DRAG_MODIFIERS = [
     x: 0,
   }),
 ];
-export const DRAG_HANDLE_TOUCH_STYLE = {
+const DRAG_HANDLE_TOUCH_STYLE = {
   touchAction: 'none',
   userSelect: 'none',
   WebkitUserSelect: 'none',
@@ -60,7 +60,7 @@ function SortableRow({ rowId, testIdPrefix, children }) {
         zIndex: isDragging ? 1 : 'auto',
       }}
     >
-      {children({ handleProps: { ...attributes, ...listeners } })}
+      {children({ handleProps: { ...attributes, ...listeners, style: DRAG_HANDLE_TOUCH_STYLE } })}
     </Box>
   );
 }

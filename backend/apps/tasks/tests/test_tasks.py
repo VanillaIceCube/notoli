@@ -7,11 +7,74 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.notifications.models import Notification
+
 from ..models import Task, TaskStatus
 from .helpers import TaskApiFixtures
 
 
 class TaskLifecycleTests(TaskApiFixtures, APITestCase):
+    def test_two_editors_cannot_overwrite_a_newer_task(self):
+        url = f"/api/tasks/{self.task.pk}/"
+        self.client.force_authenticate(self.owner)
+        original = self.client.get(url).data["updated_at"]
+        self.client.force_authenticate(self.collaborator)
+        changed = self.client.patch(
+            url, {"text": "New version", "expected_updated_at": original}, format="json"
+        )
+        self.assertEqual(changed.status_code, 200)
+        activity = list(self.task.activity.values())
+        notifications = list(Notification.objects.values())
+        self.assertTrue(activity)
+        self.assertTrue(notifications)
+        stale = {"expected_updated_at": original}
+        for actor in (self.owner, self.collaborator):
+            self.client.force_authenticate(actor)
+            for draft in (
+                {"text": "Stale"},
+                {"description": "Partial"},
+                {"status": "Complete"},
+            ):
+                response = self.client.patch(url, {**draft, **stale}, format="json")
+                self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(list(self.task.activity.values()), activity)
+        self.assertEqual(list(Notification.objects.values()), notifications)
+        self.assertTrue(self.list.tasks.filter(pk=self.task.pk).exists())
+        latest = self.client.get(url).data
+        self.assertEqual(latest, changed.data)
+        self.client.force_authenticate(self.owner)
+        saved = self.client.patch(
+            url,
+            {"text": "Reviewed", "expected_updated_at": latest["updated_at"]},
+            format="json",
+        )
+        self.assertEqual(saved.status_code, 200)
+
+    def test_revision_required_and_lost_access_hides_conflicts(self):
+        url = f"/api/tasks/{self.task.pk}/"
+        self.client.force_authenticate(self.collaborator)
+        for args in (
+            {},
+            {"expected_updated_at": "invalid"},
+            {"expected_updated_at": "2026-08-10"},
+        ):
+            self.assertEqual(
+                self.client.patch(
+                    url, {"text": "Rejected", **args}, format="json"
+                ).status_code,
+                400,
+            )
+        self.board.collaborators.remove(self.collaborator)
+        stale = {"expected_updated_at": "2026-01-01T00:00:00Z"}
+        self.assertEqual(
+            self.client.patch(
+                url, {"text": "Rejected", **stale}, format="json"
+            ).status_code,
+            404,
+        )
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.text, "Owner Task")
+
     def test_status_filters_use_last_update_and_include_the_24_hour_boundary(self):
         self.client.force_authenticate(user=self.owner)
         now = timezone.now()
@@ -58,7 +121,7 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
 
         detail = f"/api/tasks/{archived.pk}/"
         self.assertEqual(self.client.get(detail).status_code, 200)
-        response = self.client.patch(detail, {"text": "Edited today"}, format="json")
+        response = self.patch_current_task(detail, {"text": "Edited today"})
         self.assertEqual(response.status_code, 200)
         rows = self.client.get("/api/tasks/", {"board": self.board.pk}).data
         self.assertIn(archived.pk, [row["id"] for row in rows])
@@ -160,10 +223,8 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
 
     def test_patch_task_allows_partial_update_without_resupplying_scope(self):
         self.client.force_authenticate(user=self.owner)
-        response = self.client.patch(
-            f"/api/tasks/{self.task.id}/",
-            {"description": "Updated Description"},
-            format="json",
+        response = self.patch_current_task(
+            f"/api/tasks/{self.task.id}/", {"description": "Updated Description"}
         )
 
         self.assertEqual(
@@ -185,10 +246,8 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
         )
         self.assertEqual(retrieve_response.data.get("status"), TaskStatus.NOT_STARTED)
 
-        update_response = self.client.patch(
-            f"/api/tasks/{self.task.id}/",
-            {"status": TaskStatus.COMPLETE},
-            format="json",
+        update_response = self.patch_current_task(
+            f"/api/tasks/{self.task.id}/", {"status": TaskStatus.COMPLETE}
         )
 
         self.assertEqual(
@@ -202,25 +261,17 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
         completed_at = update_response.data["completed_at"]
         self.assertIsNotNone(completed_at)
         url = f"/api/tasks/{self.task.id}/"
-        edit = self.client.patch(
-            url, {"text": "Renamed", "completed_at": None}, format="json"
-        )
+        edit = self.patch_current_task(url, {"text": "Renamed", "completed_at": None})
         self.assertEqual(edit.data["completed_at"], completed_at)
-        reopened = self.client.patch(
-            url, {"status": TaskStatus.IN_PROGRESS}, format="json"
-        )
+        reopened = self.patch_current_task(url, {"status": TaskStatus.IN_PROGRESS})
         self.assertIsNone(reopened.data["completed_at"])
-        finished = self.client.patch(
-            url, {"status": TaskStatus.COMPLETE}, format="json"
-        )
+        finished = self.patch_current_task(url, {"status": TaskStatus.COMPLETE})
         self.assertGreater(finished.data["completed_at"], completed_at)
 
     def test_task_status_allows_in_progress(self):
         self.client.force_authenticate(user=self.owner)
-        response = self.client.patch(
-            f"/api/tasks/{self.task.id}/",
-            {"status": TaskStatus.IN_PROGRESS},
-            format="json",
+        response = self.patch_current_task(
+            f"/api/tasks/{self.task.id}/", {"status": TaskStatus.IN_PROGRESS}
         )
 
         self.assertEqual(

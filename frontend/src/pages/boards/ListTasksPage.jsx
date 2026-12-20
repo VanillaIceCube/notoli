@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
-import { Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import { Alert, Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
 import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { Link, useLocation, useParams } from 'react-router';
 import { taskPath } from '../../utils/navigation';
-import { isClosed } from '../../utils/taskStatus';
+import { isClosed, taskEditConflict, taskUpdateConflict } from '../../utils/taskStatus';
 import { useSnackbar } from '../../components/app-core/AppSnackbar';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell, { BoardRowAction, RowMarker } from '../../components/boards/BoardPageShell';
@@ -54,7 +55,6 @@ export default function ListTasksPage({
   const [tasks, setTasks] = useState([]);
   const settings = useTaskSettings(settingsUpdate);
   const descriptiveTasks = settings?.descriptive_task_modal;
-  const visibleTasks = useVisibleTasks(tasks, settings?.auto_hide_timing ?? 'off');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [nameError, setNameError] = useState('');
@@ -64,8 +64,11 @@ export default function ListTasksPage({
   const [selectedTask, setSelectedTask] = useState(null);
   const [isAdding, setIsAdding] = useState(false);
   const [newTaskText, setNewTaskText] = useState('');
-  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editingTask, setEditingTask] = useState(null);
   const [editedTaskText, setEditedTaskText] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const conflictId = useId();
+  const visibleTasks = useVisibleTasks(tasks, settings?.auto_hide_timing ?? 'off', editingTask?.id);
   const [editorOpen, setEditorOpen] = useState(false);
   const actionMenuOpen = Boolean(actionMenuAnchorEl);
 
@@ -92,9 +95,18 @@ export default function ListTasksPage({
     setLoading(true);
     try {
       const loadedTasks = await fetchTasks(listId);
+      if (!isCurrentSession()) return;
       setTasks(loadedTasks);
+      setEditingTask((draft) =>
+        draft && loadedTasks.some((task) => task.id === draft.id) ? draft : null,
+      );
       setLoadError('');
-    } catch {
+    } catch (err) {
+      if (!isCurrentSession()) return;
+      if (err.status === 403 || err.status === 404) {
+        setTasks([]);
+        setEditingTask(null);
+      }
       setLoadError('Couldn’t load tasks.');
     } finally {
       setLoading(false);
@@ -123,7 +135,7 @@ export default function ListTasksPage({
   };
 
   const closeEdit = () => {
-    setEditingTaskId(null);
+    setEditingTask(null);
     setEditedTaskText('');
   };
 
@@ -149,8 +161,8 @@ export default function ListTasksPage({
     }
   }
 
-  async function updateListTask(id, fields) {
-    const updated = await updateTask(id, fields);
+  async function updateListTask({ id, updated_at }, fields) {
+    const updated = await updateTask(id, fields, updated_at);
     if (isCurrentSession()) {
       setTasks((tasks) => tasks.map((task) => (task.id === id ? { ...task, ...updated } : task)));
     }
@@ -168,21 +180,40 @@ export default function ListTasksPage({
   };
 
   const startEditingTask = () => {
-    setEditingTaskId(selectedTask.id);
+    setEditingTask(selectedTask);
     setEditedTaskText(selectedTask.text);
     closeActionMenu();
   };
 
+  async function handleWriteFailure(err, task, action) {
+    if (!isCurrentSession()) return;
+    if (err.status === 403 || err.status === 404) {
+      if (action === 'rename') closeEdit();
+      setTasks((prev) => (err.status === 403 ? [] : prev.filter((row) => row.id !== task.id)));
+      showSnackbar('warning', 'This task is no longer available.');
+    } else if (err.status === 409) {
+      if (action === 'rename') setEditingTask({ ...task, conflict: true });
+      else showSnackbar('warning', taskUpdateConflict);
+    } else {
+      setError(err.message);
+      return;
+    }
+    await loadTasks();
+  }
+
   const saveTaskEdit = async () => {
     if (!token || !isCurrentSession()) return;
-    if (!editedTaskText.trim()) return;
+    if (savingEdit || editingTask.conflict || !editedTaskText.trim()) return;
+    setSavingEdit(true);
     setError(null);
 
     try {
-      await updateListTask(editingTaskId, { text: editedTaskText });
+      await updateListTask(editingTask, { text: editedTaskText });
       closeEdit();
     } catch (err) {
-      setError(err.message);
+      await handleWriteFailure(err, editingTask, 'rename');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -196,18 +227,18 @@ export default function ListTasksPage({
     );
 
     try {
-      await updateListTask(taskToToggle.id, { status });
+      await updateListTask(taskToToggle, { status });
     } catch (err) {
       setTasks((prev) =>
         prev.map((task) =>
           task.id === taskToToggle.id ? { ...task, status: taskToToggle.status } : task,
         ),
       );
-      setError(err.message);
+      await handleWriteFailure(err, taskToToggle, 'toggle');
     }
   };
 
-  const editing = isReordering || isAdding || Boolean(editingTaskId) || actionMenuOpen;
+  const editing = isReordering || isAdding || Boolean(editingTask) || actionMenuOpen;
   const gestures = usePageGestures({
     enabled: gesturesEnabled && !editing,
     active,
@@ -264,25 +295,35 @@ export default function ListTasksPage({
   };
 
   const renderTaskRow = (task, handleProps = null) => {
-    if (editingTaskId === task.id) {
+    if (editingTask?.id === task.id) {
       return (
-        <InlineTextEditor
-          marker={
-            <RowMarker>
-              <CheckBoxOutlineBlank fontSize="small" />
-            </RowMarker>
-          }
-          value={editedTaskText}
-          onChange={setEditedTaskText}
-          onSubmit={saveTaskEdit}
-          onCancel={closeEdit}
-        />
+        <>
+          <InlineTextEditor
+            editLabel="Task title"
+            busy={savingEdit && !editingTask.conflict}
+            conflictId={editingTask.conflict ? conflictId : undefined}
+            marker={
+              <RowMarker>
+                <EditOutlined fontSize="small" />
+              </RowMarker>
+            }
+            value={editedTaskText}
+            onChange={setEditedTaskText}
+            onSubmit={saveTaskEdit}
+            onCancel={closeEdit}
+          />
+          {editingTask.conflict && (
+            <Alert id={conflictId} severity="error">
+              {taskEditConflict}
+            </Alert>
+          )}
+        </>
       );
     }
 
     const complete = isClosed(task.status);
     const checkboxId = `${checklistId}-${task.id}`;
-    const titleInteractive = settings !== null && !isReordering;
+    const titleInteractive = settings !== null && !isReordering && !editingTask;
 
     return (
       <Paper
@@ -293,6 +334,7 @@ export default function ListTasksPage({
       >
         <Checkbox
           id={checkboxId}
+          disabled={Boolean(editingTask)}
           checked={complete}
           onClick={(event) => event.stopPropagation()}
           onChange={isReordering ? undefined : (event) => toggleTaskCompletion(event, task)}
@@ -344,6 +386,7 @@ export default function ListTasksPage({
         ) : (
           <IconButton
             size="small"
+            disabled={Boolean(editingTask)}
             aria-label={`Task actions for ${task.text}`}
             onClick={(event) => {
               event.stopPropagation();

@@ -4,11 +4,12 @@ import { isClosed } from '../../utils/taskStatus';
 
 const delays = { immediate: 0, '5m': 5 * 60_000, '24h': 24 * 60 * 60_000 };
 
-export default function useVisibleTasks(tasks, timing) {
+export default function useVisibleTasks(tasks, timing, editingId) {
   const [now, setNow] = useState(Date.now);
   let nextExpiry = Infinity;
   const visible = tasks.filter((task) => {
-    if (!isClosed(task.status) || !Object.hasOwn(delays, timing)) return true;
+    if (task.id === editingId || !isClosed(task.status) || !Object.hasOwn(delays, timing))
+      return true;
     if (timing === 'immediate') return false;
     const expires = Date.parse(task.completed_at) + delays[timing];
     if (!Number.isFinite(expires)) return true;

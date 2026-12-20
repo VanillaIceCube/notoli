@@ -8,6 +8,12 @@ User = get_user_model()
 
 
 class TaskApiFixtures:
+    def patch_current_task(self, url, fields):
+        revision = self.client.get(url).data["updated_at"]
+        return self.client.patch(
+            url, {**fields, "expected_updated_at": revision}, format="json"
+        )
+
     def setUp(self):
         self.owner = User.objects.create_user(
             username="owner",

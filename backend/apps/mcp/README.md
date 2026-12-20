@@ -68,7 +68,7 @@ establish authorization.
 | `list_lists` | Discover ordered lists in a selected board | read |
 | `get_tasks` | Read ordered tasks, IDs, descriptions, and statuses | read |
 | `add_task` | Add a task to a list with an optional starting status | read + write |
-| `update_task` | Edit task details or status. `Blocked` is open. `Complete` (Done) and `Cancelled` close the task. | read + write |
+| `update_task` | Send the reviewed `updated_at` as `expected_updated_at` to edit task details or status. `Blocked` is open. `Complete` (Done) and `Cancelled` close the task. | read + write |
 | `get_board_collaborators` | Read a board's owner and paginated collaborators, including IDs and usernames/emails | read |
 | `add_board_collaborator` | Directly add an existing user by exact username/email to a board you own | read + share |
 | `remove_board_collaborator` | Prepare for signed-in approval: Remove a collaborator by their discovered user ID from a board you own | read + share |
@@ -86,7 +86,7 @@ establish authorization.
 | `get_task_activity` | Read comments and recorded changes in chronological order | read |
 | `add_task_comment` | Post a comment as the connected user, visible to everyone on the board | read + write |
 | `add_board_task` | Create a task without a list membership and optionally set its starting status | read + write |
-| `update_board_task` | Edit a board task, including one in no list | read + write |
+| `update_board_task` | Pass the reviewed `updated_at` as `expected_updated_at`. Edit a board task, including one in no list | read + write |
 | `delete_task` | Prepare for signed-in approval: Permanently delete a task and every list occurrence | read + delete |
 | `attach_task` | Attach an existing task to another list in the same board | read + organize |
 | `set_list_tasks` | Direct additions/reorders; prepare if any current membership is omitted: Replace a list's membership/order; omitted tasks remain in the board | read + organize |

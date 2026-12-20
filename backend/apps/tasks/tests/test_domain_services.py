@@ -45,7 +45,12 @@ class TaskDomainServiceTests(TestCase):
             lambda: services.update_list(
                 self.member, {"name": "Denied"}, self.board_list
             ),
-            lambda: services.update_task(self.member, {"text": "Denied"}, self.task),
+            lambda: services.update_task(
+                self.member,
+                {"text": "Denied"},
+                self.task,
+                expected_updated_at=self.task.updated_at,
+            ),
             lambda: services.delete_list(self.member, self.board_list),
             lambda: services.delete_task(self.member, self.task),
             lambda: services.create_task(
@@ -75,12 +80,20 @@ class TaskDomainServiceTests(TestCase):
         foreign = services.create_task(self.owner, {"board": other, "text": "Foreign"})
         for operation in (
             lambda: services.update_list(self.owner, {"board": other}, self.board_list),
-            lambda: services.update_task(self.owner, {"board": other}, self.task),
+            lambda: services.update_task(
+                self.owner,
+                {"board": other},
+                self.task,
+                expected_updated_at=self.task.updated_at,
+            ),
             lambda: services.update_list(
                 self.owner, {"tasks": [foreign]}, self.board_list
             ),
             lambda: services.update_task(
-                self.owner, {"list": self.board_list}, foreign
+                self.owner,
+                {"list": self.board_list},
+                foreign,
+                expected_updated_at=foreign.updated_at,
             ),
         ):
             with self.subTest(operation=operation), self.assertRaises(ValidationError):
@@ -186,4 +199,9 @@ class TaskDomainServiceTests(TestCase):
         with self.assertRaises(PermissionDenied):
             services.create_list(self.member, {"board": self.board, "name": "Denied"})
         with self.assertRaises(PermissionDenied):
-            services.update_task(self.member, {"text": "Denied"}, self.task)
+            services.update_task(
+                self.member,
+                {"text": "Denied"},
+                self.task,
+                expected_updated_at=self.task.updated_at,
+            )

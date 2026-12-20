@@ -55,7 +55,7 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
             ({"status": "Complete"}, 200),
         ]:
             self.assertEqual(
-                self.client.patch(self.url, changes, format="json").status_code, code
+                self.patch_current_task(self.url, changes).status_code, code
             )
         transitions = self.events(kind="status")["results"]
         self.assertEqual(
@@ -90,7 +90,7 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
         )
 
     def test_membership_diffs_and_automatic_unassignment(self):
-        self.client.patch(self.url, {"assignee": self.collaborator.pk}, format="json")
+        self.patch_current_task(self.url, {"assignee": self.collaborator.pk})
         other = services.create_list(
             self.owner, {"board": self.board, "name": "Proofs", "tasks": [self.task]}
         )

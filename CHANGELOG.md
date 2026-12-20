@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-19
+
+### Fixed
+
+- If another tab or collaborator changes a task, Notoli keeps your draft visible and prevents you from overwriting the newer version.
+
+### Changed
+
+- Task edits through the API and MCP require the reviewed task's `updated_at` as `expected_updated_at`.
+
 ## 2026-12-16
 
 ### Added

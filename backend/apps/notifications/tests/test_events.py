@@ -261,7 +261,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
 
         update_response = self.client.patch(
             f"/api/tasks/{task_id}/",
-            {"description": "Updated by collaborator"},
+            {
+                "description": "Updated by collaborator",
+                "expected_updated_at": create_response.data["updated_at"],
+            },
             format="json",
         )
 
@@ -304,7 +307,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
         self.client.force_authenticate(user=self.collaborator)
         response = self.client.patch(
             f"/api/tasks/{self.task.id}/",
-            {"status": TaskStatus.COMPLETE},
+            {
+                "status": TaskStatus.COMPLETE,
+                "expected_updated_at": self.task.updated_at.isoformat(),
+            },
             format="json",
         )
 
@@ -334,7 +340,10 @@ class NotificationEventTests(NotificationFixture, APITestCase):
 
         repeat_response = self.client.patch(
             f"/api/tasks/{self.task.id}/",
-            {"description": "Saved again after completion"},
+            {
+                "description": "Saved again after completion",
+                "expected_updated_at": response.data["updated_at"],
+            },
             format="json",
         )
 

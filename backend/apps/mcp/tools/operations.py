@@ -43,9 +43,9 @@ ROUTINE = {
     "create_list": ("board_id", "name", "description"),
     "update_list": ("list_id", "name", "description"),
     "add_task": ("list_id", *TASK_FIELDS),
-    "update_task": ("list_id", "task_id", *TASK_FIELDS),
+    "update_task": ("list_id", "task_id", "expected_updated_at", *TASK_FIELDS),
     "add_board_task": ("board_id", *TASK_FIELDS),
-    "update_board_task": ("board_id", "task_id", *TASK_FIELDS),
+    "update_board_task": ("board_id", "task_id", "expected_updated_at", *TASK_FIELDS),
     "add_task_comment": ("board_id", "task_id", "body"),
     "attach_task": ("list_id", "task_id"),
     "reorder_lists": ("board_id", "ordered_ids"),
@@ -180,7 +180,16 @@ def _create_task_record(actor, fields):
 def _edit_task_record(actor, task, arguments):
     fields = _changed_fields(arguments, TASK_FIELDS, NULLABLE_TASK_FIELDS)
     validated = _validated_fields(TaskSerializer, actor, fields, task)
-    return tasks.update_task(actor, validated, task, source="mcp")
+    try:
+        return tasks.update_task(
+            actor,
+            validated,
+            task,
+            expected_updated_at=arguments.get("expected_updated_at"),
+            source="mcp",
+        )
+    except tasks.TaskChanged as error:
+        raise OperationError(str(error.detail)) from None
 
 
 def _add_task(actor, *, list_id, **arguments):
@@ -243,7 +252,10 @@ def _attach_task(actor, *, list_id, task_id):
     task = task_for(actor, board_list.board_id, task_id)
     fields = _validated_fields(TaskSerializer, actor, {"list": board_list.pk}, task)
     return task_result(
-        tasks.update_task(actor, fields, task, source="mcp"), board_list.pk
+        tasks.update_task(
+            actor, fields, task, expected_updated_at=task.updated_at, source="mcp"
+        ),
+        board_list.pk,
     )
 
 

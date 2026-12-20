@@ -194,16 +194,17 @@ describe('notoliApiClient', () => {
   });
 
   test.each([{ text: 'Updated' }, { status: 'Complete' }, { due_date: null, assignee: null }])(
-    'updateTask patches only the supplied fields %o',
+    'updateTask sends the reviewed revision with the supplied fields %o',
     async (changes) => {
       const updated = { id: 2, text: 'Original', status: 'Not Started', ...changes };
       apiFetch.mockResolvedValueOnce(Response.json(updated));
 
-      await expect(updateTask(2, changes)).resolves.toEqual(updated);
+      const revision = '2026-12-18T10:30:00.123456Z';
+      await expect(updateTask(2, changes, revision)).resolves.toEqual(updated);
       expect(apiFetch).toHaveBeenCalledWith('/api/tasks/2/', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(changes),
+        body: JSON.stringify({ ...changes, expected_updated_at: revision }),
       });
     },
   );

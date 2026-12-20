@@ -97,6 +97,8 @@ By default, tapping a title toggles completion. Note links return to the list or
 
 Use the pencil to edit the title. The description saves when you leave the field. Open **Details** to change the assignee, priority, status or due date and see the Ticket Record. Changes to these fields save immediately. The drawer opens from the right on desktop and from the bottom on phones.
 
+If a task changes while you edit it, Notoli keeps your draft visible. Copy any text you want to keep before closing the draft. Reopen the task to review the current version and reapply your changes.
+
 **Activity log** shows dated comments and expanded changes, including edits from MCP. Filter by Comments or Field changes. The timeline checks for new entries while open and keeps your draft as updates arrive. **Load earlier activity** retrieves older entries.
 
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The page displays `Complete` as **Done**. **Not Started**, **In Progress** and **Blocked** are open. **Done** and **Cancelled** are checked and follow your auto-hide setting.

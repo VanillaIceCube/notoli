@@ -39,31 +39,27 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
             ticket["lists"], [{"id": self.list.pk, "name": self.list.name}]
         )
         self.assertNotIn("due_time", ticket)
-        response = self.client.patch(
-            url,
-            {"assignee": self.collaborator.pk, "text": "Review proposal"},
-            format="json",
+        response = self.patch_current_task(
+            url, {"assignee": self.collaborator.pk, "text": "Review proposal"}
         )
         self.assertEqual(response.data["assignee_name"], self.collaborator.username)
         self.assertEqual(response.data["due_date"], "2028-02-29")
         self.assertEqual(response.data["priority"], "Very High")
-        response = self.client.patch(
-            url,
-            {"description": "", "assignee": None, "priority": "Very Low"},
-            format="json",
+        response = self.patch_current_task(
+            url, {"description": "", "assignee": None, "priority": "Very Low"}
         )
         self.assertEqual(response.data["priority"], "Very Low")
         self.assertEqual(response.data["due_date"], "2028-02-29")
         self.assertIsNone(response.data["assignee_name"])
         self.assertEqual(response.data["description"], "")
-        response = self.client.patch(url, {"due_date": None}, format="json")
+        response = self.patch_current_task(url, {"due_date": None})
         self.assertIsNone(response.data["due_date"])
         self.assertEqual(self.client.get(url).data["priority"], "Very Low")
         self.assertEqual(response.data["text"], "Review proposal")
         self.assertTrue(self.list.tasks.filter(pk=ticket["id"]).exists())
 
     def test_completion_records_the_actor_and_survives_edits_until_reopened(self):
-        closed = self.client.patch(
+        closed = self.patch_current_task(
             self.task_url,
             {
                 "status": "Complete",
@@ -71,7 +67,6 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
                 "completed_by": self.owner.pk,
                 "updated_by": self.owner.pk,
             },
-            format="json",
         )
         self.assertEqual(closed.status_code, 200, closed.data)
         self.assertEqual(closed.data["completed_by"], self.collaborator.pk)
@@ -81,10 +76,8 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         self.assertEqual(closed.data["created_by"], self.owner.pk)
         self.assertEqual(closed.data["assignee"], self.owner.pk)
         self.client.force_authenticate(user=self.owner)
-        edited = self.client.patch(
-            self.task_url,
-            {"text": "Archived copy", "status": "Complete"},
-            format="json",
+        edited = self.patch_current_task(
+            self.task_url, {"text": "Archived copy", "status": "Complete"}
         )
         self.assertEqual(edited.data["completed_by"], self.collaborator.pk)
         self.assertEqual(edited.data["updated_by"], self.owner.pk)
@@ -94,14 +87,10 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         self.assertEqual(
             self.client.get(self.task_url).data["completed_by"], self.collaborator.pk
         )
-        reopened = self.client.patch(
-            self.task_url, {"status": "In Progress"}, format="json"
-        )
+        reopened = self.patch_current_task(self.task_url, {"status": "In Progress"})
         for field in ("completed_at", "completed_by", "completed_by_name"):
             self.assertIsNone(reopened.data[field])
-        closed_again = self.client.patch(
-            self.task_url, {"status": "Complete"}, format="json"
-        )
+        closed_again = self.patch_current_task(self.task_url, {"status": "Complete"})
         self.assertEqual(closed_again.data["completed_by"], self.owner.pk)
 
     def test_cancelled_closes_and_blocked_reopens(self):
@@ -110,9 +99,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
             ("Cancelled", True),
             ("Blocked", False),
         ):
-            response = self.client.patch(
-                self.task_url, {"status": status}, format="json"
-            )
+            response = self.patch_current_task(self.task_url, {"status": status})
             self.assertEqual(response.status_code, 200, response.data)
             self.assertEqual(response.data["status"], status)
             self.assertEqual(bool(response.data["completed_at"]), closed)
@@ -139,8 +126,8 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         self.task.status = TaskStatus.COMPLETE
         self.task.save(update_fields=["status"])
         previous_time = self.task.completed_at
-        result = self.client.patch(
-            self.task_url, {"description": "Updated after completion"}, format="json"
+        result = self.patch_current_task(
+            self.task_url, {"description": "Updated after completion"}
         )
         self.assertEqual(result.status_code, 200, result.data)
         self.assertIsNone(result.data["completed_by"])
@@ -169,15 +156,20 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
             ("assignee", 999999),
         ):
             with self.subTest(field=field, bad_value=bad_value):
-                response = self.client.patch(
-                    self.task_url, {field: bad_value, "text": "Rejected"}, format="json"
+                response = self.patch_current_task(
+                    self.task_url, {field: bad_value, "text": "Rejected"}
                 )
                 self.assertEqual(response.status_code, 400, response.data)
                 self.assertIn(field, response.data)
         self.client.force_authenticate(user=self.outsider)
         self.assertEqual(
             self.client.patch(
-                self.task_url, {"assignee": self.owner.pk}, format="json"
+                self.task_url,
+                {
+                    "assignee": self.owner.pk,
+                    "expected_updated_at": self.task.updated_at.isoformat(),
+                },
+                format="json",
             ).status_code,
             404,
         )
@@ -194,9 +186,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
             text="Keep",
             assignee=self.collaborator,
         )
-        self.client.patch(
-            self.task_url, {"assignee": self.collaborator.pk}, format="json"
-        )
+        self.patch_current_task(self.task_url, {"assignee": self.collaborator.pk})
         self.client.force_authenticate(user=self.owner)
         board_url = f"/api/boards/{self.board.pk}/"
         removed = self.client.delete(
@@ -213,14 +203,14 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         other_task.refresh_from_db()
         self.assertEqual(other_task.assignee_id, self.collaborator.pk)
         self.assertEqual(
-            self.client.patch(
-                self.task_url, {"assignee": self.collaborator.pk}, format="json"
+            self.patch_current_task(
+                self.task_url, {"assignee": self.collaborator.pk}
             ).status_code,
             400,
         )
         self.assertEqual(
-            self.client.patch(
-                self.task_url, {"assignee": self.owner.pk}, format="json"
+            self.patch_current_task(
+                self.task_url, {"assignee": self.owner.pk}
             ).status_code,
             200,
         )
@@ -231,7 +221,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         self.board.created_by = self.collaborator
         self.board.save()
         self.client.force_authenticate(user=self.owner)
-        self.client.patch(self.task_url, {"assignee": self.owner.pk}, format="json")
+        self.patch_current_task(self.task_url, {"assignee": self.owner.pk})
         board_url = f"/api/boards/{self.board.pk}/"
         changed = self.client.patch(
             board_url,
@@ -247,12 +237,10 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         self.assertIsNone(self.task.updated_by_id)
 
     def test_deactivated_assignee_is_cleared_and_other_members_can_still_edit(self):
-        self.client.patch(
-            self.task_url, {"assignee": self.collaborator.pk}, format="json"
-        )
+        self.patch_current_task(self.task_url, {"assignee": self.collaborator.pk})
         self.collaborator.is_active = False
         self.collaborator.save(update_fields=["is_active"])
         self.client.force_authenticate(user=self.owner)
-        result = self.client.patch(self.task_url, {"text": "Revisit"}, format="json")
+        result = self.patch_current_task(self.task_url, {"text": "Revisit"})
         self.assertEqual(result.status_code, 200, result.data)
         self.assertIsNone(result.data["assignee"])

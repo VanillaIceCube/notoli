@@ -66,6 +66,23 @@
 .titleForm > div {
   grid-column: 1 / -1;
 }
+.titleForm .titleConflict {
+  margin-inline-start: calc(-1 * var(--row-indent));
+}
+.paper .descriptionConflict {
+  padding-block: 10px 0;
+}
+.descriptionConflict :global(.MuiAlert-message) {
+  padding-block: 0;
+}
+.descriptionConflict button {
+  padding-block: 2px;
+  line-height: inherit;
+}
+.descriptionConflict + section,
+.drawer .saveMessage + section {
+  margin-top: 0;
+}
 .titleForm input {
   border: 1px solid var(--dialog-field-outline);
   background: var(--dialog-field-fill);
@@ -105,6 +122,22 @@
   color: var(--surface-text);
   border-radius: 14px 0 0 14px;
   overscroll-behavior: contain;
+}
+.drawer .saveMessage {
+  align-items: center;
+  padding: 4px 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--dialog-rule);
+  background: transparent;
+  color: var(--notebook-error);
+}
+.drawer .saveMessage :global(.MuiAlert-icon) {
+  color: inherit;
+  margin-right: 8px;
+}
+.drawer .saveMessage :global(.MuiAlert-action) {
+  padding: 0 0 0 4px;
+  margin-right: 0;
 }
 .drawerHeading {
   border-bottom: 2px solid currentColor;

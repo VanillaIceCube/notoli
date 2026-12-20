@@ -94,7 +94,9 @@ describe('ListTasksPage', () => {
       boardId: '1',
       listId: '5',
     });
-    fetchTasks.mockResolvedValue(taskFixtures);
+    fetchTasks.mockResolvedValue(
+      taskFixtures.map((task) => ({ ...task, updated_at: '2026-12-11T09:26:00Z' })),
+    );
     fetchSettings.mockResolvedValue({ auto_hide_timing: 'off', descriptive_task_modal: false });
     fetchListApi.mockResolvedValue({
       name: 'List 5',
@@ -265,9 +267,13 @@ describe('ListTasksPage', () => {
     await userEvent.clear(input);
     await userEvent.type(input, 'test_task_01 Updated{enter}');
     await waitFor(() => {
-      expect(updateTask).toHaveBeenCalledWith(101, {
-        text: 'test_task_01 Updated',
-      });
+      expect(updateTask).toHaveBeenCalledWith(
+        101,
+        {
+          text: 'test_task_01 Updated',
+        },
+        '2026-12-11T09:26:00Z',
+      );
     });
     expect(await screen.findByText('test_task_01 Updated')).toBeInTheDocument();
   });
@@ -285,12 +291,86 @@ describe('ListTasksPage', () => {
     await userEvent.click(checkbox);
     expect(checkbox).toBeChecked();
     await waitFor(() => {
-      expect(updateTask).toHaveBeenCalledWith(101, {
-        status: 'Complete',
-      });
+      expect(updateTask).toHaveBeenCalledWith(
+        101,
+        {
+          status: 'Complete',
+        },
+        '2026-12-11T09:26:00Z',
+      );
     });
     expect(screen.getByText('test_task_01')).toHaveStyle('text-decoration: line-through');
   });
+  async function chooseTaskAction(user, action, title = 'test_task_01') {
+    await user.click(await screen.findByRole('button', { name: 'Task actions for ' + title }));
+    await user.click(await screen.findByRole('menuitem', { name: action }));
+  }
+
+  const latest = {
+    id: 101,
+    text: 'New version',
+    status: 'Not Started',
+    updated_at: '2026-12-11T10:00:00Z',
+  };
+  const rejected = (status) => Object.assign(new Error('Request failed'), { status });
+
+  test('a stale rename keeps the draft until closed and reopens with the refreshed revision', async () => {
+    const user = userEvent.setup();
+    await renderTaskPage();
+    await chooseTaskAction(user, 'Rename');
+    fetchTasks.mockResolvedValueOnce([latest]);
+    updateTask
+      .mockRejectedValueOnce(rejected(409))
+      .mockResolvedValueOnce({ ...latest, text: 'New version edited' });
+    const input = await screen.findByRole('textbox', { name: 'Task title' });
+    await user.type(input, ' edited{enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This task changed while you were editing. Close this draft and reopen it to review the latest changes.',
+    );
+    expect(input).toHaveValue('test_task_01 edited');
+    await user.keyboard('{Enter}');
+    expect(updateTask).toHaveBeenCalledExactlyOnceWith(
+      101,
+      { text: 'test_task_01 edited' },
+      '2026-12-11T09:26:00Z',
+    );
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await chooseTaskAction(user, 'Rename', latest.text);
+    await user.type(await screen.findByDisplayValue(latest.text), ' edited{enter}');
+    expect(updateTask).toHaveBeenLastCalledWith(
+      101,
+      { text: 'New version edited' },
+      latest.updated_at,
+    );
+    expect(await screen.findByText('New version edited')).toBeVisible();
+  });
+
+  test('auto-hide cannot hide a draft when another user completes its task', async () => {
+    fetchSettings.mockResolvedValue({ auto_hide_timing: 'immediate' });
+    const user = userEvent.setup();
+    await renderTaskPage();
+    await chooseTaskAction(user, 'Rename');
+    fetchTasks.mockResolvedValueOnce([{ ...latest, status: 'Complete' }]);
+    updateTask.mockRejectedValueOnce(rejected(409));
+    await user.type(await screen.findByRole('textbox', { name: 'Task title' }), ' draft{enter}');
+    expect(await screen.findByDisplayValue('test_task_01 draft')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(await screen.findByText('No visible tasks.')).toBeInTheDocument();
+  });
+
+  test('a stale completion refreshes without applying the checkbox again', async () => {
+    await renderTaskPage();
+    fetchTasks.mockResolvedValueOnce([latest]);
+    updateTask.mockRejectedValueOnce(rejected(409));
+    await userEvent.click(screen.getByRole('checkbox', { name: /mark test_task_01 complete/i }));
+    expect(await screen.findByText('This task changed. Review it before updating.')).toBeVisible();
+    expect(
+      await screen.findByRole('checkbox', { name: /mark New version complete/i }),
+    ).not.toBeChecked();
+    expect(updateTask).toHaveBeenCalledTimes(1);
+  });
+
   test('when delete is confirmed, it removes the item', async () => {
     deleteTask.mockResolvedValueOnce(undefined);
     await renderTaskPage();
@@ -319,12 +399,20 @@ describe('ListTasksPage', () => {
     const checkbox = screen.getByRole('checkbox', { name: /mark test_task_01 complete/i });
     await userEvent.click(title);
     expect(updateTask).toHaveBeenCalledTimes(1);
-    expect(updateTask).toHaveBeenLastCalledWith(101, { status: 'Complete' });
+    expect(updateTask).toHaveBeenLastCalledWith(
+      101,
+      { status: 'Complete' },
+      '2026-12-11T09:26:00Z',
+    );
     expect(title).toHaveStyle('text-decoration: line-through');
     expect(checkbox).toBeChecked();
     await userEvent.click(title);
     expect(updateTask).toHaveBeenCalledTimes(2);
-    expect(updateTask).toHaveBeenLastCalledWith(101, { status: 'Not Started' });
+    expect(updateTask).toHaveBeenLastCalledWith(
+      101,
+      { status: 'Not Started' },
+      '2026-12-11T09:26:00Z',
+    );
     expect(checkbox).not.toBeChecked();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

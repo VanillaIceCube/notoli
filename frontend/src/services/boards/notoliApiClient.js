@@ -110,8 +110,12 @@ export const postTaskComment = (taskId, body) =>
 export const createTask = (listId, fields) =>
   requestData('/api/tasks/', jsonRequest('POST', { ...fields, list: listId }), taskWriteError);
 
-export const updateTask = (taskId, fields) =>
-  requestData(`/api/tasks/${taskId}/`, jsonRequest('PATCH', fields), taskWriteError);
+export const updateTask = (taskId, fields, revision) =>
+  requestData(
+    `/api/tasks/${taskId}/`,
+    jsonRequest('PATCH', { ...fields, expected_updated_at: revision }),
+    taskWriteError,
+  );
 
 export async function deleteTask(taskId) {
   await requestNotoli(`/api/tasks/${taskId}/`, deleteOptions);

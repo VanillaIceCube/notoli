@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as ModelValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Exists, F, Max, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -668,9 +668,35 @@ def create_task(actor, data, *, source="member"):
     return task
 
 
-@transaction.atomic
-def update_task(actor, data, instance, *, source="member"):
+class TaskChanged(APIException):
+    status_code = 409
+    default_detail = "This task changed. Review the current task before trying again."
+    default_code = "task_changed"
+
+
+def _locked_task(actor, instance, expected_updated_at):
+    if connection.vendor == "sqlite":
+        # SQLite ignores SELECT FOR UPDATE. Obtain the writer lock before reading
+        # so two simultaneous writes cannot both start as readers.
+        Task.objects.filter(pk=instance.pk).update(updated_at=F("updated_at"))
     task = _locked_instance(actor, instance, Task)
+    if not isinstance(expected_updated_at, datetime):
+        try:
+            expected_updated_at = datetime.fromisoformat(expected_updated_at)
+        except (TypeError, ValueError):
+            raise ValidationError(
+                {"expected_updated_at": "Supply the task's updated_at timestamp."}
+            ) from None
+    if timezone.is_naive(expected_updated_at):
+        raise ValidationError({"expected_updated_at": "Include the time zone."})
+    if task.updated_at != expected_updated_at:
+        raise TaskChanged()
+    return task
+
+
+@transaction.atomic
+def update_task(actor, data, instance, *, expected_updated_at, source="member"):
+    task = _locked_task(actor, instance, expected_updated_at)
     validate_task_data(actor, data, task)
     previous_status = task.status
     fields = dict(data)

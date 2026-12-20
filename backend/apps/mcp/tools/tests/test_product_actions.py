@@ -295,6 +295,7 @@ class ProductToolTests(TestCase):
             token="member",
             board_id=self.board.pk,
             task_id=created["id"],
+            expected_updated_at=created["updated_at"],
             status="Complete",
         )
         self.assertEqual(changed["status"], "Complete")
@@ -321,6 +322,7 @@ class ProductToolTests(TestCase):
                 "update_board_task",
                 board_id=self.board.pk,
                 task_id=self.tasks[0].pk,
+                expected_updated_at=self.tasks[0].updated_at.isoformat(),
                 status="Invalid",
             )
 
@@ -570,7 +572,12 @@ class ProductToolTests(TestCase):
             ("get_task", {"board_id": self.board.pk, "task_id": self.tasks[0].pk}),
             (
                 "update_board_task",
-                {"board_id": self.board.pk, "task_id": self.tasks[0].pk, "text": "No"},
+                {
+                    "board_id": self.board.pk,
+                    "task_id": self.tasks[0].pk,
+                    "expected_updated_at": self.tasks[0].updated_at.isoformat(),
+                    "text": "No",
+                },
             ),
             (
                 "delete_task",

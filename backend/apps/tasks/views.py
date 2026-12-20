@@ -143,7 +143,10 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.instance = services.update_task(
-            self.request.user, serializer.validated_data, serializer.instance
+            self.request.user,
+            serializer.validated_data,
+            serializer.instance,
+            expected_updated_at=self.request.data.get("expected_updated_at"),
         )
 
     def perform_destroy(self, instance):

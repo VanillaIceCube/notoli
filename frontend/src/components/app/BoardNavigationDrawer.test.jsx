@@ -251,21 +251,25 @@ describe('BoardNavigationDrawer', () => {
     },
   );
   test.runIf(import.meta.env.MODE === 'phone')(
-    'phone board indicator starts on the selected row and slides only after expansion',
+    'phone board indicator starts on the selected row and follows the next selection',
     async () => {
       await renderDrawer({ route: '/board/2' });
       fireEvent.click(await screen.findByRole('button', { name: 'Board test_board_02' }));
 
       const list = screen.getByRole('list', { name: 'Boards' });
-      const current = screen.getByRole('link', { current: 'page' }).getBoundingClientRect();
-      const marker = getComputedStyle(list, '::before');
-      const center = new DOMMatrix(marker.transform).m42 + parseFloat(marker.height) / 2;
-      expect(center).toBeCloseTo(
-        current.top - list.getBoundingClientRect().top + current.height / 2,
-        0,
-      );
+      function expectMarkerOn(name) {
+        const current = screen.getByRole('link', { name, current: 'page' }).getBoundingClientRect();
+        const marker = getComputedStyle(list, '::before');
+        const center = new DOMMatrix(marker.transform).m42 + parseFloat(marker.height) / 2;
+        expect(center).toBeCloseTo(
+          current.top - list.getBoundingClientRect().top + current.height / 2,
+          0,
+        );
+      }
 
-      await waitFor(() => expect(marker.transitionProperty).toBe('transform'));
+      expectMarkerOn('test_board_02');
+      fireEvent.click(screen.getByRole('link', { name: 'test_board_01' }));
+      await waitFor(() => expectMarkerOn('test_board_01'));
     },
   );
   test.runIf(import.meta.env.MODE === 'phone')(
@@ -276,17 +280,13 @@ describe('BoardNavigationDrawer', () => {
       await renderDrawer({ route: '/board/2' });
       await openBoardList();
       const link = await screen.findByRole('link', { name });
-      // Focusing a link during expansion can scroll the partially revealed list.
-      const list = screen.getByRole('list', { name: 'Boards' });
-      const marker = getComputedStyle(list, '::before');
-      await waitFor(() => expect(marker.transitionProperty).toBe('transform'));
       const metrics = () => {
         const label = within(screen.getByLabelText('Boards')).getByText(name);
         return [getComputedStyle(label).fontWeight, label.offsetWidth, label.offsetHeight];
       };
       const original = metrics();
       const rowTop = link.getBoundingClientRect().top;
-      await userEvent.click(link);
+      fireEvent.click(link);
       expect(link).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('button', { name: 'Board ' + name })).toBeVisible();
       expect(link.getBoundingClientRect().top).toBe(rowTop);
@@ -334,6 +334,35 @@ describe('BoardNavigationDrawer', () => {
         name: /remove/i,
       }),
     ).toBeInTheDocument();
+  });
+  test('starting an add while drag handles load keeps focus on the new board draft', async () => {
+    const loading = createDeferred();
+    vi.doMock('../boards/SortableRows', async () => {
+      await loading.promise;
+      return vi.importActual('../boards/SortableRows');
+    });
+    try {
+      await renderDrawer();
+      await openBoardList();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Board actions for test_board_01' }),
+      );
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Reorder' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add board' }));
+      const draft = screen.getByPlaceholderText('New Board Name...');
+      await userEvent.type(draft, 'Weekend');
+      await act(async () => {
+        loading.resolve();
+        await vi.dynamicImportSettled();
+      });
+      expect(draft).toHaveFocus();
+      expect(draft).toHaveValue('Weekend');
+      expect(screen.getByRole('link', { name: 'test_board_01' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /^Drag / })).not.toBeInTheDocument();
+    } finally {
+      loading.resolve();
+      vi.doUnmock('../boards/SortableRows');
+    }
   });
   test('a collaborator can reorder shared boards without owner actions', async () => {
     sessionStorage.setItem('username', 'collab');

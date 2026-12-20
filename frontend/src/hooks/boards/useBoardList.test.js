@@ -38,6 +38,17 @@ test('drawer order survives reload, respects membership changes and stays local 
   localStorage.clear();
 });
 
+test('drawer order uses the email preference when the session has no username', async () => {
+  startSession({ access: 'access', refresh: 'refresh', email: 'reader@example.test' });
+  const boards = [{ id: 1 }, { id: 2 }];
+  fetchBoards.mockResolvedValueOnce(boards);
+  const key = 'notoli:boardOrder:reader@example.test';
+  localStorage.setItem(key, '[2, 1]');
+  const { result } = renderHook(useBoardList);
+  await waitFor(() => expect(result.current.boards).toEqual([boards[1], boards[0]]));
+  localStorage.removeItem(key);
+});
+
 test('another tab can change the order but cannot add an inaccessible board', async () => {
   startSession({ access: 'access', refresh: 'refresh', username: 'Taylor' });
   const boards = [{ id: 1 }, { id: 2 }];

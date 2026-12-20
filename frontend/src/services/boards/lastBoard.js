@@ -1,8 +1,7 @@
 import { getSessionSnapshot } from '../authentication/sessionState';
 const STORAGE_KEY = 'notoli:lastBoardByUser';
 
-function getUserKey() {
-  const { username, email } = getSessionSnapshot();
+export function boardPreferenceUserKey({ username, email }) {
   return username || email || null;
 }
 
@@ -23,7 +22,7 @@ function writeStore(store) {
 }
 
 export function rememberLastBoard(boardId) {
-  const userKey = getUserKey();
+  const userKey = boardPreferenceUserKey(getSessionSnapshot());
   if (!userKey || boardId === undefined || boardId === null || boardId === '') return;
 
   const store = readStore();
@@ -32,7 +31,7 @@ export function rememberLastBoard(boardId) {
 }
 
 export function getLastBoardId() {
-  const userKey = getUserKey();
+  const userKey = boardPreferenceUserKey(getSessionSnapshot());
   if (!userKey) return null;
 
   const value = readStore()[userKey];

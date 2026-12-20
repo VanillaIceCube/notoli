@@ -6,7 +6,7 @@ import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
 import DragIndicator from '@mui/icons-material/DragIndicator';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { Link, useLocation, useParams } from 'react-router';
-import { taskPath } from '../../utils/navigation';
+import { taskPath, taskReturnPath } from '../../utils/navigation';
 import { isClosed, taskEditConflict, taskUpdateConflict } from '../../utils/taskStatus';
 import { useSnackbar } from '../../components/app-core/AppSnackbar';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
@@ -363,7 +363,7 @@ export default function ListTasksPage({
           <Button
             component={Link}
             to={taskPath(boardId, task.id, listId)}
-            state={{ from: location.pathname }}
+            state={{ from: taskReturnPath(boardId, listId) }}
             data-page-gesture-start
             aria-label={`View ${task.text}`}
             sx={{ flexGrow: 1, minWidth: 0, alignSelf: 'stretch', p: 0, textTransform: 'none' }}

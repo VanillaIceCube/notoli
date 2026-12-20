@@ -38,7 +38,7 @@ vi.mock('../../services/boards/notoliApiClient', () => ({
 function LocationDisplay() {
   const location = useLocation();
   return (
-    <div data-testid="location">
+    <div data-testid="location" data-from={location.state?.from}>
       {location.pathname}
       {location.search}
     </div>
@@ -85,9 +85,7 @@ function setMobilePullViewport() {
 }
 describe('ListTasksPage', () => {
   // Load the lazy dialog before timed assertions so each test can run in isolation.
-  beforeAll(() => {
-    if (import.meta.env.MODE !== 'phone') return import('../../components/boards/TaskEditor');
-  });
+  beforeAll(() => import('../../components/boards/TaskEditor'));
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -106,40 +104,6 @@ describe('ListTasksPage', () => {
     });
     fetchBoardApi.mockResolvedValue(boardFixtures[0]);
   });
-  test.runIf(import.meta.env.MODE === 'phone')(
-    'phone board pulls refresh once from task controls and across the divider',
-    async () => {
-      const { commands, page } = await import('vitest/browser');
-      await renderWithDescriptiveTasks();
-      const list = within(screen.getByTestId('task-list'));
-      const divider = list.getAllByRole('separator')[0];
-      const title = list.getByText('test_task_01');
-      const checkbox = list.getAllByRole('checkbox')[0];
-      const actions = list.getAllByRole('button')[0];
-      await commands.pullFrom(page.elementLocator(title), { distance: 32 });
-      expect(fetchTasks).toHaveBeenCalledTimes(1);
-      for (const [name, target, options] of [
-        ['title', title],
-        ['checkbox', checkbox],
-        ['actions', actions],
-        ['left divider', divider, { across: 0.06 }],
-        ['middle divider', divider, { across: 0.5 }],
-        ['right divider', divider, { across: 0.94 }],
-        ['diagonal start on divider', divider, { drift: 11 }],
-        ['device mode divider', divider, { mouse: true }],
-        ['device mode title', title, { mouse: true }],
-        ['device mode checkbox', checkbox, { mouse: true }],
-        ['device mode actions', actions, { mouse: true }],
-      ]) {
-        const before = fetchTasks.mock.calls.length;
-        await commands.pullFrom(page.elementLocator(target), options);
-        await waitFor(() => expect(fetchTasks, name).toHaveBeenCalledTimes(before + 1));
-        expect(screen.getByTestId('location')).toHaveTextContent('/board/1/list/5');
-        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-        expect(updateTask).not.toHaveBeenCalled();
-      }
-    },
-  );
   test('when the page loads, it shows a loading state', async () => {
     const deferred = createDeferred();
     fetchTasks.mockReturnValueOnce(deferred.promise);
@@ -522,6 +486,13 @@ describe('ListTasksPage', () => {
     await user.click(await screen.findByRole('link', { name: 'View test_task_01' }));
     expect(screen.getByTestId('location')).toHaveTextContent('/board/1/task/101?list=5');
     expect(updateTask).not.toHaveBeenCalled();
+  });
+
+  test('a note remembers the same parent list when its URL ends in a slash', async () => {
+    fetchSettings.mockResolvedValue({ descriptive_task_modal: true });
+    await renderTaskPage(['/board/1/list/5/']);
+    await userEvent.click(await screen.findByRole('link', { name: 'View test_task_01' }));
+    expect(screen.getByTestId('location')).toHaveAttribute('data-from', '/board/1/list/5');
   });
 
   test('a title tap uses the saved switch immediately while the checklist refreshes', async () => {

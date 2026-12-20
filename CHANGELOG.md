@@ -10,7 +10,8 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
-- Browser Back reveals the previous page even when navigation or Settings was open. Returning from a note or list through its header no longer duplicates the previous page.
+- Starting a new board while Reorder loads keeps the draft focused and cancels the pending reorder.
+- Browser Back reveals the previous page even when navigation or Settings was open. Returning from a note or list through its header no longer duplicates the previous page, even when the list URL ends in a slash.
 - At the top of a task list, pull down on a task title, checkbox or the line between tasks to refresh. Slow pulls and pulls that start slightly diagonally keep working when Chrome takes over scrolling. In Descriptive Tasks, a tap on the title still opens the note.
 - Marking a notification read or unread in Django admin now updates its read time just as REST and MCP do.
 - Board and list renames keep your draft if someone else saved first. Remove checks for changes to the board or list and its contents before deleting anything.

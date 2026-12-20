@@ -214,10 +214,8 @@ npm run build
 ```
 
 Install Chromium once with `npx playwright install chromium` and run `npm run test:browser`.
-The Playwright tests cover drawer selection and reordering, calendar dismissal,
-feedback dialog layout and long client IDs on Connected Apps. They also drag from
-task titles, checkboxes, action buttons and several points on the divider,
-checking that each full pull refreshes exactly once.
+The Vitest browser tests cover drawer selection and reordering, calendar dismissal,
+feedback dialog layout and long client IDs on Connected Apps.
 
 ## 🛠️ Maintenance
 

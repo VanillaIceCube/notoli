@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchBoards } from '../../services/boards/notoliApiClient';
+import { boardPreferenceUserKey } from '../../services/boards/lastBoard';
 import useSession, { useSessionGuard } from '../authentication/useSession';
 
 function readOrder(key) {
@@ -13,8 +14,9 @@ function readOrder(key) {
 }
 
 export default function useBoardList() {
-  const { accessToken, username, email } = useSession();
-  const account = username || email;
+  const session = useSession();
+  const { accessToken } = session;
+  const account = boardPreferenceUserKey(session);
   const orderKey = account && `notoli:boardOrder:${account}`;
   const [order, setOrder] = useState(() => readOrder(orderKey));
   const isCurrentSession = useSessionGuard();

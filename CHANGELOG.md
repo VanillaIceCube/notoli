@@ -4,8 +4,15 @@ All notable changes to this project are documented in this file.
 
 ## 2026-12-19
 
+### Added
+
+- Choose Reorder in a board’s menu to arrange your drawer. The board list stays visible as the drag handles appear. Each drop saves your personal order in this browser, including shared boards.
+
 ### Fixed
 
+- Starting a new board while Reorder loads keeps the draft focused and cancels the pending reorder.
+- Browser Back reveals the previous page even when navigation or Settings was open. Returning from a note or list through its header no longer duplicates the previous page, even when the list URL ends in a slash.
+- At the top of a task list, pull down on a task title, checkbox or the line between tasks to refresh. Slow pulls and pulls that start slightly diagonally keep working when Chrome takes over scrolling. In Descriptive Tasks, a tap on the title still opens the note.
 - Marking a notification read or unread in Django admin now updates its read time just as REST and MCP do.
 - Board and list renames keep your draft if someone else saved first. Remove checks for changes to the board or list and its contents before deleting anything.
 - If another tab or collaborator changes a task, Notoli keeps your draft visible and prevents you from overwriting the newer version.
@@ -13,6 +20,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The board drawer has a close button, aligned icons and larger, separate targets for opening a board and using its menu. Selecting a long board name keeps the heading on one line and the rows in place. The full name stays visible in its row.
 - Board and list edits require `expected_updated_at` through REST and MCP. REST deletions and membership replacements also check the reviewed `revision`.
 - Task edits through the API and MCP require the reviewed task's `updated_at` as `expected_updated_at`.
 - Task deletion through the API requires `expected_updated_at` in the query string.

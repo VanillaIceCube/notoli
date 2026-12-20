@@ -69,12 +69,9 @@ function BoardRoutes({
       if (!matchBoardPath(activeSlot.location.pathname) || !matchBoardPath(location.pathname)) {
         return [{ signature: currentSignature, location }];
       }
-      if (
-        activeSlot.signature === currentSignature ||
-        pendingSlot?.signature === currentSignature
-      ) {
-        return slots;
-      }
+      // Back can return to the visible page before the pending page finishes loading.
+      if (activeSlot.signature === currentSignature) return pendingSlot ? [activeSlot] : slots;
+      if (pendingSlot?.signature === currentSignature) return slots;
       return [activeSlot, { signature: currentSignature, location }];
     });
   }, [currentSignature, location]);
@@ -149,6 +146,15 @@ function ApplicationSession() {
   const drawerGestureRef = useRef(null);
   const [settingsView, setSettingsView] = useState(null);
   const [settingsUpdate, setSettingsUpdate] = useState(null);
+
+  useEffect(() => {
+    function closeOverlays() {
+      setDrawerOpen(false);
+      setSettingsView(null);
+    }
+    window.addEventListener('popstate', closeOverlays);
+    return () => window.removeEventListener('popstate', closeOverlays);
+  }, []);
 
   return (
     <>

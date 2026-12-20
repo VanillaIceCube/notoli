@@ -11,7 +11,7 @@ import { useSnackbar } from '../../components/app-core/AppSnackbar';
 import InlineTextEditor from '../../components/boards/InlineTextEditor';
 import BoardPageShell, { BoardRowAction, RowMarker } from '../../components/boards/BoardPageShell';
 import BoardRowActionMenu from '../../components/boards/BoardRowActionMenu';
-import SortableRows, { DRAG_HANDLE_TOUCH_STYLE } from '../../components/boards/SortableRows';
+import SortableRows from '../../components/boards/SortableRows';
 import {
   createList,
   deleteList,
@@ -319,7 +319,6 @@ export default function BoardListsPage({
             data-testid={`list-drag-handle-${list.id}`}
             color="inherit"
             sx={{ cursor: 'grab' }}
-            style={DRAG_HANDLE_TOUCH_STYLE}
             {...handleProps}
           >
             <DragIndicator />
@@ -343,7 +342,7 @@ export default function BoardListsPage({
           }}
           onClick={() =>
             navigate(`/board/${boardId}/list/${list.id}`, {
-              state: { boardName, listName: list.name },
+              state: { boardName, listName: list.name, from: `/board/${boardId}` },
             })
           }
         >

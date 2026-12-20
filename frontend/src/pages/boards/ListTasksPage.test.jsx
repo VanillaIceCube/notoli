@@ -38,7 +38,7 @@ vi.mock('../../services/boards/notoliApiClient', () => ({
 function LocationDisplay() {
   const location = useLocation();
   return (
-    <div data-testid="location">
+    <div data-testid="location" data-from={location.state?.from}>
       {location.pathname}
       {location.search}
     </div>
@@ -488,6 +488,13 @@ describe('ListTasksPage', () => {
     expect(updateTask).not.toHaveBeenCalled();
   });
 
+  test('a note remembers the same parent list when its URL ends in a slash', async () => {
+    fetchSettings.mockResolvedValue({ descriptive_task_modal: true });
+    await renderTaskPage(['/board/1/list/5/']);
+    await userEvent.click(await screen.findByRole('link', { name: 'View test_task_01' }));
+    expect(screen.getByTestId('location')).toHaveAttribute('data-from', '/board/1/list/5');
+  });
+
   test('a title tap uses the saved switch immediately while the checklist refreshes', async () => {
     const setAppBarHeader = vi.fn();
     const { rerender } = renderWithProviders(<ListTasksPage setAppBarHeader={setAppBarHeader} />);
@@ -793,45 +800,71 @@ describe('ListTasksPage', () => {
       }),
     ).toBeInTheDocument();
   });
-  test('when a mobile user pulls down from a task title, it refreshes without checking it off', async () => {
-    setMobilePullViewport();
-    fetchSettings.mockResolvedValue({ auto_hide_timing: 'off', descriptive_task_modal: false });
-    await renderTaskPage();
-    const taskTitle = screen.getByText('test_task_01');
-    fireEvent.touchStart(taskTitle, {
-      touches: [
-        {
-          clientX: 120,
-          clientY: 20,
-        },
-      ],
-    });
-    fireEvent.touchMove(taskTitle, {
-      touches: [
-        {
-          clientX: 122,
-          clientY: 112,
-        },
-      ],
-    });
-    expect(
-      await screen.findByRole('status', {
-        name: /release to refresh/i,
-      }),
-    ).toBeInTheDocument();
-    fireEvent.touchEnd(taskTitle, {
-      changedTouches: [
-        {
-          clientX: 122,
-          clientY: 112,
-        },
-      ],
-    });
-    await waitFor(() => {
-      expect(fetchTasks).toHaveBeenCalledTimes(2);
-    });
-    expect(screen.getByRole('checkbox', { name: 'Mark test_task_01 complete' })).not.toBeChecked();
-  });
+  test.each([false, true])(
+    'a pull on a task title refreshes without activating it (descriptive tasks %s)',
+    async (descriptive) => {
+      setMobilePullViewport();
+      fetchSettings.mockResolvedValue({
+        auto_hide_timing: 'off',
+        descriptive_task_modal: descriptive,
+      });
+      await renderTaskPage();
+      const taskTitle = screen.getByText('test_task_01');
+      fireEvent.touchStart(taskTitle, {
+        touches: [
+          {
+            clientX: 120,
+            clientY: 20,
+          },
+        ],
+      });
+      fireEvent.touchMove(taskTitle, {
+        touches: [
+          {
+            clientX: 122,
+            clientY: 112,
+          },
+        ],
+      });
+      expect(
+        await screen.findByRole('status', {
+          name: /release to refresh/i,
+        }),
+      ).toBeInTheDocument();
+      fireEvent.touchEnd(taskTitle, {
+        changedTouches: [
+          {
+            clientX: 122,
+            clientY: 112,
+          },
+        ],
+      });
+      await waitFor(() => {
+        expect(fetchTasks).toHaveBeenCalledTimes(2);
+      });
+      expect(
+        screen.getByRole('checkbox', { name: 'Mark test_task_01 complete' }),
+      ).not.toBeChecked();
+      expect(screen.getByTestId('location')).toHaveTextContent('/board/1/list/5');
+    },
+  );
+  test.each(['separator', 'checkbox', 'button'])(
+    'pulling between tasks refreshes once when the touch lands on a %s',
+    async (role) => {
+      setMobilePullViewport();
+      await renderWithDescriptiveTasks();
+      const list = within(screen.getByTestId('task-list'));
+      const target = list.getAllByRole(role)[0];
+      fireEvent.touchStart(target, { touches: [{ clientX: 40, clientY: 120 }] });
+      fireEvent.touchMove(target, { touches: [{ clientX: 40, clientY: 204 }] });
+      expect(await screen.findByRole('status', { name: /release to refresh/i })).toBeVisible();
+      expect(fireEvent.touchEnd(target)).toBe(false);
+      await waitFor(() => expect(fetchTasks).toHaveBeenCalledTimes(2));
+      expect(updateTask).not.toHaveBeenCalled();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent('/board/1/list/5');
+    },
+  );
   test('when a mobile refresh is pending, it keeps existing tasks visible', async () => {
     setMobilePullViewport();
     await renderTaskPage();

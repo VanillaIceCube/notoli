@@ -8,17 +8,40 @@
   height: 100%;
   overflow: hidden;
   border-radius: inherit;
-  width: min(320px, 90vw);
+  width: min(340px, calc(100vw - 32px));
+}
+
+.body :global(.MuiListItemIcon-root) {
+  min-width: 38px;
+  color: inherit;
+}
+
+.body :global(.MuiListItemText-root) {
+  overflow-wrap: anywhere;
 }
 
 .body :global(.MuiListItemText-primary) {
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-.boards [aria-current='page'] :global(.MuiListItemText-primary) {
-  font-weight: bold;
+.reordering :global(.MuiDivider-root) {
+  margin-inline: 16px;
 }
 
+.sortableBoard {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-height: 50px;
+  padding: 0 8px 0 24px;
+}
+
+.sortableBoard :global(.MuiListItemText-root) {
+  padding: 6px 8px 6px 0;
+}
+
+.sortableBoard[aria-current='page']::before,
 .boards:has([aria-current='page'])::before {
   content: '';
   position: absolute;
@@ -30,6 +53,11 @@
   background: currentColor;
   pointer-events: none;
   transform: translateY(calc(var(--board-center) - 50%));
+}
+
+.sortableBoard[aria-current='page']::before {
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 @media (prefers-reduced-motion: no-preference) {

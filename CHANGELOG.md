@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-20
+
+### Changed
+
+- PR checks now use Infrastructure's shared Required CI policy. Agent Hub reviews and triage use scoped gateway credentials with separate controls for running agents and publishing reviews.
+
 ## 2026-12-19
 
 ### Added

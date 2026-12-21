@@ -47,7 +47,7 @@ Keep reviewer usage attributed to **Notoli · AI Reviewers** on the gateway. Sto
 
 ### Agent switches
 
-Follow the [application settings](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#agent-switches) for this repository’s `REVIEW_GATEWAY_HOST`, seven OIDC grants and separate review, publishing and triage switches. Keep `ROBOCOP_TRIAGE_KEY` in Actions only. Disabling reviews blocks same-repository PRs. Board intake continues when triage is off.
+Follow the [application settings](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#agent-switches) for this repository’s `REVIEW_GATEWAY_HOST`, [job-specific OIDC policy](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#agent-workflow-checks) and separate review, publishing and triage switches. Set `GH_AW_OTEL_METRICS=false` before enabling reviews or triage. Keep `ROBOCOP_TRIAGE_KEY` in Actions only. Disabling reviews blocks same-repository PRs. Board intake continues when triage is off.
 
 ### Issue intake
 

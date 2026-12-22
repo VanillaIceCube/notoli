@@ -171,7 +171,7 @@ Notoli serves `https://notoli.judeandrewalaba.com`. The backend trusts only the 
 
 ### Release sequence
 
-The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/main/gateway/README.md#operations)
+The [deployment workflow](../.github/workflows/cd-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/main/gateway/README.md#operations)
 
 ```mermaid
 flowchart TD
@@ -189,7 +189,7 @@ The launcher checks the backend directly and exercises the public routes. A fail
 
 ### GitHub Deployment records
 
-Open Notoli's **Deployments → production** to find the outcome and exact Actions attempt for an owner-authorized release. The Actions run includes the frontend and backend image digests when the build produced them. After verifying a manual restore, use **Record production deployment** on `main` to record the restored release. [Deployment reporting and recovery](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#github-deployment-records)
+Open Notoli's **Deployments → production** to find the outcome and exact Actions attempt for an owner-authorized release. The Actions run includes the frontend and backend image digests when the build produced them. After verifying a manual restore, use **CD · Record Deployment** on `main` to record the restored release. [Deployment reporting and recovery](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#github-deployment-records)
 
 ### Host preparation and activation
 

@@ -12,12 +12,12 @@ Notoli owns boards, lists, tasks, collaboration, activity notifications and the 
 | --- | --- |
 | Repository root | `README.md` introduces Notoli, `AGENTS.md` defines contributor agreements and `CHANGELOG.md` records changes for readers. Keep the license in `LICENSE.md` and Git rules in `.gitignore` and `.gitattributes`. Local databases, `.env` files, dependency installs, build output and caches stay outside source control. |
 | `.github/` | Keep dependency update configuration in `dependabot.yml`. |
-| `.github/workflows/` | Use GitHub Actions YAML for triggers, permissions and reusable workflow calls. `ci-orchestrator.yml` wires PR checks, `ci-auto-merge.yml` calls the Dependabot policy, and `alert-*.yml` routes security feeds. Document changed checks in [WORKFLOWS.md](WORKFLOWS.md). `ci-deploy.yml` is rendered from Infrastructure's release template. |
+| `.github/workflows/` | Use GitHub Actions YAML for triggers, permissions and reusable workflow calls. `ci-orchestrator.yml` wires PR checks, `ci-auto-merge.yml` calls the Dependabot policy, and `alert-*.yml` routes security feeds. Document changed checks in [WORKFLOWS.md](WORKFLOWS.md). `cd-deploy.yml` is rendered from Infrastructure's release template. |
 | [docs/](./) | Keep repository-wide guides here. This guide covers file placement. [SETUP.md](SETUP.md) covers configuration and [TICKETS.md](TICKETS.md) covers issue tracking. Put pipeline diagrams in [WORKFLOWS.md](WORKFLOWS.md) and automation upkeep in [MAINTENANCE.md](MAINTENANCE.md). |
 
 The app owns workflow triggers, permissions, credentials and job order. Infrastructure runs shared CI checks. Agent Hub runs PR reviews and triages security alerts. For app-specific automation, put each reusable step and its private helpers in `.github/actions/<name>/`. Use `.github/scripts/` for shared utilities and standalone commands. Workflows can call existing tools directly, including the Python bundle builder in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](WORKFLOWS.md)
 
-Place each workflow test directly in [`.github/tests/`](../.github/tests/). For example, `triage-project.yml` pairs with [`triage-project.test.js`](../.github/tests/triage-project.test.js). Keep shared test data in `.github/tests/fixtures/`.
+Place each workflow test directly in [`.github/tests/`](../.github/tests/). For example, `triage-issues.yml` pairs with [`triage-issues.test.js`](../.github/tests/triage-issues.test.js). Keep shared test data in `.github/tests/fixtures/`.
 
 If the app adds local actions or scripts, group tests by source under `.github/tests/workflows/`, `.github/tests/actions/` and `.github/tests/scripts/`. Keep one matching `<name>.test.js` per workflow, action implementation and script.
 
@@ -71,7 +71,7 @@ Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `N
 
 The feedback app publishes explicit public submissions through the GitHub App and returns the GitHub issue URL directly. Each submission is independent. Staff can still review private reports and approved handoffs. [Setup and review procedure](FEEDBACK.md)
 
-The [project workflow](../.github/workflows/triage-project.yml) calls Infrastructure for board membership. Infrastructure passes new issues to [Clerk Kent](https://github.com/VanillaIceCube/agent-hub/blob/main/agents/clerk-kent/README.md) for classification, parent matching and relationship updates. [Triggers and recovery](WORKFLOWS.md#new-github-issues)
+The [issue workflow](../.github/workflows/triage-issues.yml) calls [Clerk Kent](https://github.com/VanillaIceCube/agent-hub/blob/main/agents/clerk-kent/README.md) for board membership, classification, parent matching and relationship updates. [Triggers and recovery](WORKFLOWS.md#new-github-issues)
 
 | Location under `backend/` | Where to put a change |
 | --- | --- |
@@ -108,4 +108,4 @@ Notoli owns the OAuth issuer, credentials, grants, signed-in action approval and
 | `deploy/tests/unit/` | Isolated release guards, such as readiness retry behavior and failure messages. The tracked tests are synchronized from Infrastructure's `deploy/tests/unit/`. |
 | `deploy/tests/integration/` | Release bundle contracts, host preflight, startup and disposable Docker/SQLite checks. The tracked tests are synchronized from Infrastructure's `deploy/tests/integration/`. |
 
-For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Synchronize the launcher, builder, tests and rendered `.github/workflows/ci-deploy.yml` with Infrastructure's `main`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Deployment guide](../deploy/README.md)
+For a Notoli-specific readiness probe, edit `deploy/production/app.json`. For a common launcher change, edit Infrastructure's `deploy/release.py` and its tests first. Synchronize the launcher, builder, tests and rendered `.github/workflows/cd-deploy.yml` with Infrastructure's `main`. Notoli deploys its own promoted `env-prod` revision at the subdomain root. [Deployment guide](../deploy/README.md)

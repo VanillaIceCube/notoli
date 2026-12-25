@@ -45,6 +45,8 @@ Notoli uses the FullStackTemplate application baseline for Actions permissions, 
 
 This repo owns the **Notoli · AI Reviewers** project. Set `OPENAI_REVIEWERS_PROJECT_ID` to its project ID. Keep the four reviewers’ private keys and OpenAI keys in both this repo’s Actions and Dependabot secret stores. The template lists the exact variable names, secrets and reviewer permissions. [Reviewer identities](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#reviewer-identities)
 
+Store the separate [triage keys](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#ai-reviews) in Actions only.
+
 ### Agent switches
 
 Set `AGENT_HUB_PR_REVIEW_ENABLED=true` to run and publish all four PR reviews and `AGENT_HUB_SECURITY_TRIAGE_ENABLED=true` to maintain alert tickets. Enable Clerk Kent with `AGENT_HUB_ISSUE_TRIAGE_ENABLED=true` after configuring access and retiring any Django feedback worker. Each task defaults to `gpt-6-luna` with `medium` reasoning. [Configure model and effort independently](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#agent-switches).

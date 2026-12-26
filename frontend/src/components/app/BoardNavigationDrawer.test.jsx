@@ -220,6 +220,43 @@ describe('BoardNavigationDrawer', () => {
     expect(board).toHaveAttribute('aria-current', 'page');
   });
   test.runIf(import.meta.env.MODE === 'phone')(
+    'phone board section keeps its bottom divider visible when collapsed and while scrolling',
+    async () => {
+      fetchBoardsApi.mockResolvedValueOnce(
+        Array.from({ length: 24 }, (_, index) => ({
+          ...boardFixtures[0],
+          id: index + 1,
+          name: `Board ${index + 1}`,
+        })),
+      );
+      await renderDrawer({ route: '/board/1' });
+      const nav = screen.getByRole('navigation', { name: 'Board navigation' });
+      const toggle = await within(nav).findByRole('button', { name: 'Board Board 1' });
+      const [, bottomRule] = within(nav).getAllByRole('separator');
+      expect(bottomRule).toBeVisible();
+      expect(bottomRule.getBoundingClientRect().top).toBeCloseTo(
+        toggle.getBoundingClientRect().bottom,
+        0,
+      );
+
+      await userEvent.click(toggle);
+      const add = await within(nav).findByRole('button', { name: 'Add board' });
+      await act(() =>
+        Promise.all(nav.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+      );
+      expect(add.getBoundingClientRect().top).toBeGreaterThan(nav.getBoundingClientRect().bottom);
+      const ruleTop = bottomRule.getBoundingClientRect().top;
+      expect(ruleTop).toBeLessThan(
+        screen.getByRole('button', { name: 'Settings' }).getBoundingClientRect().top,
+      );
+      add.scrollIntoView({ block: 'nearest' });
+      await waitFor(() =>
+        expect(add.getBoundingClientRect().bottom).toBeLessThanOrEqual(ruleTop + 1),
+      );
+      expect(bottomRule.getBoundingClientRect().top).toBe(ruleTop);
+    },
+  );
+  test.runIf(import.meta.env.MODE === 'phone')(
     'phone board reordering saves the drop and leaves the active board selected',
     async () => {
       const user = userEvent.setup();

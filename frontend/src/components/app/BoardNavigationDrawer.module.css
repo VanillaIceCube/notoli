@@ -16,6 +16,14 @@
   color: inherit;
 }
 
+.navigation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 8px;
+}
+
 .body :global(.MuiListItemText-root) {
   overflow-wrap: anywhere;
 }

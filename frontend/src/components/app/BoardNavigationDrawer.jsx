@@ -456,10 +456,10 @@ export default function BoardNavigationDrawer({
             <Close fontSize="small" />
           </IconButton>
         </Box>
-        <Box component="nav" aria-label="Board navigation" sx={{ flex: 1, overflowY: 'auto' }}>
+        <Box component="nav" aria-label="Board navigation" className={styles.navigation}>
           <Divider />
 
-          <List component="div" disablePadding sx={{ mt: 1, mb: 1 }}>
+          <List component="div" disablePadding sx={{ overflowY: 'auto' }}>
             <ListItemButton
               onClick={toggleBoardDrawer}
               aria-expanded={boardDrawerOpen}
@@ -556,9 +556,9 @@ export default function BoardNavigationDrawer({
                   containerSx={{ pl: 3 }}
                 />
               )}
-              <Divider sx={{ mx: 1 }} />
             </Collapse>
           </List>
+          <Divider sx={{ mx: 1 }} />
         </Box>
         {token && (
           <NavigationDrawerFooter

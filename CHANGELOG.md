@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-25
+
+### Fixed
+
+- The board drawer keeps its bottom divider visible when Board is collapsed or a long list scrolls. The Board row sits closer to the header.
+
 ## 2026-12-24
 
 ### Added

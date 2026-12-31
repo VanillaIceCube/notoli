@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
-import { arrayMove } from '@dnd-kit/sortable';
+import useReorder from '../../hooks/boards/useReorder';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import { Alert, Button, Checkbox, IconButton, Paper, Typography } from '@mui/material';
 import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
@@ -274,35 +274,15 @@ export default function ListTasksPage({
     }
   };
 
-  const reorderTasksAfterDrag = async ({ active, over }) => {
-    if (!token || !isCurrentSession()) return;
-    if (!over || active.id === over.id) return;
-
-    const oldIndex = visibleTasks.findIndex((task) => task.id === active.id);
-    const newIndex = visibleTasks.findIndex((task) => task.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
-
-    const previousTasks = tasks;
-    const reorderedRows = arrayMove(visibleTasks, oldIndex, newIndex);
-    const displayedIds = new Set(visibleTasks.map((task) => task.id));
-    let index = 0;
-    const reorderedTasks = tasks.map((task) =>
-      displayedIds.has(task.id) ? reorderedRows[index++] : task,
-    );
-    setTasks(reorderedTasks);
-    setError(null);
-
-    try {
-      const updatedTasks = await reorderTasks(
-        listId,
-        reorderedTasks.map((task) => task.id),
-      );
-      setTasks(updatedTasks);
-    } catch (err) {
-      setTasks(previousTasks);
-      setError(err.message);
-    }
-  };
+  const onDragEnd = useReorder({
+    active,
+    collectionId: listId,
+    rows: tasks,
+    visibleRows: visibleTasks,
+    setRows: setTasks,
+    setError,
+    save: reorderTasks,
+  });
 
   const renderTaskRow = (task, handleProps = null) => {
     if (editingTask?.id === task.id) {
@@ -438,7 +418,7 @@ export default function ListTasksPage({
           }
           emptyMessage={tasks.length ? 'No visible tasks.' : 'No tasks yet.'}
           isReordering={isReordering}
-          onDragEnd={reorderTasksAfterDrag}
+          onDragEnd={onDragEnd}
           renderRow={renderTaskRow}
           testIdPrefix="task"
         />

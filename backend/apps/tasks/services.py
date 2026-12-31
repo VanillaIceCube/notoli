@@ -45,6 +45,7 @@ from .models import Board, List, ListTask, Task, TaskStatus
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
+POSITION_BATCH_SIZE = 250
 
 
 class SharingChangeError(APIException):
@@ -891,7 +892,7 @@ def reorder_lists(actor, board_id, ids, *, visible_only=False):
     ids = ordered_ids(ids)
     _locked_board(actor, board_id)
     board_lists = lists_for(actor, board_id=board_id)
-    all_ids = list(board_lists.values_list("id", flat=True))
+    lists_by_id = {row.pk: row for row in board_lists.only("id")}
     if visible_only:
         visible_ids = set(
             visible_lists(actor, board_id=board_id).values_list("id", flat=True)
@@ -899,8 +900,8 @@ def reorder_lists(actor, board_id, ids, *, visible_only=False):
         if set(ids) == visible_ids:
             # Keep each omitted list in its existing slot in the shared order.
             ordered = iter(ids)
-            ids = [next(ordered) if pk in visible_ids else pk for pk in all_ids]
-    if set(ids) != set(all_ids):
+            ids = [next(ordered) if pk in visible_ids else pk for pk in lists_by_id]
+    if set(ids) != lists_by_id.keys():
         raise ValidationError(
             {
                 "ordered_ids": [
@@ -909,7 +910,10 @@ def reorder_lists(actor, board_id, ids, *, visible_only=False):
             }
         )
     for position, list_id in enumerate(ids):
-        board_lists.filter(pk=list_id).update(position=position)
+        lists_by_id[list_id].position = position
+    board_lists.bulk_update(
+        lists_by_id.values(), ["position"], batch_size=POSITION_BATCH_SIZE
+    )
     return visible_lists(actor, board_id=board_id) if visible_only else board_lists
 
 
@@ -925,7 +929,8 @@ def reorder_tasks(actor, list_id, ids):
         raise PermissionDenied("You do not have access to this list.") from None
     tasks = tasks_for(actor)
     memberships = ListTask.objects.filter(list=board_list, task__in=tasks)
-    if set(ids) != set(memberships.values_list("task_id", flat=True)):
+    by_task_id = {row.task_id: row for row in memberships.only("id", "task_id")}
+    if set(ids) != by_task_id.keys():
         raise ValidationError(
             {
                 "ordered_ids": [
@@ -934,6 +939,9 @@ def reorder_tasks(actor, list_id, ids):
             }
         )
     for position, task_id in enumerate(ids):
-        memberships.filter(task_id=task_id).update(position=position)
+        by_task_id[task_id].position = position
+    memberships.bulk_update(
+        by_task_id.values(), ["position"], batch_size=POSITION_BATCH_SIZE
+    )
     tasks_by_id = {task.pk: task for task in tasks.filter(pk__in=ids)}
     return [tasks_by_id[task_id] for task_id in ids]

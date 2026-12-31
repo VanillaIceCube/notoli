@@ -1,7 +1,7 @@
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 // BoardListsPage loads one board's lists and plugs board-specific CRUD/navigation into board UI.
 import { useCallback, useEffect, useId, useLayoutEffect, useState } from 'react';
-import { arrayMove } from '@dnd-kit/sortable';
+import useReorder from '../../hooks/boards/useReorder';
 import { Alert, Button, IconButton, Paper, Typography } from '@mui/material';
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
 import DragIndicator from '@mui/icons-material/DragIndicator';
@@ -256,30 +256,14 @@ export default function BoardListsPage({
     }
   };
 
-  const onDragEnd = async ({ active, over }) => {
-    if (!token || !isCurrentSession()) return;
-    if (!over || active.id === over.id) return;
-
-    const oldIndex = lists.findIndex((list) => list.id === active.id);
-    const newIndex = lists.findIndex((list) => list.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
-
-    const previousLists = lists;
-    const reorderedLists = arrayMove(lists, oldIndex, newIndex);
-    setLists(reorderedLists);
-    setError(null);
-
-    try {
-      const updatedLists = await reorderLists(
-        boardId,
-        reorderedLists.map((list) => list.id),
-      );
-      setLists(updatedLists);
-    } catch (err) {
-      setLists(previousLists);
-      setError(err.message);
-    }
-  };
+  const onDragEnd = useReorder({
+    active,
+    collectionId: boardId,
+    rows: lists,
+    setRows: setLists,
+    setError,
+    save: reorderLists,
+  });
 
   const renderListRow = (list, handleProps, index) => {
     const number = <RowMarker>{String(index + 1).padStart(2, '0')}</RowMarker>;

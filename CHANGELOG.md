@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-30
+
+### Fixed
+
+- Moving lists or tasks several times in quick succession keeps the latest order on screen. If a save fails, you can drag again from the last saved order.
+
+### Changed
+
+- Reordering a long board or list now saves positions in batches, reducing database writes.
+
 ## 2026-12-25
 
 ### Fixed

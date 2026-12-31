@@ -1,7 +1,8 @@
 import { SnackbarProvider } from '../components/app-core/AppSnackbar';
 import { CssBaseline } from '@mui/material';
 import appTheme from '../theme';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router';
 
@@ -36,6 +37,24 @@ export function createDeferred() {
     resolve = resolver;
   });
   return { promise, resolve };
+}
+
+export async function moveFirstRowDown() {
+  // jsdom has no layout. Give the keyboard sensor distinct drop targets.
+  const bounds = screen
+    .getAllByTestId(/-sortable-row-/)
+    .map((row, index) =>
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, index * 48, 320, 48)),
+    );
+  try {
+    const handle = screen.getAllByRole('button', { name: /^Drag / })[0];
+    handle.focus();
+    await userEvent.keyboard('[Space]');
+    await waitFor(() => expect(handle).toHaveAttribute('aria-pressed', 'true'));
+    await userEvent.keyboard('[ArrowDown][Space]');
+  } finally {
+    bounds.forEach((spy) => spy.mockRestore());
+  }
 }
 
 export async function waitForLoadingToFinish() {

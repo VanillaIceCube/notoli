@@ -99,7 +99,7 @@ If someone changes a board or list while you rename it, copy your draft before c
 
 #### Tasks
 
-By default, tapping a title toggles completion. Note links return to the list or board without opening the note. Turn on **Settings → Views → Descriptive Tasks** to open notes from their titles or shared links and use **Details** during quick add. The checkbox, inline rename and reorder controls work in either mode. Each person on a shared board chooses their own setting.
+By default, tapping a title toggles completion. Note links return to the list or board without opening the note. Turn on **Settings → Descriptive Tasks** to open notes from their titles or shared links and use **Details** during quick add. The checkbox, inline rename and reorder controls work in either mode. Each person on a shared board chooses their own setting.
 
 Use the pencil to edit the title. The description saves when you leave the field. Open **Details** to change the assignee, priority, status or due date and see the Ticket Record. Changes to these fields save immediately. The drawer opens from the right on desktop and from the bottom on phones.
 
@@ -107,7 +107,9 @@ If a task changes while you edit it, Notoli keeps your draft visible. Copy any t
 
 Choose **Remove** to delete a task immediately. If someone changed the task after you opened its menu, Notoli blocks the deletion and refreshes the list. Review the updated task before choosing **Remove** again.
 
-**Activity log** shows dated comments and expanded changes, including edits from MCP. Filter by Comments or Field changes. The timeline checks for new entries while open and keeps your draft as updates arrive. **Load earlier activity** retrieves older entries.
+**Activity log** opens on All activity unless you choose Comments in **Settings → Task activity**. Switching between Comments, All activity and Field changes on a task keeps your draft and leaves the saved default alone. **Load earlier activity** retrieves older entries.
+
+**Compact actions** and **Group field changes** are on by default. The log stays open. With compact actions on, select a row to slide its details open or closed. Reduced motion skips the animation. **Group field changes** combines consecutive edits by the same person from the same source within five minutes of the first edit. A comment starts a new group even in Field changes. Expand a group to see every transition, including repeated edits and the time of each save. Title and description edits each show the full **Was** and **Now** text in a separate lined bubble. Short changes such as status and priority appear inline. Single edits show the field name and icon once in the header. Grouped edits label each field in the details. Turn grouping off for separate rows or turn compact actions off to show all fields expanded.
 
 Tasks in a list render as checklist rows. Checking a task sets its `status` to `Complete` and strikes through the task text immediately. Unchecking sets it to `Not Started`. The page displays `Complete` as **Done**. **Not Started**, **In Progress** and **Blocked** are open. **Done** and **Cancelled** are checked and follow your auto-hide setting.
 
@@ -162,9 +164,9 @@ The session store owns tokens and account identity in `sessionStorage`. Protecte
 
 Ordinary login goes to the home route, which chooses the preferred board.
 The home route redirects without rendering a board picker. If no board is visible or the lookup fails, the navigation drawer opens with visibility settings or a retry action. The redirect and drawer share one board request.
-Settings loads the signed-in account’s preferences each time the dialog opens. Changing the auto-hide timing or the Descriptive Tasks switch saves that preference immediately. A failed save restores the previous value and displays a retry message.
+Settings loads the signed-in account’s preferences each time the dialog opens. Changes to task preferences save immediately. A failed save restores the previous value and displays a retry message.
 
-Task lists apply this account preference to completed tasks, including while a list stays open. Choose **Off** in Settings to bring completed tasks back to their original positions.
+Task lists apply the auto-hide timing to completed tasks, including while a list stays open. Choose **Off** in Settings to bring completed tasks back to their original positions.
 Token rotation refreshes that list, and drawer mutations keep the shared result current.
 Connection login preserves the validated pending consent path and query. Connection pages use explicit JWT
 headers and omit cookies. JWTs never enter OAuth callback URLs. Consent and

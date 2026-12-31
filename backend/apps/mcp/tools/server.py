@@ -182,7 +182,7 @@ def create_server():
         meta={"securitySchemes": security_schemes("get_settings")},
     )
     async def get_settings() -> AccountSettings:
-        """Read your completed-task auto-hide timing and Descriptive Tasks preference. Both default to off."""
+        """Read your auto-hide timing, Descriptive Tasks and task activity preferences."""
         return await call("get_settings")
 
     @server.tool(
@@ -195,7 +195,7 @@ def create_server():
         auto_hide_timing: Settings.AutoHideTiming | MISSING = MISSING,
         descriptive_task_modal: bool | MISSING = MISSING,
     ) -> AccountSettings:
-        """Set one or both account preferences. Auto-hide timing accepts off, immediate, 5m, or 24h. Enabling Descriptive Tasks lets you open task details from the checklist."""
+        """Change auto-hide timing, Descriptive Tasks or both. Auto-hide timing accepts off, immediate, 5m, or 24h. Enabling Descriptive Tasks lets you open task details from the checklist."""
         return await call(
             "update_settings",
             request_id=request_id,

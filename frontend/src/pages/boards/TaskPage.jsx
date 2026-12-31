@@ -106,10 +106,10 @@ export default function TaskPage({ settingsUpdate, ...page }) {
   if (disabled) {
     return <Navigate replace to={taskReturnPath(boardId, listId)} />;
   }
-  return <TaskNote {...page} listId={listId} />;
+  return <TaskNote settings={settings} {...page} listId={listId} />;
 }
 
-function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
+function TaskNote({ settings, active, onPageReady, setAppBarHeader, listId, paperRef }) {
   const { boardId, taskId } = useParams();
   const { username } = useSession();
   const { board, roster, refresh } = useBoardDetails(boardId);
@@ -308,6 +308,8 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
               <Button onClick={saveDescription}>Retry description</Button>
             )}
             <TaskActivity
+              key={taskId}
+              settings={settings}
               authorName={author?.display_name || username}
               taskId={taskId}
               active={active}

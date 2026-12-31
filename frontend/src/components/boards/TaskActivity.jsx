@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, IconButton } from '@mui/material';
+import { Alert, Button, Collapse, IconButton, useMediaQuery } from '@mui/material';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import LayersOutlined from '@mui/icons-material/LayersOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import OutlinedFlag from '@mui/icons-material/OutlinedFlag';
@@ -86,78 +88,185 @@ function initials(name) {
     .toUpperCase();
 }
 
-function FieldChange({ field, change }) {
-  const { from, to } = change;
-  if (field === 'text' || field === 'description') {
-    return (
-      <dl className={styles.textChange}>
-        <dt>Previous</dt>
-        <dd>{from || '—'}</dd>
-        <dt>New</dt>
-        <dd>{to || '—'}</dd>
-      </dl>
-    );
+function activityRows(events, group) {
+  const rows = [];
+  for (const event of events) {
+    if (event.kind !== 'change') {
+      rows.push({ key: event.id, event, details: [] });
+      continue;
+    }
+    const details = Object.keys(event.changes).map((field, index) => ({
+      field,
+      event,
+      firstInSave: index === 0,
+    }));
+    if (!group) {
+      for (const detail of details) {
+        rows.push({ key: event.id + detail.field, event, details: [detail] });
+      }
+      continue;
+    }
+
+    const row = rows.at(-1);
+    const first = row?.event;
+    // In Field changes, a missing predecessor means a comment interrupted the edits.
+    const consecutive = event.previous_id === undefined || event.previous_id === row?.latest?.id;
+    if (
+      first?.kind === 'change' &&
+      consecutive &&
+      event.actor != null &&
+      first.actor === event.actor &&
+      first.source === event.source &&
+      Date.parse(event.created_at) - Date.parse(first.created_at) <= 5 * 60 * 1000
+    ) {
+      row.details.push(...details);
+      row.latest = event;
+    } else {
+      rows.push({ key: event.id, event, latest: event, details });
+    }
   }
+  return rows;
+}
+
+function EventTime({ event }) {
+  const date = new Date(event.created_at);
+  const today = date.toDateString() === new Date().toDateString();
+  const fullDate = timestamp.format(date);
   return (
-    <div className={styles.fieldChange}>
-      <span>{valueText(field, from)}</span>
-      <ArrowForwardRounded fontSize="inherit" titleAccess="changed to" />
-      <strong>{valueText(field, to)}</strong>
+    <time dateTime={event.created_at} title={fullDate} aria-label={fullDate}>
+      {!today && <span>{day.format(date)} · </span>}
+      {time.format(date)}
+    </time>
+  );
+}
+
+function FieldChange({ detail, grouped, multipleSaves }) {
+  const { field, event, firstInSave } = detail;
+  const { from, to } = event.changes[field];
+  const longText = field === 'text' || field === 'description';
+  const label = fields[field].label;
+  return (
+    <div className={styles.detail}>
+      {grouped && (
+        <span className={styles.fieldIcon} aria-hidden="true">
+          {describeEvent(event, field).icon}
+        </span>
+      )}
+      <div className={longText ? styles.textDetail : styles.transition}>
+        {grouped && <strong className={styles.fieldLabel}>{label}</strong>}
+        {!longText && (
+          <div className={styles.fieldChange}>
+            <span>{valueText(field, from)}</span>
+            <ArrowForwardRounded fontSize="inherit" titleAccess="changed to" />
+            <strong>{valueText(field, to)}</strong>
+          </div>
+        )}
+        {multipleSaves && firstInSave && <EventTime event={event} />}
+        {longText && (
+          <dl className={styles.textChange} aria-label={label}>
+            <dt>Was</dt>
+            <dd>{from || '—'}</dd>
+            <dt>Now</dt>
+            <dd>{to || '—'}</dd>
+          </dl>
+        )}
+      </div>
     </div>
   );
 }
 
-function ActivityEntry({ event, field }) {
+function ActivityEntry({ row, commentsOnly, expanded, onToggle, reduceMotion }) {
+  const { event, latest, details } = row;
   const comment = event.kind === 'comment';
-  const { action, short, compact = short, icon } = describeEvent(event, field);
+  const grouped = details.length > 1;
+  const multipleSaves = latest && latest !== event;
   const actor = event.actor_name;
-  const date = new Date(event.created_at);
-  const today = date.toDateString() === new Date().toDateString();
   const source = sources[event.source];
-  const fullDate = timestamp.format(date);
+  const { action, short, compact, icon } = grouped
+    ? {
+        action: `made ${details.length} changes`,
+        short: `· ${details.length} changes`,
+        icon: <LayersOutlined />,
+      }
+    : describeEvent(event, details[0]?.field);
+  const Header = onToggle ? 'button' : 'div';
+  const content = (
+    <>
+      {source && <span className={styles.source}>{source}</span>}
+      {comment && <p>{event.body}</p>}
+      {details.map((detail) => (
+        <FieldChange
+          key={detail.event.id + detail.field}
+          detail={detail}
+          grouped={grouped}
+          multipleSaves={multipleSaves}
+        />
+      ))}
+    </>
+  );
   return (
     <li className={styles.entry}>
       <span className={comment ? styles.avatar : styles.mark} aria-hidden="true">
         {comment ? initials(actor) : icon}
       </span>
-      <div className={styles.entryBody}>
-        <div className={styles.byline}>
+      <div className={comment ? styles.bubble : styles.action}>
+        <Header
+          className={styles.byline}
+          onClick={onToggle}
+          aria-expanded={onToggle ? expanded : undefined}
+        >
           <span className={styles.author}>
             <strong title={actor}>{actor}</strong>{' '}
-            {short ? (
-              <>
-                <span className={styles.full}>{action}</span>
-                <span className={styles.short}>{short}</span>
-                <span className={styles.compact}>{compact}</span>
-              </>
-            ) : (
-              <span>{action}</span>
-            )}
+            {!commentsOnly &&
+              (onToggle && compact ? (
+                compact
+              ) : (
+                <>
+                  <span className={styles.full}>{action}</span>
+                  <span className={styles.short}>{short ?? action}</span>
+                </>
+              ))}
           </span>
-          <time dateTime={event.created_at} title={fullDate} aria-label={fullDate}>
-            {!today && <span>{day.format(date)} · </span>}
-            {time.format(date)}
-          </time>
-        </div>
-        {source && <span className={styles.source}>{source}</span>}
-        {comment && <p>{event.body}</p>}
-        {field && <FieldChange field={field} change={event.changes[field]} />}
+          {onToggle && <ChevronRightRounded />}
+          <EventTime event={latest ?? event} />
+        </Header>
+        {onToggle ? (
+          <Collapse
+            className={styles.slide}
+            in={expanded}
+            timeout={reduceMotion ? 0 : 220}
+            inert={!expanded}
+            unmountOnExit
+          >
+            {content}
+          </Collapse>
+        ) : (
+          content
+        )}
       </div>
     </li>
   );
 }
 
-function Timeline({ events, kind }) {
-  if (!events) return <RequestStatus>Loading activity…</RequestStatus>;
-  if (!events.length)
+function Timeline({ rows, kind, compact, expanded, onToggle }) {
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  if (!rows) return <RequestStatus>Loading activity…</RequestStatus>;
+  if (!rows.length)
     return <p>{kind === 'comments' ? 'No comments yet.' : 'No recorded activity yet.'}</p>;
   return (
     <ol className={styles.timeline} aria-label="Chronological activity">
-      {events.map((event) => {
-        if (event.kind !== 'change') return <ActivityEntry key={event.id} event={event} />;
-        return Object.keys(event.changes).map((field) => (
-          <ActivityEntry key={event.id + field} event={event} field={field} />
-        ));
+      {rows.map((row) => {
+        const collapsible = compact && row.details.length > 0;
+        return (
+          <ActivityEntry
+            key={row.key}
+            row={row}
+            commentsOnly={kind === 'comments'}
+            reduceMotion={reduceMotion}
+            expanded={!collapsible || expanded.includes(row.key)}
+            onToggle={collapsible ? () => onToggle(row.key) : undefined}
+          />
+        );
       })}
     </ol>
   );
@@ -182,6 +291,7 @@ export function DraftError({ children, disabled }) {
 }
 
 export default function TaskActivity({
+  settings,
   authorName,
   taskId,
   active,
@@ -190,7 +300,8 @@ export default function TaskActivity({
   onWriteDenied,
   onUnavailable,
 }) {
-  const [kind, setKind] = useState('all');
+  const [kind, setKind] = useState(settings.activity_default_filter);
+  const [expanded, setExpanded] = useState([]);
   const [events, setEvents] = useState(null);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -202,7 +313,17 @@ export default function TaskActivity({
   // Only server pages advance the cursor. A posted comment can arrive ahead of other edits.
   const cursorRef = useRef(null);
 
+  const compact = settings.compact_actions;
+  const rows = events && activityRows(events, compact && settings.group_field_changes);
+
+  function toggle(key) {
+    setExpanded((current) =>
+      current.includes(key) ? current.filter((id) => id !== key) : [...current, key],
+    );
+  }
+
   function filter(nextKind) {
+    setExpanded([]);
     setKind(nextKind);
     setEvents(null);
     setHasOlder(false);
@@ -284,7 +405,8 @@ export default function TaskActivity({
     <section id="note-activity" className={styles.activity}>
       <header>
         <h2>
-          <HistoryOutlined fontSize="small" /> Activity log
+          <HistoryOutlined fontSize="small" />
+          Activity log
         </h2>
         <select
           value={kind}
@@ -303,7 +425,7 @@ export default function TaskActivity({
           Load earlier activity
         </Button>
       )}
-      <Timeline events={events} kind={kind} />
+      <Timeline rows={rows} kind={kind} compact={compact} expanded={expanded} onToggle={toggle} />
       {!writable && postError && <Alert severity="error">{postError}</Alert>}
       {writable && (
         <form className={styles.composer} onSubmit={submit}>

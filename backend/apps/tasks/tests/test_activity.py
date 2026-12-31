@@ -74,6 +74,16 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
             ["created", "change", "change", "change"],
         )
 
+    def test_history_marks_intervening_comments_across_pages(self):
+        self.patch_current_task(self.url, {"priority": "High"})
+        first = self.events()["results"][-1]
+        comment = self.client.post(self.url + "comments/", {"body": "Ready"}).data
+        self.patch_current_task(self.url, {"description": "Approved"})
+        self.patch_current_task(self.url, {"priority": "Medium"})
+        second, third = self.events(kind="history", after=first["id"])["results"]
+        self.assertEqual(second["previous_id"], comment["id"])
+        self.assertEqual(third["previous_id"], second["id"])
+
     def test_partial_save_records_only_persisted_changes(self):
         self.task.text = "Unsaved title"
         self.task.assignee = self.owner

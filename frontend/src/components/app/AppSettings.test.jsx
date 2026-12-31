@@ -17,7 +17,13 @@ vi.mock('../../services/boards/notoliApiClient', () => ({
 beforeEach(() => {
   vi.resetAllMocks();
   fetchVisibility.mockResolvedValue({ boards: [], lists: [] });
-  const defaults = { auto_hide_timing: 'off', descriptive_task_modal: false };
+  const defaults = {
+    auto_hide_timing: 'off',
+    descriptive_task_modal: false,
+    activity_default_filter: 'all',
+    compact_actions: true,
+    group_field_changes: true,
+  };
   fetchSettings.mockResolvedValue(defaults);
   saveSettings.mockImplementation(async (changes) => ({ ...defaults, ...changes }));
 });
@@ -64,6 +70,29 @@ test('allows retry after load failure and restores the saved option after a fail
   await user.click(screen.getByRole('option', { name: 'Immediately' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
   expect(timing).toHaveTextContent('Off');
+});
+
+test('defaults to all activity with compact actions and grouping enabled', async () => {
+  const user = userEvent.setup();
+  render(<AppSettings open />);
+  const filter = screen.getByRole('combobox', { name: /Open tasks on/ });
+  await waitFor(() => expect(filter).toHaveTextContent('All activity'));
+  await user.click(filter);
+  expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual([
+    'Comments',
+    'All activity',
+  ]);
+  await user.click(screen.getByRole('option', { name: 'Comments' }));
+  expect(saveSettings).toHaveBeenCalledWith({ activity_default_filter: 'comments' });
+  const group = screen.getByRole('switch', { name: 'Group field changes' });
+  expect(group).toBeChecked();
+  expect(screen.getByRole('switch', { name: 'Compact actions' })).toBeChecked();
+  expect(screen.queryByText(/within 5 minutes/)).not.toBeInTheDocument();
+  await user.click(group);
+  expect(saveSettings).toHaveBeenLastCalledWith({ group_field_changes: false });
+  await user.click(screen.getByRole('switch', { name: 'Compact actions' }));
+  expect(saveSettings).toHaveBeenLastCalledWith({ compact_actions: false });
+  expect(group).toBeDisabled();
 });
 
 test('the Views switch saves independently and restores its value after a failed save', async () => {
@@ -168,7 +197,9 @@ test('does not send queued account preferences after the session unmounts', asyn
 test('keeps the dialog mounted and moves focus when switching settings views', async () => {
   const { rerender } = render(<AppSettings open visibilityOpen={false} />);
   const dialog = screen.getByRole('dialog', { name: 'Settings' });
-  await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Off'));
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: /Auto-hide/ })).toHaveTextContent('Off'),
+  );
   rerender(<AppSettings open visibilityOpen />);
   expect(screen.getByRole('dialog', { name: 'Board/List Visibility' })).toBe(dialog);
   expect(screen.getByRole('button', { name: 'Back to Settings' })).toHaveFocus();

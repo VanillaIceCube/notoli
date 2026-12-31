@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-31
+
+### Changed
+
+- The activity log stays open and shows compact, grouped edits by default. Expand individual rows to see short changes inline. Title and description edits each have their own lined bubble, like comments. In Settings, you can choose to open tasks on Comments or turn off compact actions and grouping.
+
 ## 2026-12-30
 
 ### Fixed

@@ -1,14 +1,18 @@
+.sectionTitle {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+}
 .label {
   flex: 1;
 }
-:global(.settings-content) .timingRow:global(.settings-row) {
+:global(.settings-content) .selectRow:global(.settings-row) {
   gap: 8px;
   cursor: default;
 }
-.timingRow > span {
+.selectRow > span {
   flex: 1;
 }
-.timingRow .timing {
+.selectRow .select {
   flex: none;
   max-width: 100%;
   min-width: 57px;
@@ -20,28 +24,28 @@
   letter-spacing: normal;
 }
 
-:global(.settings-content) .timingRow .timing :global(.MuiSelect-select) {
+:global(.settings-content) .selectRow .select :global(.MuiSelect-select) {
   min-height: 0;
   padding: 7px 24px 7px 9px;
 }
 
-.timing :global(.MuiSelect-icon) {
+.select :global(.MuiSelect-icon) {
   right: 5px;
   font-size: 16px;
 }
 
-.timing :global(.MuiOutlinedInput-notchedOutline) {
+.select :global(.MuiOutlinedInput-notchedOutline) {
   border-color: color-mix(in srgb, var(--surface-text) 60%, transparent);
 }
 
-.timingMenu:global(.MuiPaper-root) {
+.selectMenu:global(.MuiPaper-root) {
   margin-top: 3px;
   border: 1px solid var(--surface-text);
   border-radius: 8px;
   background: color-mix(in srgb, var(--surface-background) 85%, var(--page-text));
 }
 
-.timingMenu :global(.MuiMenuItem-root) {
+.selectMenu :global(.MuiMenuItem-root) {
   justify-content: space-between;
   gap: 8px;
   min-height: 36px;
@@ -51,31 +55,31 @@
 }
 
 @media (max-width: 400px) {
-  :global(.settings-content) .timingRow:global(.settings-row) {
+  :global(.settings-content) .selectRow:global(.settings-row) {
     column-gap: 4px;
   }
 
-  .timingRow > svg {
+  .selectRow > svg {
     display: none;
   }
 
-  .timingRow .timing {
+  .selectRow .select {
     font-size: 0.8125rem;
   }
 
-  :global(.settings-content) .timingRow .timing :global(.MuiSelect-select) {
+  :global(.settings-content) .selectRow .select :global(.MuiSelect-select) {
     padding-inline: 5px 18px;
   }
 
-  .timing :global(.MuiSelect-icon) {
+  .select :global(.MuiSelect-icon) {
     right: 3px;
     font-size: 14px;
   }
 }
 
 @media (pointer: coarse) {
-  .timingRow .timing,
-  .timingMenu :global(.MuiMenuItem-root) {
+  .selectRow .select,
+  .selectMenu :global(.MuiMenuItem-root) {
     min-height: 44px;
   }
 }

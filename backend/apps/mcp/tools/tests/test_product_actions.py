@@ -97,11 +97,20 @@ class ProductToolTests(TestCase):
     def test_settings_are_shared_with_rest_and_replays_preserve_later_changes(self):
         client = self.approval_client()
         request_id = str(uuid4())
+        activity_defaults = {
+            "activity_default_filter": "all",
+            "compact_actions": True,
+            "group_field_changes": True,
+        }
         arguments = {"request_id": request_id, "auto_hide_timing": "5m"}
         self.call("update_settings", **arguments)
         self.assertEqual(
             client.get("/api/settings/").json(),
-            {"auto_hide_timing": "5m", "descriptive_task_modal": False},
+            {
+                **activity_defaults,
+                "auto_hide_timing": "5m",
+                "descriptive_task_modal": False,
+            },
         )
         response = client.patch(
             "/api/settings/",
@@ -112,11 +121,19 @@ class ProductToolTests(TestCase):
         self.assertTrue(self.call("update_settings", **arguments)["replayed"])
         self.assertEqual(
             self.call("get_settings"),
-            {"auto_hide_timing": "24h", "descriptive_task_modal": True},
+            {
+                **activity_defaults,
+                "auto_hide_timing": "24h",
+                "descriptive_task_modal": True,
+            },
         )
         self.assertEqual(
             self.call("get_settings", token="member"),
-            {"auto_hide_timing": "off", "descriptive_task_modal": False},
+            {
+                **activity_defaults,
+                "auto_hide_timing": "off",
+                "descriptive_task_modal": False,
+            },
         )
 
     def test_visibility_is_personal_and_shared_with_rest(self):

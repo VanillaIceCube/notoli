@@ -81,17 +81,3 @@ def record_unassignments(tasks, actor, database):
             )
         )
     TaskActivity.objects.using(database).bulk_create(events)
-
-
-def record_list_changes(board_list, before, after, actor, source):
-    membership = {"id": board_list.pk, "name": board_list.name}
-    events = []
-    for task_id in sorted(before.symmetric_difference(after)):
-        change = {
-            "from": membership if task_id in before else None,
-            "to": membership if task_id in after else None,
-        }
-        events.append(
-            entry(task_id, actor, "change", source=source, changes={"list": change})
-        )
-    TaskActivity.objects.bulk_create(events)

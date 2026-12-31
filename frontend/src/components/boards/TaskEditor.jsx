@@ -41,9 +41,6 @@ function RecordField({ label, children }) {
 }
 
 export function TicketRecord({ task = {}, boardName, listName }) {
-  const lists = task.lists
-    ? task.lists.map((list) => list.name).join(', ') || 'No lists'
-    : listName;
   return (
     <section className={styles.record}>
       <h3 className={styles.recordTitle}>
@@ -52,7 +49,7 @@ export function TicketRecord({ task = {}, boardName, listName }) {
       <dl className={styles.facts}>
         <RecordField label="Ticket ID">{task.id}</RecordField>
         <RecordField label="Board">{boardName || task.board}</RecordField>
-        <RecordField label="Lists">{lists}</RecordField>
+        <RecordField label="List">{task.list_name ?? listName}</RecordField>
         <RecordField label="Created by">{task.created_by_name}</RecordField>
         <RecordField label="Created at">{formatRecordDate(task.created_at)}</RecordField>
         <RecordField label="Updated by">{task.updated_by_name}</RecordField>

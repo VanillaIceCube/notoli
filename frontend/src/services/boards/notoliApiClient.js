@@ -98,6 +98,7 @@ export const deleteList = async (listId, revision) => {
   await requestNotoli(
     `/api/lists/${listId}/?${new URLSearchParams({ expected_revision: revision })}`,
     deleteOptions,
+    (response) => getResponseErrorMessage(response, `HTTP ${response.status}`),
   );
 };
 

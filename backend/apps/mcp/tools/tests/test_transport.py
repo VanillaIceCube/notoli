@@ -119,11 +119,8 @@ class MCPToolTransportTests(TransactionTestCase):
                             "get_task",
                             "get_task_activity",
                             "add_task_comment",
-                            "add_board_task",
                             "update_board_task",
                             "delete_task",
-                            "attach_task",
-                            "set_list_tasks",
                             "reorder_tasks",
                             "list_notifications",
                             "get_notification",
@@ -200,10 +197,6 @@ class MCPToolTransportTests(TransactionTestCase):
                             "add_task",
                             {"list_id": board_list.pk, "text": "New", "note": "Old"},
                         ),
-                        (
-                            "set_list_tasks",
-                            {"list_id": board_list.pk, "task_ids": [], "item_ids": []},
-                        ),
                     ):
                         rejected = await invoke(tool_name, arguments)
                         self.assertTrue(rejected.get("isError"), rejected)
@@ -258,11 +251,6 @@ class MCPToolTransportTests(TransactionTestCase):
                     task_id = created["structuredContent"]["id"]
                     for add, edit, scope in (
                         ("add_task", "update_task", {"list_id": board_list.pk}),
-                        (
-                            "add_board_task",
-                            "update_board_task",
-                            {"board_id": board_list.board_id},
-                        ),
                     ):
                         details = {
                             "status": "Blocked",
@@ -335,16 +323,14 @@ class MCPToolTransportTests(TransactionTestCase):
                     target = {"board_id": board_list.board_id, "task_id": task_id}
                     saved_task = await invoke("get_task", target)
                     note = saved_task["structuredContent"]
-                    self.assertEqual(
-                        note["lists"], [{"id": board_list.pk, "name": board_list.name}]
-                    )
+                    self.assertEqual(note["list_id"], board_list.pk)
                     self.assertEqual(
                         note["url"],
-                        f"{settings.FRONTEND_BASE_URL}/board/{board_list.board_id}/task/{task_id}",
+                        f"{settings.FRONTEND_BASE_URL}/board/{board_list.board_id}/task/{task_id}?list={board_list.pk}",
                     )
                     self.assertEqual(
                         updated["structuredContent"]["url"],
-                        f"{note['url']}?list={board_list.pk}",
+                        note["url"],
                     )
                     posted = await invoke(
                         "add_task_comment", {**target, "body": "Ready for review"}
@@ -579,45 +565,25 @@ class MCPToolTransportTests(TransactionTestCase):
                     orphan = await invoke(
                         "add_board_task", {"board_id": new_board_id, "text": "Unlisted"}
                     )
-                    self.assertFalse(orphan.get("isError"), orphan)
-                    self.assertIsNone(orphan["structuredContent"]["list_id"])
-                    attached = await invoke(
-                        "attach_task",
-                        {
-                            "list_id": new_list["structuredContent"]["id"],
-                            "task_id": orphan["structuredContent"]["id"],
-                        },
+                    self.assertTrue(orphan.get("isError"), orphan)
+                    list_id = new_list["structuredContent"]["id"]
+                    added = await invoke(
+                        "add_task", {"list_id": list_id, "text": "Keep this task"}
                     )
-                    self.assertFalse(attached.get("isError"), attached)
-                    direct_memberships = await invoke(
-                        "set_list_tasks",
-                        {
-                            "list_id": new_list["structuredContent"]["id"],
-                            "task_ids": [orphan["structuredContent"]["id"]],
-                        },
+                    child = added["structuredContent"]["id"]
+                    self.assertEqual(added["structuredContent"]["list_id"], list_id)
+                    retired = await invoke(
+                        "attach_task", {"list_id": list_id, "task_id": child}
                     )
-                    self.assertEqual(
-                        direct_memberships["structuredContent"]["status"], "completed"
+                    self.assertTrue(retired.get("isError"), retired)
+                    blocked = await invoke("delete_list", {"list_id": list_id})
+                    self.assertTrue(blocked.get("isError"), blocked)
+                    await approve(
+                        await invoke(
+                            "delete_task", {"board_id": new_board_id, "task_id": child}
+                        )
                     )
-                    self.assertEqual(
-                        direct_memberships["structuredContent"]["result"][
-                            "ordered_ids"
-                        ],
-                        [orphan["structuredContent"]["id"]],
-                    )
-                    removal_memberships = await invoke(
-                        "set_list_tasks",
-                        {
-                            "list_id": new_list["structuredContent"]["id"],
-                            "task_ids": [],
-                        },
-                    )
-                    self.assertEqual(
-                        removal_memberships["structuredContent"]["status"], "prepared"
-                    )
-                    self.assertFalse(
-                        removal_memberships["structuredContent"]["applied"]
-                    )
+                    await approve(await invoke("delete_list", {"list_id": list_id}))
                     history = await invoke("list_notifications", {})
                     self.assertFalse(history.get("isError"), history)
                     deleted = await invoke("delete_board", {"board_id": new_board_id})

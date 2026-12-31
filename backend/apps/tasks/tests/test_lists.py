@@ -86,7 +86,7 @@ class BoardAndListRevisionTests(ListApiFixtures, APITestCase):
             },
             format="json",
         )
-        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.status_code, 400)
         self.assertEqual(self.effects(), effects)
         self.assertTrue(self.list.tasks.filter(pk=created.data["id"]).exists())
         # Child changes alone do not invalidate an unrelated rename.
@@ -103,7 +103,7 @@ class BoardAndListRevisionTests(ListApiFixtures, APITestCase):
                 self.client.delete(
                     url, query_params={"expected_revision": current["revision"]}
                 ).status_code,
-                204,
+                400 if url == self.list_url else 204,
             )
             self.assertEqual(
                 Task.objects.filter(pk=created.data["id"]).exists(),
@@ -118,11 +118,13 @@ class BoardAndListRevisionTests(ListApiFixtures, APITestCase):
             board["revision"], self.client.get(self.board_url).data["revision"]
         )
         task = Task.objects.create(
-            board=self.board, created_by=self.collaborator, text="Unlisted"
+            list=self.list, created_by=self.collaborator, text="Hidden"
         )
         updated = self.client.get(self.board_url).data
         self.assertNotEqual(updated["revision"], board["revision"])
-        self.list.tasks.add(task)
+        task.activity.create(
+            kind="comment", actor_name="Owner", source="member", body="New comment"
+        )
         self.assertNotEqual(
             self.client.get(self.board_url).data["revision"], updated["revision"]
         )
@@ -363,7 +365,7 @@ class ListApiTests(ListApiFixtures, APITestCase):
         other_task = Task.objects.create(
             text="Cross Board Task",
             description="Should not be attachable across boards",
-            board=other_board,
+            list=other_board.lists.create(name="Other", created_by=self.owner),
             created_by=self.owner,
         )
 

@@ -9,10 +9,10 @@ from apps.notifications.services import display_name
 from apps.tasks.serializers import COMMENT_MAX_LENGTH
 
 
-def task_result(task, list_id):
+def task_result(task):
     return {
         "id": task.pk,
-        "list_id": list_id,
+        "list_id": task.list_id,
         "board_id": task.board_id,
         "text": task.text,
         "description": task.description,
@@ -34,8 +34,7 @@ def task_result(task, list_id):
         else None,
         "completed_at": task.completed_at.isoformat() if task.completed_at else None,
         "updated_at": task.updated_at.isoformat(),
-        "url": f"{settings.FRONTEND_BASE_URL.rstrip('/')}/board/{task.board_id}/task/{task.pk}"
-        + (f"?list={list_id}" if list_id is not None else ""),
+        "url": f"{settings.FRONTEND_BASE_URL.rstrip('/')}/board/{task.board_id}/task/{task.pk}?list={task.list_id}",
     }
 
 

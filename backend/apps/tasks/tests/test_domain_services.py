@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.notifications.models import Notification
 from apps.tasks import services
-from apps.tasks.models import Board, List, ListTask
+from apps.tasks.models import Board, List, Task
 
 
 class TaskDomainServiceTests(TestCase):
@@ -89,10 +89,22 @@ class TaskDomainServiceTests(TestCase):
         self.assertFalse(self.board.collaborators.filter(pk=self.outsider.pk).exists())
         self.assertFalse(Notification.objects.exists())
 
-    def test_domain_enforces_immutable_board_and_same_board_memberships(self):
+    def test_domain_enforces_immutable_board_and_list(self):
         other = services.create_board(self.owner, {"name": "Other"})
-        foreign = services.create_task(self.owner, {"board": other, "text": "Foreign"})
+        foreign = services.create_task(
+            self.owner,
+            {
+                "list": other.lists.create(name="Other", created_by=self.owner),
+                "text": "Foreign",
+            },
+        )
         for operation in (
+            lambda: services.update_list(
+                self.owner,
+                {"board_id": other.pk},
+                self.board_list,
+                expected_updated_at=self.board_list.updated_at,
+            ),
             lambda: services.update_list(
                 self.owner,
                 {"board": other},
@@ -122,12 +134,7 @@ class TaskDomainServiceTests(TestCase):
                 operation()
         self.assertEqual(list(self.board_list.tasks.all()), [self.task])
 
-    def test_list_update_keeps_task_changes_when_activity_fails(self):
-        other = services.create_task(
-            self.owner, {"board": self.board, "text": "Replacement"}
-        )
-        Notification.objects.all().delete()
-
+    def test_list_rename_preserves_tasks_when_activity_fails(self):
         def fail_after_writing_activity(*args, **kwargs):
             Notification.objects.create(
                 recipient=self.owner, event_type="test", title="Partial activity"
@@ -141,14 +148,13 @@ class TaskDomainServiceTests(TestCase):
             with self.assertLogs("apps.tasks.services", level="ERROR"):
                 services.update_list(
                     self.member,
-                    {"name": "Changed", "tasks": [other]},
+                    {"name": "Changed"},
                     self.board_list,
                     expected_updated_at=self.board_list.updated_at,
-                    expected_revision=services.removal_revision(self.board_list),
                 )
         self.board_list.refresh_from_db()
         self.assertEqual(self.board_list.name, "Changed")
-        self.assertEqual(list(self.board_list.tasks.all()), [other])
+        self.assertEqual(list(self.board_list.tasks.all()), [self.task])
         self.assertFalse(Notification.objects.exists())
 
     def test_sharing_and_notifications_roll_back_together(self):
@@ -196,17 +202,13 @@ class TaskDomainServiceTests(TestCase):
             self.owner, {"list": self.board_list, "text": "Second"}
         )
         before = list(
-            ListTask.objects.filter(list=self.board_list).values_list(
-                "task_id", "position"
-            )
+            Task.objects.filter(list=self.board_list).values_list("id", "position")
         )
         with self.assertRaises(ValidationError):
             services.reorder_tasks(self.member, self.board_list.pk, [other.pk])
         self.assertEqual(
             list(
-                ListTask.objects.filter(list=self.board_list).values_list(
-                    "task_id", "position"
-                )
+                Task.objects.filter(list=self.board_list).values_list("id", "position")
             ),
             before,
         )

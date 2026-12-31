@@ -35,7 +35,8 @@ const note = {
   due_date: '2028-02-29',
   priority: 'High',
   created_by_name: 'Alex Chen',
-  lists: [{ id: 7, name: 'Print prep' }],
+  list: 7,
+  list_name: 'Print prep',
   updated_at: '2026-12-11T09:26:00Z',
 };
 const events = [
@@ -129,10 +130,8 @@ test.each([
 
 test.each([
   [7, 'Print prep'],
-  [9, 'Review'],
   [99, ''],
 ])('uses the originating list for list ID %i', async (id, label) => {
-  fetchTask.mockResolvedValue({ ...note, lists: [...note.lists, { id: 9, name: 'Review' }] });
   const header = open('/board/2/task/12?list=' + id);
   expect(await screen.findByRole('heading', { name: note.text })).toBeVisible();
   expect(header).toHaveBeenLastCalledWith(label);
@@ -175,7 +174,7 @@ test('edits the title and description inline and saves drawer fields separately'
   await act(() => saving.resolve({ ...note, text: 'Final proof', description: '' }));
   expect(description).toHaveValue('');
   await user.click(screen.getByRole('button', { name: 'Details' }));
-  expect(screen.getByRole('definition', { name: 'Lists' })).toHaveTextContent('Print prep');
+  expect(screen.getByRole('definition', { name: 'List' })).toHaveTextContent('Print prep');
   expect(screen.getByRole('combobox', { name: 'Assignee' })).toHaveTextContent('Maya Lane');
   await user.click(screen.getByRole('combobox', { name: 'Priority' }));
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([

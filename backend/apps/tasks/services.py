@@ -35,13 +35,12 @@ from apps.notifications.models import Notification
 from apps.notifications.services import (
     board_path,
     display_name,
-    first_task_list,
     list_path,
     notify_board_members,
 )
 
 from . import activity
-from .models import Board, List, ListTask, Task, TaskStatus
+from .models import Board, List, Task, TaskStatus
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -71,11 +70,17 @@ def _locked_board(actor, board_id):
 
 
 def _locked_instance(actor, instance, model):
-    current = get_object_or_404(model, pk=instance.pk)
+    rows = model.objects.all()
+    if model is Task:
+        rows = rows.select_related("list__board")
+    current = get_object_or_404(rows, pk=instance.pk)
     _locked_board(actor, current.board_id)
-    return get_object_or_404(
-        model.objects.select_for_update(), pk=current.pk, board_id=current.board_id
+    scope = (
+        {"list__board_id": current.board_id}
+        if model is Task
+        else {"board_id": current.board_id}
     )
+    return get_object_or_404(rows.select_for_update(), pk=current.pk, **scope)
 
 
 def boards_for(actor):
@@ -152,18 +157,14 @@ def set_visibility(actor, kind, item_id, visible):
 
 
 def tasks_for(actor, *, board_id=None, list_id=None):
-    tasks = Task.objects.filter(board__in=boards_for(actor)).select_related(
-        "assignee", "created_by", "updated_by", "completed_by"
+    tasks = Task.objects.filter(list__board__in=boards_for(actor)).select_related(
+        "list__board", "assignee", "created_by", "updated_by", "completed_by"
     )
     if board_id:
         require_board_access(actor, board_id)
-        tasks = tasks.filter(board_id=board_id)
+        tasks = tasks.filter(list__board_id=board_id)
     if list_id:
-        return (
-            tasks.filter(list_memberships__list_id=list_id)
-            .distinct()
-            .order_by("list_memberships__position", "list_memberships__id", "id")
-        )
+        return tasks.filter(list_id=list_id)
     return tasks.distinct()
 
 
@@ -264,68 +265,35 @@ def _notify_board_activity(board, actor, event_type, title, message, **context):
         )
 
 
-def _replace_list_tasks(board_list, tasks, actor, source):
-    before = set(board_list.tasks.values_list("pk", flat=True))
-    ListTask.objects.filter(list=board_list).delete()
-    ListTask.objects.bulk_create(
-        [
-            ListTask(list=board_list, task=task, position=position)
-            for position, task in enumerate(tasks)
-        ]
-    )
-    activity.record_list_changes(
-        board_list, before, {task.pk for task in tasks}, actor, source
-    )
-
-
-def _add_task_to_list(board_list, task):
-    max_position = ListTask.objects.filter(list=board_list).aggregate(Max("position"))[
-        "position__max"
-    ]
-    _, added = ListTask.objects.get_or_create(
-        list=board_list,
-        task=task,
-        defaults={"position": (max_position if max_position is not None else -1) + 1},
-    )
-    return added
-
-
 def validate_list_data(data, board_list=None):
+    if "board_id" in data:
+        raise ValidationError({"board": ["Supply the board using the board field."]})
     if (
         board_list is not None
         and "board" in data
         and data["board"].pk != board_list.board_id
     ):
         raise ValidationError({"board": ["Cannot change board of a list."]})
-    board = data.get("board") or getattr(board_list, "board", None)
-    tasks = data.get("tasks")
-    if tasks is not None and len(tasks) > 1000:
-        raise ValidationError({"tasks": ["Use at most 1000 ids."]})
-    if tasks is not None and len({task.pk for task in tasks}) != len(tasks):
-        raise ValidationError({"tasks": ["Duplicate ids are not allowed."]})
-    if board is not None and tasks is not None:
-        if any(task.board_id != board.pk for task in tasks):
-            raise ValidationError(
-                {"tasks": ["All tasks must belong to the same board as the list."]}
-            )
+    if "tasks" in data:
+        raise ValidationError(
+            {"tasks": ["Create tasks in a list or use the reorder action."]}
+        )
 
 
 def validate_task_data(actor, data, task=None):
+    if "board" in data or "board_id" in data:
+        raise ValidationError({"board": ["A task's list determines its board."]})
+    if "list_id" in data or "lists" in data:
+        raise ValidationError({"list": ["Supply one list using the list field."]})
     board_list = data.get("list")
-    requested_board = data.get("board")
-    task_board = getattr(task, "board", None)
-    if board_list is not None and actor is not None:
-        if not lists_for(actor).filter(pk=board_list.pk).exists():
-            raise PermissionDenied("You cannot add tasks to this list.")
-    if task is not None and "board" in data and data["board"].pk != task.board_id:
-        raise ValidationError({"board": ["Cannot change board of an existing task."]})
-    board = task_board if task is not None else requested_board
-    if board_list is None and requested_board is None and task_board is None:
-        raise ValidationError(
-            {"list": ["This field is required when board is not provided."]}
-        )
-    if board_list is not None and board is not None and board_list.board_id != board.pk:
-        raise ValidationError({"list": ["List must be in the same board as the task."]})
+    if board_list is None:
+        if task is None or "list" in data:
+            raise ValidationError({"list": ["A list is required."]})
+        return
+    if not lists_for(actor).filter(pk=board_list.pk).exists():
+        raise PermissionDenied("You cannot add tasks to this list.")
+    if task is not None and task.list_id != board_list.pk:
+        raise ValidationError({"list": ["Cannot change the task's list."]})
 
 
 @transaction.atomic
@@ -486,15 +454,10 @@ def seed_default_personal_board(board, user):
         )
 
         for task_position, task_title in enumerate(task_titles):
-            task, _ = Task.objects.using(database).get_or_create(
-                board=board,
-                text=task_title,
-                defaults={"created_by": user},
-            )
-            ListTask.objects.using(database).get_or_create(
+            Task.objects.using(database).get_or_create(
                 list=board_list,
-                task=task,
-                defaults={"position": task_position},
+                text=task_title,
+                defaults={"created_by": user, "position": task_position},
             )
 
 
@@ -558,35 +521,30 @@ def _check_updated_at(record, expected_updated_at):
 
 
 def board_impact():
-    # Fetch only the child identifiers and versions, including hidden lists and unlisted tasks.
+    tasks = Task.objects.only("list_id", "updated_at", "position").annotate(
+        last_activity=Max("activity__id")
+    )
     return (
         "collaborators",
         Prefetch(
             "lists",
             queryset=List.objects.only("board_id", "updated_at").prefetch_related(
-                "task_memberships"
+                Prefetch("tasks", queryset=tasks)
             ),
-        ),
-        Prefetch(
-            "tasks",
-            queryset=Task.objects.only("board_id", "updated_at").annotate(
-                last_activity=Max("activity__id")
-            ),
-            to_attr="removal_tasks",
         ),
     )
 
 
 def removal_revision(record):
-    """A rename needs only updated_at. Removal also affects rows that don't touch it."""
+    """A board deletion also removes tasks and their comments."""
 
     def list_state(row):
         return (
             row.pk,
             row.updated_at,
             sorted(
-                (link.pk, link.task_id, link.position)
-                for link in row.task_memberships.all()
+                (task.pk, task.position, task.updated_at, task.last_activity)
+                for task in row.tasks.all()
             ),
         )
 
@@ -598,13 +556,13 @@ def removal_revision(record):
             record.owner_id,
             sorted(user.pk for user in record.collaborators.all()),
             sorted(list_state(row) for row in record.lists.all()),
-            sorted(
-                (task.pk, task.updated_at, task.last_activity)
-                for task in record.removal_tasks
-            ),
         )
     else:
-        state = list_state(record)
+        state = (
+            record.pk,
+            record.updated_at,
+            sorted((task.pk, task.position) for task in record.tasks.all()),
+        )
     return hashlib.sha256(json.dumps(state, default=str).encode()).hexdigest()
 
 
@@ -668,7 +626,7 @@ def delete_board(actor, instance, *, expected_revision):
 
 
 @transaction.atomic
-def create_list(actor, data, *, source="member"):
+def create_list(actor, data):
     _require_actor(actor)
     validate_list_data(data)
     board = get_object_or_404(Board.objects.select_for_update(), pk=data["board"].pk)
@@ -683,10 +641,7 @@ def create_list(actor, data, *, source="member"):
     next_position = (max_position if max_position is not None else -1) + 1
 
     fields = {**data, "created_by": actor, "board": board, "position": next_position}
-    tasks = fields.pop("tasks", None)
     board_list = List.objects.create(**fields)
-    if tasks is not None:
-        _replace_list_tasks(board_list, tasks, actor, source)
 
     _notify_board_activity(
         board,
@@ -707,23 +662,14 @@ def update_list(
     instance,
     *,
     expected_updated_at,
-    expected_revision=None,
-    source="member",
 ):
     _lock_writer(instance)
     board_list = _locked_instance(actor, instance, List)
     validate_list_data(data, board_list)
     _check_updated_at(board_list, expected_updated_at)
-    if "tasks" in data:
-        _check_revision(board_list, expected_revision)
-    fields = dict(data)
-    tasks = fields.pop("tasks", None)
-    for field, value in fields.items():
+    for field, value in data.items():
         setattr(board_list, field, value)
     board_list.save()
-    if tasks is not None:
-        _replace_list_tasks(board_list, tasks, actor, source)
-        board_list.refresh_from_db()
 
     _notify_board_activity(
         board_list.board,
@@ -738,11 +684,17 @@ def update_list(
 
 
 @transaction.atomic
-def delete_list(actor, instance, *, expected_revision, source="member"):
+def delete_list(actor, instance, *, expected_revision):
     _lock_writer(instance)
     board_list = _locked_instance(actor, instance, List)
     board = board_list.board
     _check_revision(board_list, expected_revision)
+    if board_list.tasks.exists():
+        raise ValidationError(
+            {
+                "detail": "Only empty lists can be deleted. Hide this list to keep its tasks."
+            }
+        )
     _notify_board_activity(
         board,
         actor,
@@ -751,8 +703,6 @@ def delete_list(actor, instance, *, expected_revision, source="member"):
         f'{display_name(actor)} deleted the list "{board_list.name}".',
         target_path=board_path(board),
     )
-    previous = set(board_list.tasks.values_list("pk", flat=True))
-    activity.record_list_changes(board_list, previous, set(), actor, source)
     board_list.delete()
 
 
@@ -769,15 +719,17 @@ def _save_task(actor, task, fields, source):
 @transaction.atomic
 def create_task(actor, data, *, source="member"):
     validate_task_data(actor, data)
-    fields = {**data, "created_by": actor}
-    board_list = fields.pop("list", None)
-    board_id = board_list.board_id if board_list is not None else fields["board"].pk
-    board = _locked_board(actor, board_id)
-    fields["board"] = board
+    board_list = _locked_instance(actor, data["list"], List)
+    board = board_list.board
+    last = board_list.tasks.aggregate(last=Max("position"))["last"]
+    fields = {
+        **data,
+        "created_by": actor,
+        "list": board_list,
+        "position": 0 if last is None else last + 1,
+    }
     task = Task()
     _save_task(actor, task, fields, source)
-    if board_list is not None:
-        _add_task_to_list(board_list, task)
 
     _notify_board_activity(
         board,
@@ -787,9 +739,7 @@ def create_task(actor, data, *, source="member"):
         f'{display_name(actor)} created "{task.text}".',
         board_list=board_list,
         task=task,
-        target_path=list_path(board_list)
-        if board_list is not None
-        else board_path(board),
+        target_path=list_path(board_list),
     )
     return task
 
@@ -806,14 +756,9 @@ def update_task(actor, data, instance, *, expected_updated_at, source="member"):
     task = _locked_task(actor, instance, expected_updated_at)
     validate_task_data(actor, data, task)
     previous_status = task.status
-    fields = dict(data)
-    board_list = fields.pop("list", None)
-    _save_task(actor, task, fields, source)
-    if board_list is not None and _add_task_to_list(board_list, task):
-        activity.record_list_changes(board_list, set(), {task.pk}, actor, source)
-
-    board = task.board
-    board_list = board_list or first_task_list(task)
+    _save_task(actor, task, data, source)
+    board_list = task.list
+    board = board_list.board
     if previous_status != TaskStatus.COMPLETE and task.status == TaskStatus.COMPLETE:
         event_type = Notification.EVENT_TASK_COMPLETED
         title = f"Task completed in {board.name}"
@@ -830,9 +775,7 @@ def update_task(actor, data, instance, *, expected_updated_at, source="member"):
         f'{display_name(actor)} {action} "{task.text}".',
         board_list=board_list,
         task=task,
-        target_path=list_path(board_list)
-        if board_list is not None
-        else board_path(board),
+        target_path=list_path(board_list),
     )
     return task
 
@@ -927,9 +870,7 @@ def reorder_tasks(actor, list_id, ids):
         board_list = _locked_instance(actor, board_list, List)
     except PermissionDenied:
         raise PermissionDenied("You do not have access to this list.") from None
-    tasks = tasks_for(actor)
-    memberships = ListTask.objects.filter(list=board_list, task__in=tasks)
-    by_task_id = {row.task_id: row for row in memberships.only("id", "task_id")}
+    by_task_id = {task.pk: task for task in tasks_for(actor, list_id=list_id)}
     if set(ids) != by_task_id.keys():
         raise ValidationError(
             {
@@ -940,8 +881,7 @@ def reorder_tasks(actor, list_id, ids):
         )
     for position, task_id in enumerate(ids):
         by_task_id[task_id].position = position
-    memberships.bulk_update(
+    Task.objects.bulk_update(
         by_task_id.values(), ["position"], batch_size=POSITION_BATCH_SIZE
     )
-    tasks_by_id = {task.pk: task for task in tasks.filter(pk__in=ids)}
-    return [tasks_by_id[task_id] for task_id in ids]
+    return [by_task_id[task_id] for task_id in ids]

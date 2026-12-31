@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Board, List, ListTask, Task
+from .models import Board, List, Task
 
 
 def _summarize_users(users, limit: int = 3) -> str:
@@ -10,18 +10,6 @@ def _summarize_users(users, limit: int = 3) -> str:
 
     shown = ", ".join(str(u) for u in users[:limit])
     remaining = len(users) - limit
-    if remaining > 0:
-        return f"{shown} (+{remaining} more)"
-    return shown
-
-
-def _summarize_items(items, limit: int = 3) -> str:
-    items = list(items)
-    if not items:
-        return "-"
-
-    shown = ", ".join(str(i) for i in items[:limit])
-    remaining = len(items) - limit
     if remaining > 0:
         return f"{shown} (+{remaining} more)"
     return shown
@@ -104,13 +92,15 @@ class ListAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("board", "created_by")
 
+    def get_readonly_fields(self, request, obj=None):
+        return (*self.readonly_fields, "board") if obj else self.readonly_fields
 
-@admin.register(ListTask)
-class ListTaskAdmin(admin.ModelAdmin):
-    list_display = ("list", "task", "position")
-    list_filter = ("list__board", "list")
-    search_fields = ("list__name", "task__text")
-    autocomplete_fields = ("list", "task")
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and (
+            obj is None or not obj.tasks.exists()
+        )
+
+    actions = None
 
 
 @admin.register(Task)
@@ -118,22 +108,22 @@ class TaskAdmin(admin.ModelAdmin):
     list_display = (
         "text",
         "status",
-        "lists_display",
+        "list",
         "board",
         "created_by",
         "created_at",
         "updated_at",
     )
-    list_filter = ("status", "board", "created_by", "created_at", "updated_at")
+    list_filter = ("status", "list__board", "created_by", "created_at", "updated_at")
     search_fields = (
         "text",
         "description",
-        "board__name",
+        "list__board__name",
         "created_by__username",
         "created_by__email",
-        "lists__name",
+        "list__name",
     )
-    autocomplete_fields = ("board", "created_by")
+    autocomplete_fields = ("list", "created_by")
     readonly_fields = (
         "created_at",
         "updated_at",
@@ -155,7 +145,7 @@ class TaskAdmin(admin.ModelAdmin):
                 )
             },
         ),
-        ("Scope", {"fields": ("board",)}),
+        ("Scope", {"fields": ("list",)}),
         (
             "Metadata",
             {
@@ -174,14 +164,8 @@ class TaskAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         obj.save(actor=request.user)
 
-    def get_queryset(self, request):
-        return (
-            super()
-            .get_queryset(request)
-            .select_related("board", "created_by")
-            .prefetch_related("lists")
-        )
+    def get_readonly_fields(self, request, obj=None):
+        return (*self.readonly_fields, "list") if obj else self.readonly_fields
 
-    @admin.display(description="Lists")
-    def lists_display(self, obj):
-        return _summarize_items(obj.lists.all())
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("list__board", "created_by")

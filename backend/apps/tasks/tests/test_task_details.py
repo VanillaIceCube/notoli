@@ -35,9 +35,10 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
         self.assertEqual(ticket["assignee_name"], self.owner.username)
         self.assertEqual(ticket["created_by"], self.collaborator.pk)
         self.assertEqual(ticket["updated_by"], self.collaborator.pk)
-        self.assertEqual(
-            ticket["lists"], [{"id": self.list.pk, "name": self.list.name}]
-        )
+        self.assertEqual(ticket["list"], self.list.pk)
+        self.assertEqual(ticket["list_name"], self.list.name)
+        self.assertEqual(ticket["board"], self.board.pk)
+        self.assertNotIn("lists", ticket)
         self.assertNotIn("due_time", ticket)
         response = self.patch_current_task(
             url, {"assignee": self.collaborator.pk, "text": "Review proposal"}
@@ -181,7 +182,7 @@ class TaskDetailsTests(TaskApiFixtures, APITestCase):
     def test_removing_member_clears_only_assignments_on_boards_they_leave(self):
         other = Board.objects.create(name="Other", created_by=self.collaborator)
         other_task = Task.objects.create(
-            board=other,
+            list=other.lists.create(name="Other", created_by=self.collaborator),
             created_by=self.collaborator,
             text="Keep",
             assignee=self.collaborator,

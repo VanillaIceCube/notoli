@@ -44,16 +44,13 @@ ROUTINE = {
     "update_list": ("list_id", "expected_updated_at", "name", "description"),
     "add_task": ("list_id", *TASK_FIELDS),
     "update_task": ("list_id", "task_id", "expected_updated_at", *TASK_FIELDS),
-    "add_board_task": ("board_id", *TASK_FIELDS),
     "update_board_task": ("board_id", "task_id", "expected_updated_at", *TASK_FIELDS),
     "add_task_comment": ("board_id", "task_id", "body"),
-    "attach_task": ("list_id", "task_id"),
     "reorder_lists": ("board_id", "ordered_ids"),
     "reorder_tasks": ("list_id", "ordered_ids"),
     "update_notification": ("notification_id", "is_read"),
     "mark_all_notifications_read": (),
     "add_board_collaborator": ("board_id", "identifier"),
-    "set_list_tasks": ("list_id", "task_ids"),
 }
 REMOVALS = {
     "remove_board_collaborator": ("board_id", "user_id"),
@@ -63,16 +60,6 @@ REMOVALS = {
     "delete_notification": ("notification_id",),
     "clear_notifications": (),
 }
-PREPARABLE = REMOVALS.keys() | {"set_list_tasks"}
-
-
-def requires_approval(user, operation, arguments):
-    """Membership omissions are removals; hold the board lock through dispatch."""
-    if operation == "set_list_tasks":
-        from .queries import removes_memberships
-
-        return removes_memberships(user, arguments["list_id"], arguments["task_ids"])
-    return operation in REMOVALS
 
 
 def validate_arguments(operation, arguments):
@@ -84,7 +71,7 @@ def validate_arguments(operation, arguments):
         value = arguments.get(key)
         if key.endswith("_id") and (type(value) is not int or value <= 0):
             raise OperationError("Identifiers must be positive integers.")
-        if key in {"task_ids", "ordered_ids"} and (
+        if key == "ordered_ids" and (
             not isinstance(value, list)
             or len(value) > 1000
             or any(type(task) is not int or task <= 0 for task in value)
@@ -96,7 +83,7 @@ def validate_arguments(operation, arguments):
         if key in {"name", "text", "description", "status", "identifier", "body"}:
             if value is not None and not isinstance(value, str):
                 raise OperationError("Text fields must be strings.")
-    if operation in {"create_board", "create_list", "add_task", "add_board_task"}:
+    if operation in {"create_board", "create_list", "add_task"}:
         arguments.setdefault("description", "")
     if operation in {"update_task", "update_board_task"}:
         for key in ("text", "description", "status"):
@@ -180,7 +167,6 @@ def _delete_list(actor, *, list_id):
         actor,
         board_list,
         expected_revision=tasks.removal_revision(board_list),
-        source="mcp",
     )
     return {"id": list_id, "action": "deleted"}
 
@@ -217,7 +203,7 @@ def _add_task(actor, *, list_id, **arguments):
         task = _create_task_record(actor, {"list": board_list.pk, **arguments})
     except APIException:
         raise OperationError(CHANGE_REJECTED) from None
-    return task_result(task, board_list.pk)
+    return task_result(task)
 
 
 def _update_task(actor, *, list_id, task_id, **arguments):
@@ -233,19 +219,13 @@ def _update_task(actor, *, list_id, task_id, **arguments):
         task = _edit_task_record(actor, task, arguments)
     except APIException:
         raise OperationError(CHANGE_REJECTED) from None
-    return task_result(task, board_list.pk)
-
-
-def _add_board_task(actor, *, board_id, **arguments):
-    board = board_for(actor, board_id)
-    task = _create_task_record(actor, {"board": board.pk, **arguments})
-    return task_result(task, None)
+    return task_result(task)
 
 
 def _update_board_task(actor, *, board_id, task_id, **arguments):
     board = board_for(actor, board_id)
     task = task_for(actor, board.pk, task_id)
-    return task_result(_edit_task_record(actor, task, arguments), None)
+    return task_result(_edit_task_record(actor, task, arguments))
 
 
 def _add_task_comment(actor, *, board_id, task_id, body):
@@ -264,37 +244,6 @@ def _delete_task(actor, *, board_id, task_id):
     task = task_for(actor, board.pk, task_id)
     tasks.delete_task(actor, task, expected_updated_at=task.updated_at)
     return {"id": task_id, "action": "deleted"}
-
-
-def _attach_task(actor, *, list_id, task_id):
-    board_list = accessible_list(actor, list_id)
-    task = task_for(actor, board_list.board_id, task_id)
-    fields = _validated_fields(TaskSerializer, actor, {"list": board_list.pk}, task)
-    return task_result(
-        tasks.update_task(
-            actor, fields, task, expected_updated_at=task.updated_at, source="mcp"
-        ),
-        board_list.pk,
-    )
-
-
-def _set_list_tasks(actor, *, list_id, task_ids):
-    board_list = accessible_list(actor, list_id)
-    if len(task_ids) != len(set(task_ids)):
-        raise OperationError("Duplicate task IDs are not allowed.")
-    visible_tasks = tasks.tasks_for(actor, board_id=board_list.board_id)
-    if visible_tasks.filter(pk__in=task_ids).count() != len(task_ids):
-        raise PermissionDenied("Every task must belong to the accessible list's board.")
-    fields = _validated_fields(ListSerializer, actor, {"tasks": task_ids}, board_list)
-    tasks.update_list(
-        actor,
-        fields,
-        board_list,
-        expected_updated_at=board_list.updated_at,
-        expected_revision=tasks.removal_revision(board_list),
-        source="mcp",
-    )
-    return {"id": board_list.pk, "ordered_ids": task_ids}
 
 
 def _reorder_tasks(actor, *, list_id, ordered_ids):
@@ -364,12 +313,9 @@ _ACTION_HANDLERS = {
     "reorder_lists": _reorder_lists,
     "add_task": _add_task,
     "update_task": _update_task,
-    "add_board_task": _add_board_task,
     "update_board_task": _update_board_task,
     "add_task_comment": _add_task_comment,
     "delete_task": _delete_task,
-    "attach_task": _attach_task,
-    "set_list_tasks": _set_list_tasks,
     "reorder_tasks": _reorder_tasks,
     "add_board_collaborator": _add_board_collaborator,
     "remove_board_collaborator": _remove_board_collaborator,

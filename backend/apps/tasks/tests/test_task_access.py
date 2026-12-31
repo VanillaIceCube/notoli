@@ -27,10 +27,9 @@ class TaskAccessTests(TaskApiFixtures, APITestCase):
         collaborator_task = Task.objects.create(
             text="Collaborator Created Task",
             description="Shared through board list",
-            board=self.board,
+            list=self.list,
             created_by=self.collaborator,
         )
-        self.list.tasks.add(collaborator_task)
 
         self.client.force_authenticate(user=self.owner)
         response = self.client.get(f"/api/tasks/{collaborator_task.id}/")
@@ -51,7 +50,7 @@ class TaskAccessTests(TaskApiFixtures, APITestCase):
         other_task = Task.objects.create(
             text="Other Board Task",
             description="Should not leak",
-            board=other_board,
+            list=other_board.lists.create(name="Other", created_by=self.outsider),
             created_by=self.outsider,
         )
 
@@ -96,7 +95,7 @@ class TaskAccessTests(TaskApiFixtures, APITestCase):
         Task.objects.create(
             text="Outsider Task",
             description="Should not be accessible",
-            board=other_board,
+            list=other_board.lists.create(name="Other", created_by=self.outsider),
             created_by=self.outsider,
         )
 

@@ -81,12 +81,12 @@ records roll back together.
 The [task page](../frontend/src/pages/boards/ListTasksPage.jsx) creates a task
 with its list ID and completes it by patching its status. The [task views](apps/tasks/views.py)
 validate the request. The [task services](apps/tasks/services.py) check board access
-and save the task and its ordered list membership in one transaction. The
+and save the task and its list position in one transaction. The
 [task API tests](apps/tasks/tests/test_tasks.py) read the saved status back from SQLite.
 
-- A board contains lists and tasks.
+- A board contains lists.
 - A list belongs to one board and orders tasks from that board.
-- A task has `text`, an optional description, and a status. A task can appear in multiple lists.
+- A task has `text`, an optional description, and a status. Each task belongs to exactly one list and inherits its board through that list.
 - A notification belongs to one recipient and stores its read status and a copy of the board name.
 
 ### Permissions, ordering, and notifications
@@ -97,8 +97,8 @@ and save the task and its ordered list membership in one transaction. The
 - Board responses include `owner_details` and `collaborators_details` summaries for sharing/access UI.
 - Lists are returned in their saved board order. Persist a new board order with `PATCH /api/lists/reorder/` and `{ "board": <id>, "ordered_ids": [<list-id>, ...] }`.
 - Tasks inside a list are returned in their saved order. Persist a new task order with `PATCH /api/tasks/reorder/` and `{ "list": <id>, "ordered_ids": [<task-id>, ...] }`.
-- Each `ListTask` membership stores the task's position in that list.
-- Tasks use `/api/tasks/` with a `text` field. List membership uses `tasks`. Notification responses expose `task`, `task_text`, and `task_*` event values. The Django app label `notes` preserves migration history.
+- Each task stores its own `position`. Ties use the task ID.
+- Tasks use `/api/tasks/` with a `text` field. Supply `list` on creation. A list’s `tasks` array is read-only. Notification responses expose `task`, `task_text`, and `task_*` event values. The Django app label `notes` preserves migration history.
 - Notifications are only visible to their recipient. Clients can list them with `GET /api/notifications/`, mark one read with `PATCH /api/notifications/<id>/`, clear one with `DELETE /api/notifications/<id>/`, mark all read with `PATCH /api/notifications/mark-all-read/`, and clear all with `DELETE /api/notifications/clear-all/`.
 - Notification responses include board, list, and task context plus `target_path` for navigation.
 - Shared board activity notifies other board members about board renames and deletions, list and task changes, task completions, and collaborator changes. Added and removed collaborators also receive a direct notification.
@@ -109,16 +109,34 @@ Repeated reads keep the original time. Unrelated edits leave both fields alone.
 There is no historical backfill. An explicit API read with a missing time
 records when the read was requested. Marking unread clears a stray timestamp.
 
+### Migrating existing tasks
+
+Before applying `notes.0022`, pause writes and take a restorable database backup.
+The migration reports counts for tasks in zero, one or several lists and stops
+on any cross-board link. Resolve such links before retrying. Single placements
+stay in place. For several placements, the lowest surviving membership ID wins.
+The migration preserves relative order, breaking old position ties by membership ID.
+Each affected board gets a new **Recovered tasks** list at the end for unlisted
+tasks, ordered by task ID. An existing list with that name is left alone.
+Everyone with board access can see the recovered tasks.
+
+Compare counts, IDs, board access and list order before resuming writes.
+For immediate rollback with writes still paused, run `python manage.py migrate notes 0021`
+using the new code before restoring the earlier application version.
+`TaskPlacementBackup` retains original link IDs, lists and positions per task.
+Rollback restores unlisted tasks to their original state and keeps new tasks
+in their lists. A deleted original list prevents automatic restoration. Use
+the database backup for missing data or to undo later writes.
+
 ### Board and list changes
 
 Keep the `updated_at` and `revision` from the board or list you reviewed.
 For PATCH or PUT, send `expected_updated_at` in the request body. When
-replacing `collaborators` or `tasks`, also send `expected_revision` in the body.
+replacing `collaborators`, also send `expected_revision` in the body.
 
 For DELETE, send the opaque `revision` as the `expected_revision` query
-parameter. A list removal checks its memberships and leaves tasks intact.
-A board removal also checks collaborators, hidden lists, tasks outside
-lists and new task activity. These changes can leave `updated_at` unchanged.
+parameter. Only empty lists can be deleted. Hide a nonempty list to keep its tasks.
+A board removal also checks collaborators, hidden lists, tasks and new task activity. These changes can leave `updated_at` unchanged.
 
 Missing or malformed values return 400. A conflict returns 409 after access
 checks. Reload the affected records and wait for the user to act again.
@@ -135,7 +153,7 @@ For DELETE, send the revision shown when the menu opened in the
 `expected_updated_at` query parameter. On 409, reload the task and wait for
 the user to choose Remove again. Never retry the deletion automatically.
 
-Create tasks with a board or list ID and a required title (`text`, up to 255 characters). `description` accepts longer text and clears with an empty string. `priority` accepts `Very Low`, `Low`, `Medium`, `High`, or `Very High`. It defaults to `Medium` and cannot be cleared. `due_date` is a calendar date (`YYYY-MM-DD`) and clears with `null`. Send a member’s user ID as `assignee`, or `null` to unassign. Board details include `eligible_assignees` with IDs and display names. Task reads include the assigned ID, `assignee_name`, and list memberships with IDs and names.
+Create tasks with one list ID and a required title (`text`, up to 255 characters). `description` accepts longer text and clears with an empty string. `priority` accepts `Very Low`, `Low`, `Medium`, `High`, or `Very High`. It defaults to `Medium` and cannot be cleared. `due_date` is a calendar date (`YYYY-MM-DD`) and clears with `null`. Send a member’s user ID as `assignee`, or `null` to unassign. Board details include `eligible_assignees` with IDs and display names. Task reads include the assigned ID, `assignee_name`, the list ID (`list`), `list_name`, `position` and the derived `board` ID. Edits cannot change a task’s list or a list’s board.
 
 On a task PATCH, omitted fields keep their values. Each authenticated task save records its actor in read-only `updated_by` and `updated_by_name`, independently of the creator and closer. Historical updates and automatic changes without an identifiable actor have a null editor. Removing a member from a board clears their assignments there.
 

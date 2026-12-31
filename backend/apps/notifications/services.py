@@ -28,17 +28,6 @@ def list_path(board_list):
     return f"/board/{board_list.board_id}/list/{board_list.id}"
 
 
-def first_task_list(task):
-    membership = (
-        task.list_memberships.select_related("list", "list__board")
-        .order_by("position", "id")
-        .first()
-    )
-    if membership is None:
-        return None
-    return membership.list
-
-
 def notify_board_members(
     board,
     actor,

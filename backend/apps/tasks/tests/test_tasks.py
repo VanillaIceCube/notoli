@@ -109,7 +109,7 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
         earlier = cutoff - timedelta(microseconds=1)
         progress, edited, archived = [
             Task.objects.create(
-                board=self.board, created_by=self.owner, text=label, status=task_status
+                list=self.list, created_by=self.owner, text=label, status=task_status
             )
             for label, task_status in (
                 ("Working", TaskStatus.IN_PROGRESS),
@@ -117,8 +117,7 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
                 ("Archived", TaskStatus.COMPLETE),
             )
         ]
-        self.list.tasks.add(progress, edited, archived)
-        Task.objects.filter(board=self.board).update(updated_at=earlier)
+        Task.objects.filter(list__board=self.board).update(updated_at=earlier)
         Task.objects.filter(pk__in=[edited.pk, archived.pk]).update(
             completed_at=earlier
         )
@@ -153,33 +152,13 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
         rows = self.client.get("/api/tasks/", {"board": self.board.pk}).data
         self.assertIn(archived.pk, [row["id"] for row in rows])
 
-    def test_collaborator_can_create_task_directly_in_shared_board(self):
+    def test_board_only_creation_is_rejected(self):
         self.client.force_authenticate(user=self.collaborator)
         response = self.client.post(
-            "/api/tasks/",
-            {
-                "text": "Board Scoped Task",
-                "description": "Created directly in shared board",
-                "board": self.board.id,
-            },
-            format="json",
+            "/api/tasks/", {"board": self.board.pk, "text": "Unlisted"}
         )
-
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_201_CREATED,
-            f"Expected collaborator to create board-scoped task, got {response.status_code}: {response.data}",
-        )
-        task = Task.objects.get(id=response.data.get("id"))
-        self.assertEqual(task.board_id, self.board.id)
-
-        self.client.force_authenticate(user=self.owner)
-        retrieve_response = self.client.get(f"/api/tasks/{task.id}/")
-        self.assertEqual(
-            retrieve_response.status_code,
-            status.HTTP_200_OK,
-            f"Expected owner to retrieve collaborator-created board task, got {retrieve_response.status_code}: {retrieve_response.data}",
-        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Task.objects.filter(text="Unlisted").exists())
 
     def test_create_task_as_collaborator(self):
         self.client.force_authenticate(user=self.collaborator)
@@ -244,7 +223,7 @@ class TaskLifecycleTests(TaskApiFixtures, APITestCase):
         )
         self.assertEqual(
             response.data.get("list"),
-            ["This field is required when board is not provided."],
+            ["This field is required."],
             f"Unexpected error body when list is missing: {response.data}",
         )
 

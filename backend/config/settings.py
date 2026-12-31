@@ -154,10 +154,10 @@ OAUTH2_PROVIDER = oauth_settings(
         "notoli:read": "Read your accessible Notoli boards, lists, tasks, comments and change history, including board owner and collaborator IDs, usernames, and email addresses",
         "notoli:write": "Add and update tasks and post comments in your accessible Notoli boards and lists",
         "notoli:share": "Add collaborators directly to boards you own, granting access to every list and task; removing a collaborator requires your separate approval in Notoli",
-        "notoli:organize": "Create and edit boards and lists, reorder lists and tasks, and add list memberships directly; removing any existing list membership requires your separate approval in Notoli",
+        "notoli:organize": "Create and edit boards and lists, reorder lists within boards and tasks within lists",
         "notoli:notifications": "Read your activity notifications and mark them read or unread",
         "notoli:settings": "Read and change your board and list visibility and completed-task auto-hide preferences",
-        "notoli:delete": "Prepare permanent deletion of accessible tasks and lists, owned boards with their contents, and your notifications; each deletion requires your separate approval in Notoli",
+        "notoli:delete": "Prepare permanent deletion of accessible tasks, empty lists, owned boards with their contents, and your notifications. Each deletion requires your separate approval in Notoli",
     },
     required_scopes=MCP_REQUIRED_SCOPES,
 )

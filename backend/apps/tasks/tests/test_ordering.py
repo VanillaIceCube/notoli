@@ -6,7 +6,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .. import services
-from ..models import Board, List, ListTask, Task
+from ..models import Board, List, Task
 from .helpers import ListApiFixtures, TaskApiFixtures
 
 
@@ -18,13 +18,12 @@ class ReorderBatchTests(TaskApiFixtures, APITestCase):
             for i in range(count)
         )
         tasks = Task.objects.bulk_create(
-            Task(board=board, created_by=self.owner, text=str(i)) for i in range(count)
+            Task(list=lists[0], position=i, created_by=self.owner, text=str(i))
+            for i in range(count)
         )
         # Offset the membership keys from task IDs and keep this position independent.
-        ListTask.objects.create(list=lists[1], task=tasks[0], position=7)
-        ListTask.objects.bulk_create(
-            ListTask(list=lists[0], task=task, position=i)
-            for i, task in enumerate(tasks)
+        Task.objects.create(
+            list=lists[1], created_by=self.owner, text="Other", position=7
         )
         return board, lists, tasks
 
@@ -50,7 +49,7 @@ class ReorderBatchTests(TaskApiFixtures, APITestCase):
                     self.assertEqual([row["id"] for row in response.data], ids)
                     reload = self.client.get(f"/api/{route}/", scope)
                     self.assertEqual([row["id"] for row in reload.data], ids)
-            other = ListTask.objects.get(list=lists[1], task=tasks[0])
+            other = lists[1].tasks.get()
             self.assertEqual(other.position, 7)
 
     def test_duplicates_omissions_and_revoked_access_cannot_write(self):
@@ -94,7 +93,7 @@ class ReorderBatchTests(TaskApiFixtures, APITestCase):
 
         for reorder, parent, rows, positions in [
             (services.reorder_lists, board, lists, board.lists),
-            (services.reorder_tasks, lists[0], tasks, lists[0].task_memberships),
+            (services.reorder_tasks, lists[0], tasks, lists[0].tasks),
         ]:
             with self.subTest(service=reorder.__name__):
                 updates = 0
@@ -114,12 +113,11 @@ class TaskOrderingTests(TaskApiFixtures, APITestCase):
         second_task = Task.objects.create(
             text="Second Task",
             description="Second Task Description",
-            board=self.board,
+            list=self.list,
             created_by=self.owner,
         )
-        self.list.tasks.add(second_task)
-        ListTask.objects.filter(list=self.list, task=self.task).update(position=1)
-        ListTask.objects.filter(list=self.list, task=second_task).update(position=0)
+        Task.objects.filter(pk=self.task.pk).update(position=1)
+        Task.objects.filter(pk=second_task.pk).update(position=0)
 
         self.client.force_authenticate(user=self.owner)
         response = self.client.get(f"/api/tasks/?list={self.list.id}")
@@ -134,10 +132,9 @@ class TaskOrderingTests(TaskApiFixtures, APITestCase):
         second_task = Task.objects.create(
             text="Second Task",
             description="Second Task Description",
-            board=self.board,
+            list=self.list,
             created_by=self.owner,
         )
-        self.list.tasks.add(second_task)
 
         self.client.force_authenticate(user=self.owner)
         response = self.client.patch(
@@ -155,11 +152,11 @@ class TaskOrderingTests(TaskApiFixtures, APITestCase):
             [second_task.id, self.task.id],
         )
         self.assertEqual(
-            ListTask.objects.get(list=self.list, task=second_task).position,
+            Task.objects.get(pk=second_task.pk).position,
             0,
         )
         self.assertEqual(
-            ListTask.objects.get(list=self.list, task=self.task).position,
+            Task.objects.get(pk=self.task.pk).position,
             1,
         )
 
@@ -167,7 +164,7 @@ class TaskOrderingTests(TaskApiFixtures, APITestCase):
         outside_task = Task.objects.create(
             text="Outside Task",
             description="Outside Task Description",
-            board=self.board,
+            list=self.board.lists.create(name="Outside", created_by=self.owner),
             created_by=self.owner,
         )
 
@@ -185,58 +182,6 @@ class TaskOrderingTests(TaskApiFixtures, APITestCase):
             response.status_code, status.HTTP_400_BAD_REQUEST, response.data
         )
         self.assertIn("ordered_ids", response.data)
-
-    def test_same_task_can_have_different_positions_in_different_lists(self):
-        second_task = Task.objects.create(
-            text="Second Task",
-            description="Second Task Description",
-            board=self.board,
-            created_by=self.owner,
-        )
-        other_list = List.objects.create(
-            name="Other List",
-            description="Other List Description",
-            board=self.board,
-            created_by=self.owner,
-        )
-        self.list.tasks.add(second_task)
-        other_list.tasks.add(self.task)
-        other_list.tasks.add(second_task)
-
-        self.client.force_authenticate(user=self.owner)
-        first_response = self.client.patch(
-            "/api/tasks/reorder/",
-            {
-                "list": self.list.id,
-                "ordered_ids": [second_task.id, self.task.id],
-            },
-            format="json",
-        )
-        second_response = self.client.patch(
-            "/api/tasks/reorder/",
-            {
-                "list": other_list.id,
-                "ordered_ids": [self.task.id, second_task.id],
-            },
-            format="json",
-        )
-
-        self.assertEqual(
-            first_response.status_code, status.HTTP_200_OK, first_response.data
-        )
-        self.assertEqual(
-            second_response.status_code,
-            status.HTTP_200_OK,
-            second_response.data,
-        )
-        self.assertEqual(
-            ListTask.objects.get(list=self.list, task=self.task).position,
-            1,
-        )
-        self.assertEqual(
-            ListTask.objects.get(list=other_list, task=self.task).position,
-            0,
-        )
 
 
 class ListOrderingTests(ListApiFixtures, APITestCase):

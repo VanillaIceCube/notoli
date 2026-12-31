@@ -7,7 +7,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.tasks.models import Board, List, ListTask, Task
+from apps.tasks.models import Board, List, Task
 from apps.tasks.services import (
     DEFAULT_PERSONAL_BOARD_CONTENT,
     seed_default_personal_board,
@@ -89,10 +89,8 @@ class RegistrationOnboardingTests(APITestCase):
         expected_task_count = sum(
             len(task_texts) for _list_name, task_texts in DEFAULT_PERSONAL_BOARD_CONTENT
         )
-        self.assertEqual(Task.objects.filter(board=board).count(), expected_task_count)
         self.assertEqual(
-            ListTask.objects.filter(list__board=board).count(),
-            expected_task_count,
+            Task.objects.filter(list__board=board).count(), expected_task_count
         )
 
     def test_manually_created_board_does_not_receive_default_content(self):
@@ -162,10 +160,7 @@ class AtomicOnboardingTests(APITestCase):
         self.assertEqual(Board.objects.get(owner=user).lists.count(), 3)
 
     def test_seeding_failure_rolls_back_all_signup_data_and_allows_retry(self):
-        before = {
-            model: model.objects.count()
-            for model in (User, Board, List, Task, ListTask)
-        }
+        before = {model: model.objects.count() for model in (User, Board, List, Task)}
         payload = {
             "email": "onboarding@example.com",
             "password": "Onboarding-Password-93!",

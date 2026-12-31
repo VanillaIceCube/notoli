@@ -46,7 +46,7 @@ class ListSummary(BoardSummary):
 
 class Task(ResultMetadata):
     id: int
-    list_id: int | None
+    list_id: int
     board_id: int
     text: str
     description: str
@@ -67,14 +67,9 @@ class Task(ResultMetadata):
     url: str
 
 
-class TaskList(TypedDict):
-    id: int
-    name: str
-
-
 class TaskDetail(Task):
     board_name: str
-    lists: list[TaskList]
+    list_name: str
 
 
 class TaskActivity(ResultMetadata):

@@ -89,40 +89,11 @@ class TaskActivityTests(TaskApiFixtures, APITestCase):
             {"assignee": {"from": None, "to": {"id": self.owner.pk, "name": "owner"}}},
         )
 
-    def test_membership_diffs_and_automatic_unassignment(self):
+    def test_automatic_unassignment(self):
         self.patch_current_task(self.url, {"assignee": self.collaborator.pk})
-        other = services.create_list(
-            self.owner, {"board": self.board, "name": "Proofs", "tasks": [self.task]}
-        )
-        other = services.update_list(
-            self.owner,
-            {"tasks": [self.task]},
-            other,
-            expected_updated_at=other.updated_at,
-            expected_revision=services.removal_revision(other),
-        )
-        services.update_list(
-            self.owner,
-            {"tasks": []},
-            self.list,
-            expected_updated_at=self.list.updated_at,
-            expected_revision=services.removal_revision(self.list),
-        )
-        services.delete_list(
-            self.owner, other, expected_revision=services.removal_revision(other)
-        )
         self.board.collaborators.remove(self.collaborator)
         self.client.force_authenticate(self.owner)
         changes = self.events(kind="history")["results"]
-        memberships = [e["changes"]["list"] for e in changes if "list" in e["changes"]]
-        self.assertEqual(
-            memberships,
-            [
-                {"from": None, "to": {"id": other.pk, "name": "Proofs"}},
-                {"from": {"id": self.list.pk, "name": self.list.name}, "to": None},
-                {"from": {"id": other.pk, "name": "Proofs"}, "to": None},
-            ],
-        )
         last = changes[-1]
         self.assertEqual(last["source"], "system")
         self.assertIsNone(last["actor"])

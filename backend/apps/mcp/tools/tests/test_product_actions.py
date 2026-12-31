@@ -22,7 +22,7 @@ from rest_framework_simplejwt.tokens import AccessToken as JWTToken
 
 from apps.mcp.framework.errors import ConnectionPermissionDenied
 from apps.notifications.models import Notification
-from apps.tasks.models import Board, ListTask, Task
+from apps.tasks.models import Board, Task
 from apps.tasks.models import List as TaskList
 
 from .. import queries, services
@@ -73,17 +73,22 @@ class ProductToolTests(TestCase):
         )
         self.tasks = [
             Task.objects.create(
-                board=self.board, created_by=self.owner, text=f"Task {i}"
+                list=self.first if i < 2 else self.second,
+                position=i,
+                created_by=self.owner,
+                text=f"Task {i}",
             )
             for i in range(3)
         ]
-        self.first.tasks.add(*self.tasks[:2])
-        self.second.tasks.add(self.tasks[0])
         self.foreign_board = Board.objects.create(
             name="Private", owner=self.outsider, created_by=self.outsider
         )
         self.foreign_task = Task.objects.create(
-            board=self.foreign_board, created_by=self.outsider, text="Secret"
+            list=self.foreign_board.lists.create(
+                name="Other", created_by=self.outsider
+            ),
+            created_by=self.outsider,
+            text="Secret",
         )
 
     def call(self, operation, token="owner", **arguments):
@@ -291,7 +296,6 @@ class ProductToolTests(TestCase):
                     "task_id": self.tasks[0].pk,
                 },
             ),
-            ("attach_task", {"list_id": self.first.pk, "task_id": self.tasks[2].pk}),
         ):
             with self.assertRaises(PermissionDenied):
                 self.call(operation, token="outsider", **args)
@@ -299,25 +303,26 @@ class ProductToolTests(TestCase):
         self.assertEqual(self.board.name, "Work")
         self.assertFalse(Notification.objects.exists())
 
-    def test_board_wide_tasks_include_orphans_and_use_existing_update_service(self):
+    def test_board_wide_tasks_include_list_location_and_use_existing_update_service(
+        self,
+    ):
         result = self.call(
             "list_board_tasks", board_id=self.board.pk, limit=2, offset=0
         )
         self.assertEqual(result["next_offset"], 2)
-        orphan = self.call(
+        last_task = self.call(
             "list_board_tasks", board_id=self.board.pk, limit=2, offset=2
         )["results"][0]
-        self.assertEqual(orphan["id"], self.tasks[2].pk)
-        self.assertIsNone(orphan["list_id"])
-        self.assertNotIn("/list/None", orphan["url"])
+        self.assertEqual(last_task["id"], self.tasks[2].pk)
+        self.assertEqual(last_task["list_id"], self.second.pk)
         created = self.call(
-            "add_board_task",
+            "add_task",
             token="member",
-            board_id=self.board.pk,
-            text="Orphan",
+            list_id=self.second.pk,
+            text="Listed",
             description="Details",
         )
-        self.assertFalse(ListTask.objects.filter(task_id=created["id"]).exists())
+        self.assertEqual(created["list_id"], self.second.pk)
         changed = self.call(
             "update_board_task",
             token="member",
@@ -328,7 +333,7 @@ class ProductToolTests(TestCase):
         )
         self.assertEqual(changed["status"], "Complete")
         record = self.call("get_task", board_id=self.board.pk, task_id=created["id"])
-        self.assertEqual(record.pop("lists"), [])
+        self.assertEqual(record.pop("list_name"), self.second.name)
         self.assertEqual(record.pop("board_name"), self.board.name)
         self.assertEqual(
             record,
@@ -371,15 +376,11 @@ class ProductToolTests(TestCase):
             ordered_ids=[self.tasks[1].pk, self.tasks[0].pk],
         )
         self.assertEqual(
-            list(
-                ListTask.objects.filter(list=self.first).values_list(
-                    "task_id", flat=True
-                )
-            ),
+            list(self.first.tasks.values_list("pk", flat=True)),
             [self.tasks[1].pk, self.tasks[0].pk],
         )
         self.assertEqual(
-            list(self.second.tasks.values_list("pk", flat=True)), [self.tasks[0].pk]
+            list(self.second.tasks.values_list("pk", flat=True)), [self.tasks[2].pk]
         )
         for operation, args in (
             (
@@ -408,48 +409,10 @@ class ProductToolTests(TestCase):
             with self.assertRaises(ValueError):
                 self.call(operation, **args)
 
-    def test_membership_replacement_keeps_tasks_and_rejects_cross_board_ids(self):
-        self.call(
-            "attach_task",
-            token="member",
-            list_id=self.first.pk,
-            task_id=self.tasks[2].pk,
-        )
-        self.assertTrue(self.first.tasks.filter(pk=self.tasks[2].pk).exists())
-        self.call(
-            "set_list_tasks",
-            list_id=self.first.pk,
-            task_ids=[self.tasks[2].pk, self.tasks[0].pk],
-        )
-        self.assertEqual(
-            list(
-                ListTask.objects.filter(list=self.first).values_list(
-                    "task_id", flat=True
-                )
-            ),
-            [self.tasks[2].pk, self.tasks[0].pk],
-        )
-        self.assertTrue(Task.objects.filter(pk=self.tasks[1].pk).exists())
-        self.assertTrue(self.second.tasks.filter(pk=self.tasks[0].pk).exists())
-        for operation, args in (
-            (
-                "attach_task",
-                {"list_id": self.first.pk, "task_id": self.foreign_task.pk},
-            ),
-            (
-                "set_list_tasks",
-                {"list_id": self.first.pk, "task_ids": [self.foreign_task.pk]},
-            ),
-        ):
-            with self.assertRaises(PermissionDenied):
-                self.call(operation, **args)
-        with self.assertRaises(ValueError):
-            self.call(
-                "set_list_tasks", list_id=self.first.pk, task_ids=[self.tasks[0].pk] * 2
-            )
-        self.call("set_list_tasks", list_id=self.first.pk, task_ids=[])
-        self.assertFalse(self.first.tasks.exists())
-        self.assertEqual(Task.objects.filter(board=self.board).count(), 3)
+    def test_nonempty_list_cannot_be_deleted(self):
+        with self.assertRaisesRegex(ValueError, "empty lists"):
+            self.call("delete_list", token="member", list_id=self.first.pk)
+        self.assertEqual(self.first.tasks.count(), 2)
 
     def test_deletion_confirmation_and_distinct_cascade_effects(self):
         for operation, args in (
@@ -460,15 +423,16 @@ class ProductToolTests(TestCase):
             for confirmation in (None, False, True, "true", 1):
                 with self.assertRaises(ValueError):
                     self.call(operation, confirm=confirmation, **args)
-        self.call("delete_list", token="member", list_id=self.first.pk)
-        self.assertEqual(Task.objects.filter(board=self.board).count(), 3)
+        empty = self.board.lists.create(name="Empty", created_by=self.owner)
+        self.call("delete_list", token="member", list_id=empty.pk)
+        self.assertEqual(Task.objects.filter(list__board=self.board).count(), 3)
         self.call(
             "delete_task",
             token="member",
             board_id=self.board.pk,
             task_id=self.tasks[0].pk,
         )
-        self.assertFalse(self.second.tasks.exists())
+        self.assertTrue(self.second.tasks.exists())
         self.assertFalse(Task.objects.filter(pk=self.tasks[0].pk).exists())
         self.call("delete_board", board_id=self.board.pk)
         self.assertFalse(Board.objects.filter(pk=self.board.pk).exists())
@@ -530,7 +494,6 @@ class ProductToolTests(TestCase):
         for operation, args in (
             ("create_board", {"name": "New", "description": ""}),
             ("update_list", {"list_id": self.first.pk, "name": "No"}),
-            ("attach_task", {"list_id": self.first.pk, "task_id": self.tasks[2].pk}),
             (
                 "reorder_tasks",
                 {
@@ -583,14 +546,12 @@ class ProductToolTests(TestCase):
         )
         self.assertEqual([row["source"] for row in comments], ["member", "mcp"])
 
-    def test_ticket_record_includes_every_attached_list(self):
+    def test_ticket_record_includes_one_list(self):
         task = self.call(
             "get_task", token="member", board_id=self.board.pk, task_id=self.tasks[0].pk
         )
-        self.assertCountEqual(
-            task["lists"],
-            [{"id": row.pk, "name": row.name} for row in (self.first, self.second)],
-        )
+        self.assertEqual(task["list_id"], self.first.pk)
+        self.assertEqual(task["list_name"], self.first.name)
 
     def test_removed_creator_loses_access_to_every_product_action(self):
         self.first.created_by = self.member
@@ -618,7 +579,6 @@ class ProductToolTests(TestCase):
                     "task_id": self.tasks[0].pk,
                 },
             ),
-            ("set_list_tasks", {"list_id": self.first.pk, "task_ids": []}),
             (
                 "reorder_tasks",
                 {
@@ -822,11 +782,12 @@ class ProductToolTests(TestCase):
             body="Please keep this",
         )
         self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
-        prepared = self.prepare_action("delete_list", list_id=self.first.pk)
+        empty = self.board.lists.create(name="Empty", created_by=self.owner)
+        prepared = self.prepare_action("delete_list", list_id=empty.pk)
         self.approve_action(prepared)
-        self.first.tasks.add(self.tasks[2])
+        task = empty.tasks.create(text="New", created_by=self.owner)
         self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
-        self.assertTrue(self.first.tasks.filter(pk=self.tasks[2].pk).exists())
+        self.assertTrue(empty.tasks.filter(pk=task.pk).exists())
 
     def test_stale_content_collaborators_memberships_and_payload_cancel_actions(self):
         prepared = self.prepare_action(
@@ -834,15 +795,11 @@ class ProductToolTests(TestCase):
         )
         Task.objects.filter(pk=self.tasks[0].pk).update(description="Changed content")
         self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
-        prepared = self.prepare_action(
-            "set_list_tasks", list_id=self.first.pk, task_ids=[]
-        )
-        self.first.tasks.add(self.tasks[2])
-        self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
         prepared = self.prepare_action()
         self.board.collaborators.add(self.outsider)
         self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
-        prepared = self.prepare_action("delete_list", list_id=self.first.pk)
+        empty = self.board.lists.create(name="Empty", created_by=self.owner)
+        prepared = self.prepare_action("delete_list", list_id=empty.pk)
         Confirmation.objects.filter(pk=prepared["result"]["confirmation_id"]).update(
             payload={"list_id": self.second.pk}
         )
@@ -962,96 +919,3 @@ class ProductToolTests(TestCase):
         direct = self.prepare_action("add_board_collaborator", **arguments)
         self.assertEqual(direct["status"], "completed")
         self.assertTrue(self.board.collaborators.filter(pk=self.outsider.pk).exists())
-
-    def test_membership_additions_and_reorders_are_direct_but_omissions_prepare(self):
-        args = {
-            "list_id": self.first.pk,
-            "task_ids": [row.pk for row in reversed(self.tasks)],
-        }
-        request_id = str(uuid4())
-        output = services.execute(
-            "member", "set_list_tasks", request_id=request_id, **args
-        )
-        self.assertEqual(output["status"], "completed")
-        self.assertEqual(output["result"]["ordered_ids"], args["task_ids"])
-        self.assertTrue(
-            services.execute("member", "set_list_tasks", request_id=request_id, **args)[
-                "replayed"
-            ]
-        )
-        self.assertFalse(Confirmation.objects.exists())
-        removed = self.prepare_action(
-            "set_list_tasks", list_id=self.first.pk, task_ids=[self.tasks[0].pk]
-        )
-        self.assertEqual(removed["status"], "prepared")
-        self.assertEqual(self.first.tasks.count(), 3)
-        self.board.collaborators.remove(self.member)
-        with self.assertRaises(PermissionDenied):
-            services.execute("member", "set_list_tasks", request_id=request_id, **args)
-        self.assertEqual(self.confirm_action(removed)["status"], "cancelled")
-        removed = self.prepare_action(
-            "set_list_tasks", list_id=self.first.pk, task_ids=[self.tasks[0].pk]
-        )
-        self.approve_action(removed)
-        self.confirm_action(removed)
-        self.assertEqual(
-            list(self.first.tasks.values_list("pk", flat=True)), [self.tasks[0].pk]
-        )
-
-    def test_completed_membership_receipt_requires_current_board_access(self):
-        prepared = self.prepare_action(
-            "set_list_tasks", token="member", list_id=self.first.pk, task_ids=[]
-        )
-        self.approve_action(prepared, user=self.member)
-        self.assertEqual(self.confirm_action(prepared, "member")["status"], "completed")
-        self.board.collaborators.remove(self.member)
-        with self.assertRaises(PermissionDenied):
-            self.confirm_action(prepared, "member")
-
-    def test_membership_policy_reads_live_set_after_board_lock(
-        self,
-    ):
-        locked_board = queries.tasks._locked_board
-
-        def add_before_lock_returns(actor, board_id):
-            board = locked_board(actor, board_id)
-            self.first.tasks.add(self.tasks[2])
-            return board
-
-        with patch.object(
-            queries.tasks, "_locked_board", side_effect=add_before_lock_returns
-        ):
-            pending = self.prepare_action(
-                "set_list_tasks",
-                list_id=self.first.pk,
-                task_ids=[task.pk for task in self.tasks[:2]],
-            )
-        self.assertEqual(pending["status"], "prepared")
-        self.assertTrue(self.first.tasks.filter(pk=self.tasks[2].pk).exists())
-
-    def test_pending_membership_additions_cannot_execute_as_removals(self):
-        prepared = self.prepare_action(
-            "set_list_tasks", list_id=self.first.pk, task_ids=[]
-        )
-        # Both requests cover the same list, tasks and memberships. The saved
-        # fingerprint still matches, but the old request would remove nothing.
-        members = [task.pk for task in self.tasks[:2]]
-        arguments = {"list_id": self.first.pk, "task_ids": list(reversed(members))}
-        Execution.objects.filter(pk=prepared["request_id"]).update(
-            state="approved",
-            request_digest=services._digest(
-                {"action": "set_list_tasks", "arguments": arguments}
-            ),
-        )
-        Confirmation.objects.filter(pk=prepared["result"]["confirmation_id"]).update(
-            payload=arguments
-        )
-        self.assertEqual(self.confirm_action(prepared)["status"], "cancelled")
-        self.assertEqual(
-            list(
-                self.first.task_memberships.order_by("position").values_list(
-                    "task_id", flat=True
-                )
-            ),
-            members,
-        )

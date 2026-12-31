@@ -21,10 +21,7 @@ test('always displays the ticket record with its lists, actors and dates', () =>
     id: 27,
     text: 'Proof the cover',
     status: 'Complete',
-    lists: [
-      { id: 5, name: 'Print prep' },
-      { id: 6, name: 'Studio backlog' },
-    ],
+    list_name: 'Print prep',
     created_by_name: 'Alex',
     updated_by_name: 'Sam Rivera',
     completed_by_name: 'Maya Lane',
@@ -37,7 +34,7 @@ test('always displays the ticket record with its lists, actors and dates', () =>
   for (const [name, value] of Object.entries({
     'Ticket ID': '27',
     Board: 'Studio',
-    Lists: 'Print prep, Studio backlog',
+    List: 'Print prep',
     'Created by': 'Alex',
     'Updated by': 'Sam Rivera',
     'Closed by': 'Maya Lane',
@@ -82,13 +79,13 @@ test('shows a plain dash for missing people and dates on a completed task', () =
   ]) {
     expect(screen.getByRole('definition', { name })).toHaveTextContent(/^-$/);
   }
-  expect(screen.getByRole('definition', { name: 'Lists' })).toHaveTextContent('Print prep');
+  expect(screen.getByRole('definition', { name: 'List' })).toHaveTextContent('Print prep');
 });
 
 test('shows a plain dash for a new ticket with no ID, board, or list context', () => {
   renderDialog({ boardName: null, listName: null });
 
-  for (const name of ['Ticket ID', 'Board', 'Lists']) {
+  for (const name of ['Ticket ID', 'Board', 'List']) {
     expect(screen.getByRole('definition', { name })).toHaveTextContent(/^-$/);
   }
 });

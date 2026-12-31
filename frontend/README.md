@@ -69,6 +69,8 @@ import shows recovery controls for the next page.
 - Everything else requires auth
 
 All four authentication pages use the shared `AuthForm` for layout and submit controls.
+Sign-in uses the `ruled` layout to place the fields directly on the notebook page.
+Registration and password recovery keep the inset field group.
 Authentication-page navigation uses Material UI `Link` with React Router `Link`,
 so each destination has a real `href`, Tab/Enter access, and native new-tab
 behavior without submitting its form. Regression tests cover all five links

@@ -40,6 +40,12 @@ describe('Login', () => {
       }),
     ).toBeInTheDocument();
   });
+  test('keeps password recovery and account creation together below Sign in', () => {
+    renderWithProviders(<Login showSnackbar={vi.fn()} />);
+    const footer = screen.getByText('|');
+    expect(footer).toHaveTextContent('Forgot password? | Create account');
+    expect(footer).toAppearAfter(screen.getByRole('button', { name: 'Sign in' }));
+  });
   test('when a pending snackbar exists in sessionStorage, it shows it once on render', async () => {
     sessionStorage.setItem(
       'pendingSnackbar',

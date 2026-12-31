@@ -31,7 +31,15 @@ export function AuthLink({ to, children }) {
   );
 }
 
-export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, footer, children }) {
+export default function AuthForm({
+  title,
+  onSubmit,
+  isSubmitting,
+  submitLabel,
+  footer,
+  children,
+  ruled = false,
+}) {
   return (
     <Stack
       component="main"
@@ -87,13 +95,23 @@ export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, f
           }}
         >
           <Stack
-            spacing={2}
-            sx={{
-              bgcolor: 'var(--notebook-inset)',
-              border: '1px solid var(--dialog-rule)',
-              borderRadius: '10px',
-              p: 2,
-            }}
+            spacing={ruled ? 2.5 : 2}
+            sx={
+              ruled
+                ? {
+                    mb: 1,
+                    '& .MuiTextField-root': {
+                      '& .MuiInputLabel-root': { fontSize: '1.25rem', color: 'text.primary' },
+                      '& .MuiInput-root': { mt: 2.5, minHeight: 44 },
+                    },
+                  }
+                : {
+                    bgcolor: 'var(--notebook-inset)',
+                    border: '1px solid var(--dialog-rule)',
+                    borderRadius: '10px',
+                    p: 2,
+                  }
+            }
           >
             {children}
           </Stack>

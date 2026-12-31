@@ -65,6 +65,7 @@ export default function Login({ showSnackbar }) {
 
   return (
     <AuthForm
+      ruled
       title="Sign in"
       onSubmit={handleLogin}
       isSubmitting={isSubmitting}

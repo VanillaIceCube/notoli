@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The sign-in page now places the email and password fields directly on the yellow notebook page, with more room for each entry.
 - Reordering a long board or list now saves positions in batches, reducing database writes.
 
 ## 2026-12-25

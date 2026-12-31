@@ -117,7 +117,7 @@ The app bar notification icon opens a popover with the newest notifications firs
 
 #### Drag-and-drop reordering
 
-To reorder lists or tasks, open a row’s action menu and choose **Reorder**. Drag rows by the handles on the right. Each drop saves the new order. Select **Done Reordering** to return to the regular list.
+To reorder lists or tasks, open a row’s action menu and choose **Reorder**. Drag rows by the handles on the right, or focus a handle, press Space, move with the arrow keys and press Space again. Each drop appears immediately. Saves run in order, keeping hidden rows in their slots. If the last save fails, drag again from the last saved order. Select **Done Reordering** to return to the regular list.
 
 Repeated readiness events from the active board or list must leave the route state unchanged. Reapplying it can trap the page in a render loop.
 

@@ -6,6 +6,7 @@ import { taskFixtures, boardFixtures } from '../../test-helpers/fixtures';
 import { collectRowStartPixels } from '../../test-helpers/layout';
 import {
   createDeferred,
+  moveFirstRowDown,
   renderWithProviders,
   waitForLoadingToFinish,
 } from '../../test-helpers/utils';
@@ -16,6 +17,7 @@ import {
   fetchSettings,
   fetchList as fetchListApi,
   fetchBoard as fetchBoardApi,
+  reorderTasks,
   updateTask,
 } from '../../services/boards/notoliApiClient';
 const { mockUseParams } = vi.hoisted(() => ({
@@ -514,6 +516,35 @@ describe('ListTasksPage', () => {
     await renderTaskPage();
     expect(screen.queryByRole('link', { name: /^View / })).not.toBeInTheDocument();
   });
+  test.each(['success', 'failure'])(
+    'a late task save %s leaves the newer keyboard drop visible and keeps the hidden slot',
+    async (outcome) => {
+      const first = Promise.withResolvers();
+      const latest = createDeferred();
+      const tasks = [...taskFixtures, { id: 103, text: 'Third', status: 'Not Started' }];
+      fetchTasks.mockResolvedValue(tasks);
+      fetchSettings.mockResolvedValue({ auto_hide_timing: 'immediate' });
+      reorderTasks.mockReturnValueOnce(first.promise).mockReturnValueOnce(latest.promise);
+      await renderTaskPage();
+      await userEvent.click(screen.getByRole('button', { name: 'Task actions for test_task_01' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Reorder' }));
+
+      await moveFirstRowDown();
+      expect(reorderTasks).toHaveBeenCalledWith('5', [103, 102, 101]);
+      await moveFirstRowDown();
+      expect(reorderTasks).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        if (outcome === 'success') first.resolve([tasks[2], tasks[1], tasks[0]]);
+        else first.reject(new Error('Earlier failure'));
+      });
+      expect(reorderTasks).toHaveBeenLastCalledWith('5', [101, 102, 103]);
+      expect(screen.queryByText('Earlier failure')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Drag / })[0]).toHaveAccessibleName(
+        'Drag test_task_01',
+      );
+      await act(async () => latest.resolve(tasks));
+    },
+  );
   test('when reorder mode is opened, it shows drag handles and hides task actions and add', async () => {
     await renderTaskPage();
     expect(

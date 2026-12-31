@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import BoardListsPage from './BoardListsPage';
 import { listFixtures, boardFixtures } from '../../test-helpers/fixtures';
 import { collectRowStartPixels } from '../../test-helpers/layout';
 import {
   createDeferred,
+  moveFirstRowDown,
   renderWithProviders,
   waitForLoadingToFinish,
 } from '../../test-helpers/utils';
@@ -13,6 +14,7 @@ import {
   deleteList,
   fetchLists as fetchListsApi,
   fetchBoard as fetchBoardApi,
+  reorderLists,
   saveVisibility,
   updateList,
 } from '../../services/boards/notoliApiClient';
@@ -369,6 +371,36 @@ describe('BoardListsPage', () => {
     );
     expect(await screen.findByText('HTTP 500')).toBeInTheDocument();
   });
+  test.each(['success', 'failure'])(
+    'a late list save %s leaves the newer keyboard drop visible',
+    async (outcome) => {
+      const first = Promise.withResolvers();
+      const latest = createDeferred();
+      reorderLists.mockReturnValueOnce(first.promise).mockReturnValueOnce(latest.promise);
+      await renderLists();
+      await userEvent.click(screen.getByRole('button', { name: 'List actions for test_list_01' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Reorder' }));
+
+      await moveFirstRowDown();
+      expect(reorderLists).toHaveBeenCalledWith('1', [11, 10]);
+      await moveFirstRowDown();
+      expect(reorderLists).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByRole('button', { name: /^Drag / })[0]).toHaveAccessibleName(
+        'Drag test_list_01',
+      );
+
+      await act(async () => {
+        if (outcome === 'success') first.resolve([listFixtures[1], listFixtures[0]]);
+        else first.reject(new Error('Earlier failure'));
+      });
+      expect(screen.queryByText('Earlier failure')).not.toBeInTheDocument();
+      expect(reorderLists).toHaveBeenLastCalledWith('1', [10, 11]);
+      expect(screen.getAllByRole('button', { name: /^Drag / })[0]).toHaveAccessibleName(
+        'Drag test_list_01',
+      );
+      await act(async () => latest.resolve(listFixtures));
+    },
+  );
   test('when reorder mode is opened, it shows drag handles and hides row actions and add', async () => {
     await renderLists();
     expect(

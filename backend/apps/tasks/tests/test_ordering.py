@@ -1,10 +1,112 @@
 """Board list order and per-list task order persist independently."""
 
+from django.db import DatabaseError, connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from .. import services
 from ..models import Board, List, ListTask, Task
 from .helpers import ListApiFixtures, TaskApiFixtures
+
+
+class ReorderBatchTests(TaskApiFixtures, APITestCase):
+    def create_rows(self, count):
+        board = Board.objects.create(name="Ordering", created_by=self.owner)
+        lists = List.objects.bulk_create(
+            List(board=board, created_by=self.owner, name=str(i), position=i)
+            for i in range(count)
+        )
+        tasks = Task.objects.bulk_create(
+            Task(board=board, created_by=self.owner, text=str(i)) for i in range(count)
+        )
+        # Offset the membership keys from task IDs and keep this position independent.
+        ListTask.objects.create(list=lists[1], task=tasks[0], position=7)
+        ListTask.objects.bulk_create(
+            ListTask(list=lists[0], task=task, position=i)
+            for i, task in enumerate(tasks)
+        )
+        return board, lists, tasks
+
+    def test_position_updates_are_batched_and_match_reloaded_order(self):
+        self.client.force_authenticate(self.owner)
+        for count, batches in [(2, 1), (25, 1), (100, 1), (1000, 4)]:
+            board, lists, tasks = self.create_rows(count)
+            for route, scope, rows in [
+                ("lists", {"board": board.pk}, lists),
+                ("tasks", {"list": lists[0].pk}, tasks),
+            ]:
+                with self.subTest(route=route, count=count):
+                    ids = [row.pk for row in reversed(rows)]
+                    with CaptureQueriesContext(connection) as queries:
+                        response = self.client.patch(
+                            f"/api/{route}/reorder/",
+                            {**scope, "ordered_ids": ids},
+                            format="json",
+                        )
+                    self.assertEqual(response.status_code, 200, response.data)
+                    updates = [q for q in queries if q["sql"].startswith("UPDATE")]
+                    self.assertEqual(len(updates), batches)
+                    self.assertEqual([row["id"] for row in response.data], ids)
+                    reload = self.client.get(f"/api/{route}/", scope)
+                    self.assertEqual([row["id"] for row in reload.data], ids)
+            other = ListTask.objects.get(list=lists[1], task=tasks[0])
+            self.assertEqual(other.position, 7)
+
+    def test_duplicates_omissions_and_revoked_access_cannot_write(self):
+        board, lists, tasks = self.create_rows(2)
+        board.collaborators.add(self.collaborator)
+        self.client.force_authenticate(self.collaborator)
+        board.collaborators.remove(self.collaborator)
+        for route, scope, rows in [
+            ("lists", {"board": board.pk}, lists),
+            ("tasks", {"list": lists[0].pk}, tasks),
+        ]:
+            first, second = rows
+            for actor, ids, expected in [
+                (self.owner, [first.pk, first.pk], 400),
+                (self.owner, [second.pk], 400),
+                (self.collaborator, [second.pk, first.pk], 403),
+            ]:
+                with self.subTest(route=route, ids=ids):
+                    self.client.force_authenticate(actor)
+                    with CaptureQueriesContext(connection) as queries:
+                        response = self.client.patch(
+                            f"/api/{route}/reorder/",
+                            {**scope, "ordered_ids": ids},
+                            format="json",
+                        )
+                    self.assertEqual(response.status_code, expected)
+                    self.assertFalse(
+                        any(q["sql"].startswith("UPDATE") for q in queries)
+                    )
+
+    def test_second_batch_failure_rolls_back_first_batch(self):
+        board, lists, tasks = self.create_rows(services.POSITION_BATCH_SIZE + 1)
+
+        def fail_second_update(execute, sql, params, many, context):
+            nonlocal updates
+            if sql.startswith("UPDATE"):
+                updates += 1
+                if updates == 2:
+                    raise DatabaseError("Batch failed")
+            return execute(sql, params, many, context)
+
+        for reorder, parent, rows, positions in [
+            (services.reorder_lists, board, lists, board.lists),
+            (services.reorder_tasks, lists[0], tasks, lists[0].task_memberships),
+        ]:
+            with self.subTest(service=reorder.__name__):
+                updates = 0
+                with connection.execute_wrapper(fail_second_update):
+                    with self.assertRaisesRegex(DatabaseError, "Batch failed"):
+                        reorder(
+                            self.owner, parent.pk, [row.pk for row in reversed(rows)]
+                        )
+                self.assertEqual(
+                    list(positions.order_by("pk").values_list("position", flat=True)),
+                    list(range(len(rows))),
+                )
 
 
 class TaskOrderingTests(TaskApiFixtures, APITestCase):

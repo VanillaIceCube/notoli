@@ -6,10 +6,9 @@ from django.db.models import Max
 from apps.notifications import services as notifications
 from apps.settings import services as account_settings
 from apps.tasks import services as tasks
-from apps.tasks.models import Board, List, ListTask, Task
+from apps.tasks.models import Board, List, Task
 from apps.tasks.serializers import (
     TaskActivitySerializer,
-    TaskListSummarySerializer,
     UserSummarySerializer,
 )
 
@@ -99,7 +98,7 @@ def execute(user, operation, **args):
             tasks.filter_task_listing(rows, user, args),
             args["limit"],
             args["offset"],
-            lambda row: task_result(row, board_list.pk),
+            task_result,
         )
     if operation == "list_board_tasks":
         rows = tasks.tasks_for(user, board_id=args["board_id"]).order_by("id")
@@ -107,14 +106,14 @@ def execute(user, operation, **args):
             tasks.filter_task_listing(rows, user, args),
             args["limit"],
             args["offset"],
-            lambda row: task_result(row, None),
+            task_result,
         )
     if operation == "get_task":
         task = task_for(user, args["board_id"], args["task_id"])
         return {
-            **task_result(task, None),
+            **task_result(task),
             "board_name": task.board.name,
-            "lists": TaskListSummarySerializer(task.lists.all(), many=True).data,
+            "list_name": task.list.name,
         }
     if operation == "get_task_activity":
         task = task_for(user, args["board_id"], args["task_id"])
@@ -201,35 +200,24 @@ def snapshot(user, action, args, selected_ids):
         ],
     }
     lists = List.objects.filter(board=board).order_by("pk")
-    board_tasks = Task.objects.filter(board=board).order_by("pk")
-    memberships = ListTask.objects.filter(list__board=board).order_by("pk")
-    if action in {"delete_list", "set_list_tasks"}:
+    board_tasks = Task.objects.filter(list__board=board).order_by("pk")
+    if action == "delete_list":
         lists = lists.filter(pk=args["list_id"])
-        memberships = memberships.filter(list_id=args["list_id"])
-        task_ids = list(memberships.values_list("task_id", flat=True)[:201])
-        if action == "set_list_tasks":
-            if not set(task_ids).difference(args["task_ids"]):
-                raise ValueError("There are no membership removals to approve.")
-            if len(args["task_ids"]) > 200:
-                raise ValueError("Use Notoli for more than 200 replacement tasks.")
-            if board_tasks.filter(pk__in=args["task_ids"]).count() != len(
-                args["task_ids"]
-            ):
-                raise PermissionDenied("Replacement tasks must belong to this board.")
-            task_ids += args["task_ids"]
-        board_tasks = board_tasks.filter(pk__in=task_ids)
+        board_tasks = board_tasks.filter(list_id=args["list_id"])
+        if board_tasks.exists():
+            raise ValueError(
+                "Only empty lists can be deleted. Hide the list to keep its tasks."
+            )
     elif action == "delete_task":
-        task_for(user, board.pk, args["task_id"])
-        board_tasks = board_tasks.filter(pk=args["task_id"])
-        memberships = memberships.filter(task_id=args["task_id"])
-        lists = lists.filter(pk__in=memberships.values("list_id"))
-    if action == "delete_board":
+        task = task_for(user, board.pk, args["task_id"])
+        board_tasks = board_tasks.filter(pk=task.pk)
+        lists = lists.filter(pk=task.list_id)
+    if action in {"delete_task", "delete_board"}:
         # New comments are deleted with their tasks but don't change task.updated_at.
         board_tasks = board_tasks.annotate(last_activity=Max("activity__id"))
     current.update(
         lists=selected_rows(lists.values()),
         tasks=selected_rows(board_tasks.values()),
-        memberships=selected_rows(memberships.values()),
     )
     if action == "remove_board_collaborator":
         target = (
@@ -247,13 +235,5 @@ def require_replay_access(user, action, output):
         board_for(user, output["id"])
     elif "board_id" in output and action not in {"update_notification"}:
         board_for(user, output["board_id"])
-    elif action in {"reorder_tasks", "set_list_tasks"}:
+    elif action == "reorder_tasks":
         accessible_list(user, output["id"])
-
-
-def removes_memberships(user, list_id, task_ids):
-    """Check the live set after the writer/board lock, never a caller's preview."""
-    board_list = accessible_list(user, list_id)
-    tasks._locked_board(user, board_list.board_id)
-    board_list = accessible_list(user, list_id)
-    return board_list.task_memberships.exclude(task_id__in=task_ids).exists()

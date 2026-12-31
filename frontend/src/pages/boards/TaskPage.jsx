@@ -125,7 +125,7 @@ function TaskNote({ active, onPageReady, setAppBarHeader, listId, paperRef }) {
   const [saveError, setSaveError] = useState(null);
   const [writable, setWritable] = useState(true);
   const taskTitle = unavailable ? null : task?.text;
-  const listName = task?.lists.find((list) => String(list.id) === listId)?.name;
+  const listName = String(task?.list) === listId ? task.list_name : undefined;
   const loaded = Boolean(task || unavailable || refreshFailed);
 
   function makeReadOnly() {

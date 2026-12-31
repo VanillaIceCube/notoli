@@ -51,11 +51,7 @@ class BoardDetailSerializer(BoardSerializer):
 class ListSerializer(serializers.ModelSerializer):
     revision = serializers.SerializerMethodField()
     get_revision = staticmethod(services.removal_revision)
-    tasks = serializers.PrimaryKeyRelatedField(
-        many=True,
-        queryset=Task.objects.all(),
-        required=False,
-    )
+    tasks = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
 
     class Meta:
         model = List
@@ -68,12 +64,6 @@ class ListSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         services.validate_list_data(attrs, self.instance)
         return attrs
-
-
-class TaskListSummarySerializer(serializers.ModelSerializer):
-    class Meta:
-        model = List
-        fields = ("id", "name")
 
 
 class TaskActivitySerializer(serializers.ModelSerializer):
@@ -124,18 +114,13 @@ class TaskSerializer(serializers.ModelSerializer):
     created_by_name = UserDisplayNameField(source="created_by")
     updated_by_name = UserDisplayNameField(source="updated_by")
     completed_by_name = UserDisplayNameField(source="completed_by")
-    lists = TaskListSummarySerializer(many=True, read_only=True)
-    list = serializers.PrimaryKeyRelatedField(
-        queryset=List.objects.all(),
-        write_only=True,
-        required=False,
-    )
+    board = serializers.IntegerField(source="list.board_id", read_only=True)
+    list_name = serializers.CharField(source="list.name", read_only=True)
 
     class Meta:
         model = Task
         fields = "__all__"
-        read_only_fields = ("created_by",)
-        extra_kwargs = {"board": {"required": False}}
+        read_only_fields = ("created_by", "position")
 
     def validate(self, attrs):
         request = self.context.get("request")

@@ -96,6 +96,7 @@ class BoardViewSet(viewsets.ModelViewSet):
 
 
 class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
+    retired_fields = (*RejectRetiredTaskFields.retired_fields, "tasks", "board_id")
     permission_classes = [IsAuthenticated]
     serializer_class = ListSerializer
 
@@ -103,7 +104,7 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         if self.action == "list":
             return services.visible_lists(
                 self.request.user, board_id=self.request.query_params.get("board")
-            ).prefetch_related("tasks", "task_memberships")
+            ).prefetch_related("tasks")
         return services.lists_for(
             self.request.user, board_id=self.request.query_params.get("board")
         )
@@ -119,7 +120,6 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
             serializer.validated_data,
             serializer.instance,
             expected_updated_at=self.request.data.get("expected_updated_at"),
-            expected_revision=self.request.data.get("expected_revision"),
         )
 
     def perform_destroy(self, instance):
@@ -138,12 +138,19 @@ class ListViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
             request.data.get("ordered_ids"),
             visible_only=True,
         )
-        prefetch_related_objects(rows, "tasks", "task_memberships")
+        prefetch_related_objects(rows, "tasks")
         return Response(self.get_serializer(rows, many=True).data)
 
 
 class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
-    retired_fields = (*RejectRetiredTaskFields.retired_fields, "due_time")
+    retired_fields = (
+        *RejectRetiredTaskFields.retired_fields,
+        "due_time",
+        "board",
+        "board_id",
+        "list_id",
+        "lists",
+    )
     permission_classes = [IsAuthenticated]
     serializer_class = TaskSerializer
 
@@ -156,7 +163,7 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         if self.action == "list":
             return services.filter_task_listing(
                 tasks, self.request.user, self.request.query_params
-            ).prefetch_related("lists")
+            )
         return tasks
 
     def perform_create(self, serializer):
@@ -220,5 +227,4 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         rows = services.reorder_tasks(
             request.user, request.data.get("list"), request.data.get("ordered_ids")
         )
-        prefetch_related_objects(rows, "lists")
         return Response(self.get_serializer(rows, many=True).data)

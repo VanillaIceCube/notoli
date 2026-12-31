@@ -146,6 +146,11 @@ describe('notoliApiClient', () => {
       },
     });
   });
+  test('shows why a populated list cannot be deleted', async () => {
+    const detail = 'Only empty lists can be deleted. Hide this list to keep its tasks.';
+    apiFetch.mockResolvedValueOnce(Response.json({ detail }, { status: 400 }));
+    await expect(deleteList(5, 'original')).rejects.toThrow(detail);
+  });
   test('when reordering lists, it patches the reorder endpoint', async () => {
     await reorderLists(9, [11, 10]);
     expect(apiFetch).toHaveBeenCalledWith('/api/lists/reorder/', {

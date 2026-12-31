@@ -104,9 +104,9 @@ class RegistrationTests(APITestCase):
             default_lists, DEFAULT_PERSONAL_BOARD_CONTENT, strict=True
         ):
             actual_tasks = list(
-                Task.objects.filter(list_memberships__list=board_list).order_by(
-                    "list_memberships__position",
-                    "list_memberships__id",
+                Task.objects.filter(list=board_list).order_by(
+                    "position",
+                    "id",
                     "id",
                 )
             )

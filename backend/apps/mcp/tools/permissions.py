@@ -16,7 +16,6 @@ def required_scopes(operation):
     if operation in {
         "add_task",
         "update_task",
-        "add_board_task",
         "update_board_task",
         "add_task_comment",
     }:
@@ -28,8 +27,6 @@ def required_scopes(operation):
         "update_list",
         "reorder_lists",
         "reorder_tasks",
-        "attach_task",
-        "set_list_tasks",
     }:
         scopes.append("notoli:organize")
     if operation in {

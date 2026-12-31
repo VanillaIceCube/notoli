@@ -62,7 +62,7 @@ import shows recovery controls for the next page.
 - `/` opens the last accessible board or the first accessible board by ID
 - `/board/:boardId` shows lists for a board
 - `/board/:boardId/list/:listId` shows tasks for a list
-- `/board/:boardId/task/:taskId` opens a note when **Descriptive Tasks** is on. With `?list=:listId`, the back button shows the originating list’s name and returns to that list. A link without a list returns to the board.
+- `/board/:boardId/task/:taskId` opens a note when **Descriptive Tasks** is on. The Ticket Record shows the task’s single list and its board. With `?list=:listId`, the back button shows the originating list’s name and returns to that list. A link without a list returns to the board.
 - Public auth routes: `/login`, `/register`, `/forgot-password`, `/reset-password?uid=<...>&token=<...>`
 - `/connections/authorize` displays OAuth consent for a pending application request
 - `/connections` lists and revokes Connected Apps (also available in the profile menu)
@@ -95,7 +95,7 @@ Board management lives in the right sidebar. Open the Board list, use a board ro
 
 If someone changes a board or list while you rename it, copy your draft before closing it. Reopen **Rename** to review the latest name and apply your changes.
 
-**Remove** works in one click. If the board, list or what you would remove has changed, Notoli refreshes the rows and leaves everything in place. Review the contents before choosing **Remove** again. Removing a list keeps its tasks. Removing a board deletes its tasks.
+**Remove** works in one click. If the board, list or what you would remove has changed, Notoli refreshes the rows and leaves everything in place. Review the contents before choosing **Remove** again. You can remove an empty list. To get a populated list out of your navigation, choose **Hide**. Removing a board deletes its lists and tasks.
 
 #### Tasks
 

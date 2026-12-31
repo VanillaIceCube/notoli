@@ -15,19 +15,24 @@ class TaskListingFilterTests(APITestCase):
         cls.board = Board.objects.create(name="Shared", created_by=cls.owner)
         cls.board.collaborators.add(cls.member)
         private_board = Board.objects.create(name="Private", created_by=cls.member)
+        shared = cls.board.lists.create(name="Work", created_by=cls.owner)
         cls.first = Task.objects.create(
-            board=cls.board,
+            list=shared,
             created_by=cls.owner,
             text="Get oat milk",
             status=TaskStatus.COMPLETE,
         )
         cls.second = Task.objects.create(
-            board=cls.board,
+            list=shared,
             created_by=cls.member,
             text="Groceries",
             description="MILK (CAFÉ)",
         )
-        Task.objects.create(board=private_board, created_by=cls.member, text="Milk")
+        Task.objects.create(
+            list=private_board.lists.create(name="My tasks", created_by=cls.member),
+            created_by=cls.member,
+            text="Milk",
+        )
         Task.objects.filter(pk=cls.first.pk).update(
             created_at=datetime(2026, 10, 1, tzinfo=UTC),
             completed_at=datetime(2026, 11, 1, tzinfo=UTC),

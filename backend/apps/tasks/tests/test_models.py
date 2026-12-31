@@ -29,10 +29,9 @@ class ModelStringRepresentationTests(APITestCase):
         self.task = Task.objects.create(
             text="Owner Task",
             description="Owner Task Description",
-            board=self.board,
+            list=self.list,
             created_by=self.owner,
         )
-        self.list.tasks.add(self.task)
 
     def test_model_strs(self):
         self.assertEqual(

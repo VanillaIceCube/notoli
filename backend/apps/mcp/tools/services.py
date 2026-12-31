@@ -89,7 +89,7 @@ def _preparation(record):
         or pending.target_id != record.target_id
         or _digest({"action": pending.action, "arguments": pending.payload})
         != record.request_digest
-        or record.action not in operations.PREPARABLE
+        or record.action not in operations.REMOVALS
     ):
         _close(record, Execution.State.CANCELLED)
         return None
@@ -183,7 +183,7 @@ def _execute(raw_token, operation, **arguments):
         request_id = _uuid(arguments.pop("request_id", None))
         arguments = json_value(
             operations.validate_arguments(operation, arguments),
-            32768 if operation in operations.PREPARABLE else 65536,
+            32768 if operation in operations.REMOVALS else 65536,
         )
         digest = _digest({"action": operation, "arguments": arguments})
         record = Execution.objects.select_for_update().filter(pk=request_id).first()
@@ -211,7 +211,7 @@ def _execute(raw_token, operation, **arguments):
             ),
             None,
         )
-        if not operations.requires_approval(token.user, operation, arguments):
+        if operation not in operations.REMOVALS:
             record = Execution.objects.create(
                 id=request_id,
                 owner=token.user,
@@ -224,7 +224,7 @@ def _execute(raw_token, operation, **arguments):
             return _complete(
                 record,
                 operations.apply_action(token.user, operation, arguments),
-                envelope=operation in {"add_board_collaborator", "set_list_tasks"},
+                envelope=operation == "add_board_collaborator",
             )
         selected_ids = []
         if operation == "clear_notifications":
@@ -352,7 +352,7 @@ def confirm_change(raw_token, request_id, confirmation_id):
         operation = record.action
         token = principal(raw_token, operation)
         if (
-            operation not in operations.PREPARABLE
+            operation not in operations.REMOVALS
             or record.confirmation_id != confirmation_id
         ):
             raise operations.OperationError(

@@ -18,7 +18,7 @@ from django.utils import timezone
 from oauth2_provider.models import AccessToken
 
 from apps.notifications.models import Notification
-from apps.tasks.models import Board, ListTask, Task, TaskStatus
+from apps.tasks.models import Board, Task, TaskStatus
 from apps.tasks.models import List as TaskList
 
 from .helpers import execute_action as execute
@@ -63,9 +63,7 @@ class TaskToolTests(TestCase):
             description="Two cartons",
         )
         self.assertEqual(Task.objects.get(pk=task["id"]).created_by, self.user)
-        self.assertTrue(
-            ListTask.objects.filter(list=self.board_list, task_id=task["id"]).exists()
-        )
+        self.assertTrue(self.board_list.tasks.filter(pk=task["id"]).exists())
         updated = self.call(
             "update_task",
             list_id=self.board_list.pk,
@@ -145,8 +143,8 @@ class TaskToolTests(TestCase):
 
     def test_shared_comments_history_and_retries(self):
         task = self.call(
-            "add_board_task",
-            board_id=self.board.pk,
+            "add_task",
+            list_id=self.board_list.pk,
             text="Review",
             status="In Progress",
         )
@@ -284,7 +282,10 @@ class TaskToolTests(TestCase):
     def test_status_filters_apply_before_board_and_list_pagination(self):
         old, working, recent = [
             Task.objects.create(
-                board=self.board, created_by=self.user, text=label, status=task_status
+                list=self.board_list,
+                created_by=self.user,
+                text=label,
+                status=task_status,
             )
             for label, task_status in (
                 ("Older completion", TaskStatus.COMPLETE),
@@ -295,8 +296,9 @@ class TaskToolTests(TestCase):
         earlier = timezone.now() - timedelta(days=2)
         Task.objects.filter(pk=old.pk).update(completed_at=earlier, updated_at=earlier)
         Task.objects.filter(pk=recent.pk).update(completed_at=earlier)
-        for task in (recent, old, working):
-            self.board_list.tasks.add(task)
+        Task.objects.filter(pk=recent.pk).update(position=0)
+        Task.objects.filter(pk=old.pk).update(position=1)
+        Task.objects.filter(pk=working.pk).update(position=2)
 
         for tool, scope, in_order in (
             ("get_tasks", {"list_id": self.board_list.pk}, [recent, old, working]),
@@ -323,15 +325,14 @@ class TaskToolTests(TestCase):
 
     def test_search_and_updated_sort_before_pagination(self):
         for text in ("Pay rent", "Buy coffee", "Rent chairs", "Rent car"):
-            task = Task.objects.create(
-                board=self.board, created_by=self.user, text=text
-            )
-            self.board_list.tasks.add(task)
+            Task.objects.create(list=self.board_list, created_by=self.user, text=text)
         matches = list(
-            Task.objects.filter(board=self.board, text__icontains="rent").order_by("pk")
+            Task.objects.filter(
+                list__board=self.board, text__icontains="rent"
+            ).order_by("pk")
         )
         now = timezone.now()
-        Task.objects.filter(board=self.board).update(updated_at=now)
+        Task.objects.filter(list__board=self.board).update(updated_at=now)
         Task.objects.filter(pk=matches[0].pk).update(updated_at=now - timedelta(days=1))
         expected = [matches[1].pk, matches[2].pk, matches[0].pk]
         for tool, scope in (
@@ -378,8 +379,8 @@ class TaskToolTests(TestCase):
             )
         self.assertEqual(Task.objects.count(), before)
         foreign = (
-            Task.objects.filter(board__owner=self.other)
-            .exclude(board=self.board)
+            Task.objects.filter(list__board__owner=self.other)
+            .exclude(list__board=self.board)
             .first()
         )
         with self.assertRaises(PermissionDenied):

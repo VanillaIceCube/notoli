@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models, router, transaction
-from django.db.models import Max, Q
+from django.db.models import Q
 from django.utils import timezone
 
 from .activity import record_task_save, record_unassignments
@@ -63,7 +63,7 @@ class Board(models.Model):
     def clear_ineligible_assignments(
         self, member_ids=None, *, actor=None, collaborator_ids=None
     ):
-        assigned = self.tasks.all()
+        assigned = Task.objects.filter(list__board=self)
         if member_ids is not None:
             assigned = assigned.filter(assignee_id__in=member_ids)
         assigned.exclude(
@@ -94,12 +94,6 @@ class List(models.Model):
 
     # Scope
     board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="lists")
-    tasks = models.ManyToManyField(
-        "Task",
-        blank=True,
-        related_name="lists",
-        through="ListTask",
-    )
     position = models.PositiveIntegerField(default=0)
 
     # Metadata
@@ -153,7 +147,6 @@ class TaskQuerySet(models.QuerySet):
             )
 
 
-# A task can belong to multiple lists on its board.
 class Task(models.Model):
     CLOSED_STATUSES = (TaskStatus.COMPLETE, TaskStatus.CANCELLED)
 
@@ -178,7 +171,17 @@ class Task(models.Model):
     )
 
     # Scope
-    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="tasks")
+    list = models.ForeignKey(List, on_delete=models.CASCADE, related_name="tasks")
+    position = models.PositiveIntegerField(default=0)
+
+    @property
+    def board_id(self):
+        return self.list.board_id
+
+    @property
+    def board(self):
+        return self.list.board
+
     completed_at = models.DateTimeField(null=True, editable=False)
     completed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -205,7 +208,7 @@ class Task(models.Model):
     objects = TaskQuerySet.as_manager()
 
     def clean(self):
-        if self.assignee_id and self.board_id:
+        if self.assignee_id and self.list_id:
             if not self.board.eligible_assignees().filter(pk=self.assignee_id).exists():
                 raise ValidationError({"assignee": "Choose a member of this board."})
 
@@ -246,35 +249,14 @@ class Task(models.Model):
     class Meta:
         verbose_name = "Task"
         verbose_name_plural = "Tasks"
-
-
-class ListTask(models.Model):
-    list = models.ForeignKey(
-        List, on_delete=models.CASCADE, related_name="task_memberships"
-    )
-    task = models.ForeignKey(
-        Task, on_delete=models.CASCADE, related_name="list_memberships"
-    )
-    position = models.PositiveIntegerField(default=0)
-
-    def save(self, *args, **kwargs):
-        if self._state.adding and self.position == 0:
-            max_position = (
-                ListTask.objects.filter(list=self.list)
-                .exclude(task=self.task)
-                .aggregate(Max("position"))["position__max"]
-            )
-            if max_position is not None:
-                self.position = max_position + 1
-        super().save(*args, **kwargs)
-
-    class Meta:
-        db_table = "notes_list_tasks"
-        verbose_name = "List Task"
-        verbose_name_plural = "List Tasks"
         ordering = ["position", "id"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["list", "task"], name="unique_list_task_membership"
-            )
-        ]
+
+
+class TaskPlacementBackup(models.Model):
+    """Original membership IDs, lists and positions for reversing the ownership migration."""
+
+    task = models.OneToOneField(
+        Task, primary_key=True, on_delete=models.CASCADE, related_name="+"
+    )
+    placements = models.JSONField()
+    recovery_list_id = models.BigIntegerField(null=True)

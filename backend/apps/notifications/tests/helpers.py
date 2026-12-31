@@ -44,7 +44,6 @@ class NotificationFixture:
         self.task = Task.objects.create(
             text="Shared Task",
             description="Shared Task Description",
-            board=self.board,
+            list=self.list,
             created_by=self.owner,
         )
-        self.list.tasks.add(self.task)

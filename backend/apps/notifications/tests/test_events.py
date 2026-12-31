@@ -237,7 +237,8 @@ class NotificationEventTests(NotificationFixture, APITestCase):
 
     def test_collaborator_list_delete_notifies_other_board_members(self):
         self.client.force_authenticate(user=self.collaborator)
-        url = f"/api/lists/{self.list.id}/"
+        empty = self.board.lists.create(name="Shared List", created_by=self.owner)
+        url = f"/api/lists/{empty.pk}/"
         response = self.client.delete(
             url,
             query_params={"expected_revision": self.client.get(url).data["revision"]},

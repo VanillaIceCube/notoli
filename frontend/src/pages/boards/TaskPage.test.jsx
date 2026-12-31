@@ -81,7 +81,12 @@ function open(route = '/board/2/task/12?list=7', settingsUpdate) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
-  fetchSettings.mockResolvedValue({ descriptive_task_modal: true });
+  fetchSettings.mockResolvedValue({
+    descriptive_task_modal: true,
+    activity_default_filter: 'all',
+    compact_actions: false,
+    group_field_changes: true,
+  });
   fetchBoard.mockResolvedValue({
     id: 2,
     name: 'Studio',

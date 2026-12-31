@@ -63,7 +63,7 @@ establish authorization.
 | `list_boards` | Discover accessible boards; optional name filter | read |
 | `list_visibility` | Page through all your boards, or all lists in one board, with their individual visibility preferences | read + settings |
 | `set_visibility` | Set visibility for one board or list in your account | read + settings |
-| `get_settings` | Read account preferences. Auto-hide defaults to `off` and Descriptive Tasks defaults to `false`. | read + settings |
+| `get_settings` | Read [account preferences](../../README.md#-authentication-api), including task activity settings. Change activity preferences in the app. | read + settings |
 | `update_settings` | Set `auto_hide_timing` (`off`, `immediate`, `5m`, `24h`), `descriptive_task_modal` (boolean), or both. | read + settings |
 | `list_lists` | Discover ordered lists in a selected board | read |
 | `get_tasks` | Read ordered tasks, IDs, descriptions, and statuses | read |

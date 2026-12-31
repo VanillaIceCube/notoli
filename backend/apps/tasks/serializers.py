@@ -67,6 +67,8 @@ class ListSerializer(serializers.ModelSerializer):
 
 
 class TaskActivitySerializer(serializers.ModelSerializer):
+    previous_id = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = TaskActivity
         fields = (
@@ -74,6 +76,7 @@ class TaskActivitySerializer(serializers.ModelSerializer):
             "kind",
             "actor",
             "actor_name",
+            "previous_id",
             "source",
             "created_at",
             "changes",

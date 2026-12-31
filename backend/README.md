@@ -61,7 +61,7 @@ Production serves these routes from the subdomain root at `https://notoli.judean
 
 ### Authentication API
 
-Authenticated clients read their own preferences with `GET /api/settings/` and change one or both with `PATCH /api/settings/`. Both return the current settings. The defaults are `{"auto_hide_timing": "off", "descriptive_task_modal": false}`. Auto-hide timing accepts `off`, `immediate`, `5m`, or `24h`. The descriptive-task preference controls whether tapping a checklist title opens the note page or toggles completion. Both modes provide a page link.
+Authenticated clients read their own preferences with `GET /api/settings/` and update individual preferences with `PATCH /api/settings/`. Both return the current settings. Defaults are `auto_hide_timing: "off"`, `descriptive_task_modal: false`, `activity_default_filter: "all"`, `compact_actions: true` and `group_field_changes: true`. The opening filter accepts `comments` or `all`. Compact display and five-minute grouping affect only how the client presents activity. Auto-hide timing accepts `off`, `immediate`, `5m`, or `24h`. The descriptive-task preference controls whether tapping a checklist title opens the note page or toggles completion. Both modes provide a page link.
 
 `GET /api/settings/visibility/` returns all accessible boards and lists with their individual visibility flags. Patch the same URL with `{"kind":"list","item_id":42,"visible":false}` to change one preference. Board and list collections apply these preferences to discovery. Direct links retain their usual membership checks. Turning a board back on restores its previous list choices.
 
@@ -163,7 +163,7 @@ Closing a task with `Complete` (shown as Done) or `Cancelled` sets the read-only
 
 Board members can post a comment with `POST /api/tasks/<id>/comments/` and a JSON `body` of 1 to 2,000 characters after trimming. Posting a comment leaves the note's fields and last-edit timestamp intact.
 
-`GET /api/tasks/<id>/activity/` returns the latest 30 entries in chronological order. Each entry includes its author, source, timestamp and, for a field change, previous and new values. Set `kind` to `all`, `comments`, `history`, or `status` (status transitions only). Use `before=<oldest id>` for earlier pages or `after=<newest id>` for new entries. The response contains `results` and `has_more` in the requested direction. History is read-only. Existing notes start recording when the migration ships.
+`GET /api/tasks/<id>/activity/` returns the latest 30 entries in chronological order. Each entry includes its author, source, timestamp and, for a field change, previous and new values. Set `kind` to `all`, `comments`, `history`, or `status` (status transitions only). Use `before=<oldest id>` for earlier pages or `after=<newest id>` for new entries. The response contains `results` and `has_more` in the requested direction. History entries include `previous_id`, the preceding event ID on this task before filtering, or null for the first event. This preserves breaks between edits across hidden comments and page boundaries. History is read-only. Existing notes start recording when the migration ships.
 
 ### Task listing filters
 

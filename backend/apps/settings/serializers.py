@@ -12,6 +12,11 @@ class VisibilitySerializer(serializers.Serializer):
 class SettingsSerializer(serializers.Serializer):
     auto_hide_timing = serializers.ChoiceField(choices=Settings.AutoHideTiming.choices)
     descriptive_task_modal = serializers.BooleanField()
+    activity_default_filter = serializers.ChoiceField(
+        choices=Settings.ActivityFilter.choices
+    )
+    compact_actions = serializers.BooleanField()
+    group_field_changes = serializers.BooleanField()
 
     def validate(self, attrs):
         if not attrs:

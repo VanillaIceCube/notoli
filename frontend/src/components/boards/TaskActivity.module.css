@@ -1,76 +1,77 @@
 .activity {
+  --inset: 10px;
+  --muted: #605a41;
+  --field-rule: rgb(83 110 121 / 35%);
   margin-top: 16px;
 }
 .activity > :is(p, button) {
   margin-left: var(--row-indent);
 }
 .activity header,
-.activity h2,
 .byline,
 .author,
-.fieldChange {
+.fieldChange,
+.transition {
   display: flex;
   align-items: center;
-  gap: 7px;
-}
-.activity header,
-.byline {
-  justify-content: space-between;
+  gap: 6px;
 }
 .activity header {
+  justify-content: space-between;
+  column-gap: 10px;
   border-bottom: 1px solid var(--dialog-rule);
   padding-bottom: 2px;
 }
 .activity h2 {
   display: grid;
   grid-template-columns: var(--row-indent) auto;
-  gap: 0;
+  align-items: center;
   font-size: 1.0625rem;
-  margin: 0;
+  margin: 0 auto 0 0;
 }
-.activity h2 svg {
+.activity h2 > svg {
   margin-left: 5px;
 }
-.activity select {
+.activity select,
+button.byline {
   background: transparent;
   color: inherit;
   border: 0;
   min-height: 36px;
   font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.activity select {
   font-size: 0.875rem;
   text-align: right;
-  cursor: pointer;
 }
 .activity option {
   background: var(--dialog-field-fill);
 }
 .timeline {
   list-style: none;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
-}
-.entry {
-  position: relative;
-}
-.entry:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  left: 14px;
-  top: 30px;
-  bottom: -10px;
-  width: 2px;
-  background: #786c49;
 }
 .entry,
 .composer {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-columns: var(--row-indent) minmax(0, 1fr);
   align-items: start;
-  column-gap: calc(var(--row-indent) - 30px);
   margin-top: 10px;
 }
+.entry {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  margin-top: 6px;
+}
+.entry:has(.bubble) + .entry:has(.bubble) {
+  margin-top: 12px;
+}
 .mark,
-.avatar {
+.avatar,
+.fieldIcon {
   display: grid;
   place-items: center;
   height: 30px;
@@ -79,8 +80,8 @@
 }
 .mark {
   box-sizing: border-box;
-  border: 1px solid #786c49;
-  background: var(--dialog-field-fill);
+  border: 1px solid #968851;
+  color: var(--muted);
 }
 .mark svg {
   font-size: 1.15rem;
@@ -91,76 +92,151 @@
   font-weight: 650;
   font-size: 0.75rem;
 }
-.entryBody {
+.action,
+.bubble {
   container: entry / inline-size;
-  border-bottom: 1px solid var(--note-rule);
-  padding-bottom: 11px;
-  font-size: 0.875rem;
-  line-height: 1.45;
   min-width: 0;
 }
-.byline {
+.action {
+  border-bottom: 1px solid var(--note-rule);
+  color: var(--muted);
+}
+.bubble,
+.textDetail {
+  background: color-mix(in srgb, #fffef5 57%, var(--surface-background));
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1px rgb(119 92 39 / 37%),
+    inset 0 -1px rgb(119 92 39 / 30%);
+}
+.bubble {
+  padding: 2px var(--inset) 9px;
+}
+.bubble p {
+  white-space: pre-wrap;
+  margin: 0;
+  font-size: 0.94rem;
+}
+.bubble p,
+.textChange {
+  line-height: 24px;
+  background: linear-gradient(to bottom, transparent 23px, var(--note-rule) 23px) 0 0 / 100% 24px
+    repeat-y;
+}
+.byline,
+button.byline {
+  width: 100%;
   min-height: 30px;
-  white-space: nowrap;
+  text-align: left;
+}
+.action .byline {
+  padding-right: var(--inset);
+  box-sizing: border-box;
+}
+.byline > svg {
+  font-size: 1rem;
+  flex: none;
+}
+.byline[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .byline > svg {
+    transition: transform 220ms ease-in-out;
+  }
+}
+/* Clip the moving row vertically while keeping icons in the paper margin visible. */
+.action .slide {
+  overflow: visible clip;
 }
 .author {
   min-width: 0;
   gap: 4px;
   align-items: baseline;
-}
-.author strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 0;
 }
 .entry strong {
   font-weight: 650;
-  color: color-mix(in srgb, var(--surface-text) 68%, var(--page-background));
 }
-.byline time,
+.action strong {
+  color: #48432f;
+}
+.entry time,
 .source {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.entry time {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
 }
 .source {
   display: block;
   margin-bottom: 4px;
 }
-.short,
-.compact {
+.short {
   display: none;
 }
-.entryBody p {
-  white-space: pre-wrap;
-  margin: 0;
-  font-size: 0.94rem;
+.detail {
+  position: relative;
+  border-top: 1px solid var(--field-rule);
+  padding-block: 5px;
+  font-size: 0.8125rem;
+}
+.fieldIcon {
+  position: absolute;
+  left: calc(-1 * var(--row-indent));
+  top: 0;
+}
+.fieldIcon svg {
+  font-size: 1rem;
+}
+.transition {
+  align-items: baseline;
+  padding-right: var(--inset);
+}
+.fieldLabel {
+  flex: none;
+  min-width: 75px;
 }
 .fieldChange {
-  gap: 8px;
-  margin-bottom: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .fieldChange svg {
   flex: none;
 }
-.fieldChange > :is(span, strong) {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.detail:has(.textDetail) .fieldIcon {
+  top: 6px;
+}
+.textDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: 6px var(--inset) 8px;
 }
 .textChange {
-  margin: 0 0 4px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 29px minmax(0, 1fr);
+  column-gap: 4px;
+  margin: 2px 0 0;
 }
 .textChange dt {
   font-size: 0.75rem;
-  font-weight: 650;
+  font-weight: 500;
 }
 .textChange dd {
+  margin: 0;
   white-space: pre-wrap;
-  margin: 2px 0 0;
+  overflow-wrap: anywhere;
 }
-.textChange dd + dt {
-  margin-top: 8px;
-  padding-top: 7px;
-  border-top: 1px solid var(--dialog-rule);
+.textChange dd:last-child {
+  color: #48432f;
+  font-weight: 600;
 }
 .commentBox {
   display: grid;
@@ -211,36 +287,40 @@
   outline: 2px solid currentColor;
   outline-offset: -3px;
 }
-@container entry (max-width:320px) {
+@container entry (max-width: 355px) {
   .full {
     display: none;
   }
   .short {
     display: inline;
   }
-}
-@container entry (max-width:247px) {
-  .short {
-    display: none;
-  }
-  .compact {
-    display: inline;
-  }
   .byline {
     font-size: 0.8125rem;
-    gap: 5px;
+    gap: 3px;
   }
-}
-@container entry (max-width:225px) {
-  .byline {
-    font-size: 0.75rem;
+  .entry time {
+    font-size: 0.6875rem;
+  }
+  .fieldLabel {
+    min-width: 0;
+  }
+  .transition,
+  .fieldChange {
     gap: 4px;
   }
-  .byline time span {
-    display: none;
+  .entry time span {
+    display: block;
+  }
+}
+@container entry (max-width: 280px) {
+  .transition {
+    font-size: 0.75rem;
   }
 }
 @media (max-width: 360px) {
+  .activity {
+    --inset: 6px;
+  }
   .activity select {
     font-size: 0.8rem;
   }
@@ -249,7 +329,8 @@
   }
 }
 @media (pointer: coarse) {
-  .activity select {
+  .activity select,
+  button.byline {
     min-height: 44px;
   }
 }

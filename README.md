@@ -32,11 +32,11 @@ https://github.com/user-attachments/assets/53a07d8b-bc2d-47ba-a525-d26ac2fe0f73
 <details open>
 <summary><strong>From Checklist to Conversation</strong></summary>
 
-Turn on **Descriptive Tasks** in **Settings → Views**, then tap “Pack tortillas” to open the note. Leave the setting off for a simple checklist where tapping a title checks it off.
+Turn on **Descriptive Tasks** in **Settings**, then tap “Pack tortillas” to open the note. Leave the setting off for a simple checklist where tapping a title checks it off.
 
 Andrew asks “Corn or flour?” in a comment. Diana’s reply appears while he has the note open.
 
-Open **Details** for the assignee, priority, status, due date and Ticket Record. The activity log shows what changed and who made the change. Filter it to see just comments or field changes.
+Open **Details** for the assignee, priority, status, due date and Ticket Record. The activity log opens on All activity. Expand grouped edits for details or filter by Comments or Field changes. Choose your opening view and how edits are grouped in **Settings → Task activity**.
 
 <img src="https://github.com/user-attachments/assets/31378738-a2b9-40b1-943c-ce3e13d54b85" width="240" alt="Andrew asks which tortillas to pack. Diana replies on the note."> <img src="https://github.com/user-attachments/assets/3c8168d8-e538-435f-ad2d-a83c6e74132b" width="240" alt="The Details drawer shows Andrew as the assignee and Breakfast tacos as the list."> <img src="https://github.com/user-attachments/assets/1b30d5ac-af47-4154-b819-3ea2766f286b" width="240" alt="The activity log shows Andrew closing the task after the conversation.">
 

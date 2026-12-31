@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from django.db.models import prefetch_related_objects
+from django.db.models import OuterRef, Subquery, prefetch_related_objects
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -194,6 +194,10 @@ class TaskViewSet(RejectRetiredTaskFields, viewsets.ModelViewSet):
         query.is_valid(raise_exception=True)
         params = query.validated_data
         events = services.task_activity(task, params["kind"])
+        if params["kind"] == "history":
+            # The timeline needs comment boundaries even across filtered pages.
+            previous = task.activity.filter(pk__lt=OuterRef("pk")).order_by("-pk")
+            events = events.annotate(previous_id=Subquery(previous.values("pk")[:1]))
         forward = "after" in params
         if forward:
             events = events.filter(pk__gt=params["after"])

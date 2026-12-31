@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, MenuItem, Select } from '@mui/material';
+import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
+import UnfoldLessRounded from '@mui/icons-material/UnfoldLessRounded';
+import LayersOutlined from '@mui/icons-material/LayersOutlined';
 import Check from '@mui/icons-material/Check';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
@@ -14,6 +17,50 @@ import styles from './AppSettings.module.css';
 import VisibilitySettings from './VisibilitySettings';
 
 const timings = { off: 'Off', immediate: 'Immediately', '5m': '5 min', '24h': '24 hr' };
+
+const activityFilters = { comments: 'Comments', all: 'All activity' };
+
+function SettingSelect({
+  icon: Icon,
+  labelId,
+  label,
+  options,
+  selected,
+  disabled,
+  loading,
+  onChange,
+}) {
+  return (
+    <div className={`settings-row ${styles.selectRow}`}>
+      <Icon fontSize="small" />
+      <span id={labelId}>{label}</span>
+      <Select
+        className={styles.select}
+        size="small"
+        labelId={labelId}
+        IconComponent={ExpandMoreRounded}
+        value={selected}
+        disabled={disabled}
+        displayEmpty
+        onChange={(event) => onChange(event.target.value)}
+        renderValue={(value) => options[value] ?? (loading ? 'Loading…' : 'Unavailable')}
+        MenuProps={{
+          slotProps: {
+            paper: { className: styles.selectMenu },
+            list: { sx: { p: 0.5 } },
+          },
+        }}
+      >
+        {Object.entries(options).map(([value, label]) => (
+          <MenuItem key={value} value={value}>
+            {label}
+            {value === selected && <Check fontSize="inherit" />}
+          </MenuItem>
+        ))}
+      </Select>
+    </div>
+  );
+}
 
 export default function AppSettings({
   open,
@@ -32,7 +79,6 @@ export default function AppSettings({
   const pendingCloseRef = useRef(null);
   const nextChange = pendingChanges[0];
   const settings = Object.assign({}, savedSettings, ...pendingChanges);
-  const timing = settings.auto_hide_timing ?? '';
   const controlsDisabled = loading || !savedSettings;
 
   const preferencesRef = useRef(null);
@@ -127,34 +173,53 @@ export default function AppSettings({
                 }
               />
             </label>
-            <div className={`settings-row ${styles.timingRow}`}>
-              <ScheduleRounded fontSize="small" />
-              <span id="auto-hide-label">Auto-hide completed tasks</span>
-              <Select
-                className={styles.timing}
-                size="small"
-                labelId="auto-hide-label"
-                IconComponent={ExpandMoreRounded}
-                value={timing}
+            <SettingSelect
+              icon={ScheduleRounded}
+              labelId="auto-hide-label"
+              label="Auto-hide completed tasks"
+              options={timings}
+              selected={settings.auto_hide_timing ?? ''}
+              loading={loading}
+              disabled={controlsDisabled}
+              onChange={(value) => changeSettings({ auto_hide_timing: value })}
+            />
+          </div>
+          <div className="settings-panel" role="group" aria-labelledby="activity-title">
+            <h3 className={styles.sectionTitle} id="activity-title">
+              Task activity
+            </h3>
+            <SettingSelect
+              icon={HistoryOutlined}
+              labelId="activity-filter-label"
+              label="Open tasks on"
+              options={activityFilters}
+              selected={settings.activity_default_filter ?? ''}
+              loading={loading}
+              disabled={controlsDisabled}
+              onChange={(value) => changeSettings({ activity_default_filter: value })}
+            />
+            <label className="settings-row">
+              <UnfoldLessRounded fontSize="small" />
+              <span className={styles.label}>Compact actions</span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={settings.compact_actions ?? false}
                 disabled={controlsDisabled}
-                displayEmpty
-                onChange={(event) => changeSettings({ auto_hide_timing: event.target.value })}
-                renderValue={(value) => timings[value] ?? (loading ? 'Loading…' : 'Unavailable')}
-                MenuProps={{
-                  slotProps: {
-                    paper: { className: styles.timingMenu },
-                    list: { sx: { p: 0.5 } },
-                  },
-                }}
-              >
-                {Object.entries(timings).map(([value, label]) => (
-                  <MenuItem key={value} value={value}>
-                    {label}
-                    {value === timing && <Check fontSize="inherit" />}
-                  </MenuItem>
-                ))}
-              </Select>
-            </div>
+                onChange={(event) => changeSettings({ compact_actions: event.target.checked })}
+              />
+            </label>
+            <label className="settings-row">
+              <LayersOutlined fontSize="small" />
+              <span className={styles.label}>Group field changes</span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={settings.group_field_changes ?? false}
+                disabled={controlsDisabled || !settings.compact_actions}
+                onChange={(event) => changeSettings({ group_field_changes: event.target.checked })}
+              />
+            </label>
           </div>
           <div className="settings-panel">
             <Button
